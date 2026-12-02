@@ -109,6 +109,34 @@ function repositoryOf(report: DriftReport) {
   return { name, commit, adrDir }
 }
 
+/** The Decision section and the amendment sections of a record, secrets masked. */
+function decisionParts(
+  report: DriftReport,
+  number: number
+): { decision: string; amendments: string } | null {
+  const decision = report.decisions.find(d => d.number === number)
+  if (decision?.text === undefined) return null
+  return {
+    decision: maskSecrets(
+      decision.text.sections
+        .map(section =>
+          section.heading === null
+            ? section.markdown
+            : `### ${section.heading}\n${section.markdown}`
+        )
+        .join('\n\n')
+    ),
+    amendments: maskSecrets(
+      (decision.text.amendments ?? [])
+        .map(section => `## ${section.heading ?? ''}\n${section.markdown}`)
+        .join('\n\n')
+    ),
+  }
+}
+
+const joinParts = (...parts: string[]) =>
+  parts.filter(part => part !== '').join('\n\n')
+
 /**
  * The Decision section of a record, then its amendment sections, as the
  * report keeps them, secrets masked. A dated amendment often holds the rule
@@ -118,20 +146,41 @@ export function decisionText(
   report: DriftReport,
   number: number
 ): string | null {
-  const decision = report.decisions.find(d => d.number === number)
-  if (decision?.text === undefined) return null
-  return maskSecrets(
-    [
-      ...decision.text.sections.map(section =>
-        section.heading === null
-          ? section.markdown
-          : `### ${section.heading}\n${section.markdown}`
-      ),
-      ...(decision.text.amendments ?? []).map(
-        section => `## ${section.heading ?? ''}\n${section.markdown}`
-      ),
-    ].join('\n\n')
+  const parts = decisionParts(report, number)
+  return parts === null ? null : joinParts(parts.decision, parts.amendments)
+}
+
+/**
+ * The text of a decision within a budget of characters. An amendment is
+ * newer than the Decision section and may change it, so a cut never takes
+ * it whole: the amendments keep at least half of the budget, or all they
+ * need, and the Decision section is cut first.
+ */
+function fitDecisionText(
+  parts: { decision: string; amendments: string },
+  maxChars: number
+): { text: string; truncated: boolean } {
+  const whole = joinParts(parts.decision, parts.amendments)
+  if (whole.length <= maxChars) return { text: whole, truncated: false }
+  if (parts.amendments === '' || parts.decision === '') {
+    return { text: whole.slice(0, maxChars), truncated: true }
+  }
+  const separator = 2
+  const forAmendments = Math.min(
+    parts.amendments.length,
+    Math.max(
+      Math.floor(maxChars / 2),
+      maxChars - parts.decision.length - separator
+    )
   )
+  const forDecision = Math.max(0, maxChars - forAmendments - separator)
+  return {
+    text: joinParts(
+      parts.decision.slice(0, forDecision),
+      parts.amendments.slice(0, forAmendments)
+    ).slice(0, maxChars),
+    truncated: true,
+  }
 }
 
 /**
@@ -220,7 +269,10 @@ export function buildCheckRequest(
   )
   const decisions: AssistDecision[] = chosen.map(number => {
     const entry = linked.get(number)!
-    const text = decisionText(report, number) ?? ''
+    const { text, truncated } = fitDecisionText(
+      decisionParts(report, number) ?? { decision: '', amendments: '' },
+      maxChars
+    )
     return {
       number,
       title: entry.title,
@@ -228,8 +280,8 @@ export function buildCheckRequest(
       ...(entry.rule === undefined ? {} : { rule: maskSecrets(entry.rule) }),
       files: entry.files,
       weight: weights.get(number) ?? 0,
-      text: text.slice(0, maxChars),
-      truncated: text.length > maxChars,
+      text,
+      truncated,
     }
   })
   return {

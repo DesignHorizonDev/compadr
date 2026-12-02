@@ -786,6 +786,17 @@ describe('check requests and the amendments of a decision', () => {
       '## Amendment (2026-10-10)\nAnother account gets the same 404'
     )
   })
+
+  it('cuts the Decision section before the amendments when the text is too long', () => {
+    const request = buildCheckRequest(report, diff, { maxDecisionChars: 60 })
+    const assets = request.decisions.find(d => d.number === 1)!
+    expect(assets.truncated).toBe(true)
+    expect(assets.text.length).toBeLessThanOrEqual(60)
+    expect(assets.text.startsWith('Assets are served')).toBe(true)
+    // Half of the budget goes to the amendment, the rest to the Decision section.
+    expect(assets.text).toContain('\n\n## Amendment (2026-10-10)')
+    expect(assets.text).not.toContain('`src/assets.ts`.')
+  })
 })
 
 describe('accept requests and the code that the record cites', () => {
