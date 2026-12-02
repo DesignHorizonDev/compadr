@@ -78,7 +78,7 @@
               },
               "text": {
                 "type": "string",
-                "description": "Decision section of the record, as Markdown; empty when the report has none"
+                "description": "Decision section of the record, then its amendment sections, as Markdown; empty when the report has none"
               },
               "truncated": {
                 "type": "boolean",

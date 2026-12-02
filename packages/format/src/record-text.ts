@@ -2,7 +2,12 @@
 // feature: the header lines that link it to older decisions, the subsections
 // of its decision, and the rules of older decisions that it replaces.
 import { findAdrNumbers, findAdrReferences } from './adr-reference.ts'
-import { AMENDED_BY, AMENDS, REPLACES } from './relation-words.ts'
+import {
+  AMENDED_BY,
+  AMENDMENT_WORD,
+  AMENDS,
+  REPLACES,
+} from './relation-words.ts'
 
 export interface DecisionSection {
   /** Heading of the subsection, or null for the text before the first one. */
@@ -24,6 +29,12 @@ export interface RecordText {
   relations: string[]
   /** Subsections of the `Decision` section, in order. */
   sections: DecisionSection[]
+  /**
+   * Top-level sections that record an amendment, such as
+   * `## Amendment (2026-10-10)`, in order. A dated amendment changes the
+   * decision as much as its own section does.
+   */
+  amendments: DecisionSection[]
   replaces: QuotedRule[]
 }
 
@@ -189,9 +200,32 @@ export function readDecisionText(content: string): RecordText {
     flush(end)
   }
 
+  // One pass: a hostile record with many headings is still read in linear time.
+  const amendments: DecisionSection[] = []
+  let open: { heading: string; line: number; from: number } | null = null
+  const close = (to: number) => {
+    if (open === null) return
+    amendments.push({
+      heading: open.heading,
+      line: open.line,
+      markdown: trimBlankLines(lines.slice(open.from, to)).join('\n'),
+    })
+    open = null
+  }
+  for (let i = headerStart; i < lines.length; i++) {
+    if (!isHeading(i, /^#{1,2}[ \t]/)) continue
+    close(i)
+    const heading = lines[i]!.replace(/^#{1,2}[ \t]+/, '').trim()
+    if (isHeading(i, /^##[ \t]/) && AMENDMENT_WORD.test(heading)) {
+      open = { heading, line: i + 1, from: i + 1 }
+    }
+  }
+  close(lines.length)
+
   return {
     relations,
     sections,
+    amendments,
     replaces: relations.flatMap(quotedRules),
   }
 }

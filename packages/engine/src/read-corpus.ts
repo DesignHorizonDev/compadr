@@ -482,6 +482,9 @@ export async function readCorpus(
         text: {
           relations: texts.get(document.number)!.relations,
           sections: texts.get(document.number)!.sections,
+          ...(texts.get(document.number)!.amendments.length === 0
+            ? {}
+            : { amendments: texts.get(document.number)!.amendments }),
         },
         rule: decisionRule(document.rule, texts.get(document.number)!.sections),
       }

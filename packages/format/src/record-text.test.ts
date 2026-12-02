@@ -106,8 +106,66 @@ describe('readDecisionText', () => {
     expect(readDecisionText('# 1. Billing\n\nStatus: accepted\n')).toEqual({
       relations: [],
       sections: [],
+      amendments: [],
       replaces: [],
     })
+  })
+
+  it('reads the top-level amendment sections, not those of a code block', () => {
+    const text = readDecisionText(
+      [
+        '# 19. Assets',
+        '',
+        '## Decision',
+        '',
+        'Assets are private.',
+        '',
+        '### Amendment inside the decision',
+        '',
+        'Kept with the decision.',
+        '',
+        '## Consequences',
+        '',
+        '```md',
+        '## Amendment in an example',
+        '```',
+        '',
+        '## Amendment (2026-10-10, issue #149)',
+        '',
+        'Another account gets the same 404.',
+        '',
+        '### Why',
+        '',
+        'A 403 tells that the asset exists.',
+        '',
+        '## Amendement du lot J4 (2026-10-26)',
+        'Le lien expire.',
+        '# Appendix',
+        'Not an amendment.',
+      ].join('\n')
+    )
+    expect(text.sections.map(s => s.heading)).toEqual([
+      null,
+      'Amendment inside the decision',
+    ])
+    expect(text.amendments).toEqual([
+      {
+        heading: 'Amendment (2026-10-10, issue #149)',
+        line: 17,
+        markdown: [
+          'Another account gets the same 404.',
+          '',
+          '### Why',
+          '',
+          'A 403 tells that the asset exists.',
+        ].join('\n'),
+      },
+      {
+        heading: 'Amendement du lot J4 (2026-10-26)',
+        line: 25,
+        markdown: 'Le lien expire.',
+      },
+    ])
   })
 })
 

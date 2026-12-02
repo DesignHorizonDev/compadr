@@ -740,6 +740,65 @@ describe('check requests and the decisions that the diff cites', () => {
   })
 })
 
+describe('check requests and the amendments of a decision', () => {
+  let repo: FixtureRepo
+  let report: DriftReport
+
+  beforeAll(async () => {
+    repo = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/adr/0001-assets.md': [
+            record(
+              1,
+              'Assets',
+              ['Status: Accepted'],
+              'Assets are served by `src/assets.ts`.'
+            ),
+            '## Amendment (2026-10-10)',
+            '',
+            'Another account gets the same 404 as a missing asset.',
+            '',
+          ].join('\n'),
+          'src/assets.ts': 'export const status = 404\n',
+        },
+      },
+    ])
+    report = await createDriftReport(repo.path, { generatorVersion: '0.0.0' })
+  })
+  afterAll(() => repo.remove())
+
+  const diff = [
+    ...fileDiff(
+      'src/assets.ts',
+      'export const status = 404',
+      'export const status = 403'
+    ),
+    '',
+  ].join('\n')
+
+  it('sends the dated amendments of a decision with its Decision section', () => {
+    const request = buildCheckRequest(report, diff)
+    const assets = request.decisions.find(d => d.number === 1)!
+    expect(assets.text).toContain('Assets are served')
+    expect(assets.text).toContain(
+      '## Amendment (2026-10-10)\nAnother account gets the same 404'
+    )
+  })
+
+  it('cuts the Decision section before the amendments when the text is too long', () => {
+    const request = buildCheckRequest(report, diff, { maxDecisionChars: 60 })
+    const assets = request.decisions.find(d => d.number === 1)!
+    expect(assets.truncated).toBe(true)
+    expect(assets.text.length).toBeLessThanOrEqual(60)
+    expect(assets.text.startsWith('Assets are served')).toBe(true)
+    // Half of the budget goes to the amendment, the rest to the Decision section.
+    expect(assets.text).toContain('\n\n## Amendment (2026-10-10)')
+    expect(assets.text).not.toContain('`src/assets.ts`.')
+  })
+})
+
 describe('accept requests and the code that the record cites', () => {
   let repo: FixtureRepo
   let report: DriftReport
