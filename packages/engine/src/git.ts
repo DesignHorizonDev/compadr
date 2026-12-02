@@ -144,12 +144,64 @@ function gitArgs(
   ]
 }
 
+/**
+ * The variables of the process that a git command of Compadr receives: where
+ * to find its programs, its home, its configuration and its temporary
+ * folder, its locale, a proxy and the certificates of a private authority.
+ * The other variables stay out: the secrets of the process that runs
+ * Compadr, and the GIT_* variables that change what git does or where it
+ * writes (`GIT_TRACE`, `GIT_DIR`, `GIT_CONFIG_PARAMETERS`, …).
+ */
+export const GIT_INHERITED_VARIABLES: readonly string[] = [
+  'PATH',
+  'HOME',
+  'XDG_CONFIG_HOME',
+  'TMPDIR',
+  'LANG',
+  'LC_ALL',
+  'LC_CTYPE',
+  'TZ',
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'NO_PROXY',
+  'ALL_PROXY',
+  'http_proxy',
+  'https_proxy',
+  'no_proxy',
+  'all_proxy',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
+  'GIT_SSL_CAINFO',
+  'GIT_SSL_CAPATH',
+  // Windows needs these to start a program and to find the home folder.
+  'SYSTEMROOT',
+  'PATHEXT',
+  'USERPROFILE',
+  'HOMEDRIVE',
+  'HOMEPATH',
+]
+
+/**
+ * The environment of a git command: the variables of `inherited` that
+ * `GIT_INHERITED_VARIABLES` names, then `added`.
+ */
+export function gitEnvironment(
+  added: Readonly<Record<string, string>> = {},
+  inherited: NodeJS.ProcessEnv = process.env,
+  names: readonly string[] = GIT_INHERITED_VARIABLES
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {}
+  for (const name of names) {
+    const value = inherited[name]
+    if (value !== undefined) env[name] = value
+  }
+  return { ...env, ...added }
+}
+
 // Without optional locks, git does not refresh the index of the analysed
 // repository.
-const GIT_ENV = {
-  ...process.env,
-  GIT_OPTIONAL_LOCKS: '0',
-  GIT_TERMINAL_PROMPT: '0',
+function readOnlyEnvironment(): NodeJS.ProcessEnv {
+  return gitEnvironment({ GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' })
 }
 
 function failure(
@@ -181,7 +233,11 @@ export async function runGit(
     const { stdout } = await execFileAsync(
       programPath('git'),
       gitArgs(repoPath, subcommand, args),
-      { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, env: GIT_ENV }
+      {
+        encoding: 'utf8',
+        maxBuffer: 256 * 1024 * 1024,
+        env: readOnlyEnvironment(),
+      }
     )
     return stdout
   } catch (error) {
@@ -215,7 +271,7 @@ export function forEachGitLine(
       programPath('git'),
       gitArgs(repoPath, subcommand, args),
       {
-        env: GIT_ENV,
+        env: readOnlyEnvironment(),
         stdio: ['ignore', 'pipe', 'pipe'],
       }
     )
