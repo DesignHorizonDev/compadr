@@ -173,12 +173,18 @@ export const GIT_INHERITED_VARIABLES: readonly string[] = [
   'SSL_CERT_DIR',
   'GIT_SSL_CAINFO',
   'GIT_SSL_CAPATH',
-  // Windows needs these to start a program and to find the home folder.
+  // Windows needs these to start a program, to find the home folder, the
+  // temporary folder and the configuration folders of Git for Windows.
   'SYSTEMROOT',
   'PATHEXT',
   'USERPROFILE',
   'HOMEDRIVE',
   'HOMEPATH',
+  'TEMP',
+  'TMP',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'PROGRAMDATA',
 ]
 
 /**
