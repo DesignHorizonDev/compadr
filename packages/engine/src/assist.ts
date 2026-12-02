@@ -109,7 +109,11 @@ function repositoryOf(report: DriftReport) {
   return { name, commit, adrDir }
 }
 
-/** The Decision section of a record, as the report keeps it, secrets masked. */
+/**
+ * The Decision section of a record, then its amendment sections, as the
+ * report keeps them, secrets masked. A dated amendment often holds the rule
+ * that a change breaks.
+ */
 export function decisionText(
   report: DriftReport,
   number: number
@@ -117,13 +121,16 @@ export function decisionText(
   const decision = report.decisions.find(d => d.number === number)
   if (decision?.text === undefined) return null
   return maskSecrets(
-    decision.text.sections
-      .map(section =>
+    [
+      ...decision.text.sections.map(section =>
         section.heading === null
           ? section.markdown
           : `### ${section.heading}\n${section.markdown}`
-      )
-      .join('\n\n')
+      ),
+      ...(decision.text.amendments ?? []).map(
+        section => `## ${section.heading ?? ''}\n${section.markdown}`
+      ),
+    ].join('\n\n')
   )
 }
 
@@ -211,7 +218,6 @@ export function buildCheckRequest(
     0,
     maxDecisions
   )
-
   const decisions: AssistDecision[] = chosen.map(number => {
     const entry = linked.get(number)!
     const text = decisionText(report, number) ?? ''

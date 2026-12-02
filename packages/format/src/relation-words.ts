@@ -10,5 +10,8 @@ export const AMENDS =
 export const AMENDED_BY =
   /(?:amended|superseded|replaced|refined|completed)\s+by|(?:amend[ée]e?|remplac[ée]e?|compl[ée]t[ée]e?|pr[ée]cis[ée]e?|modifi[ée]e?)s?\s+par/i
 
+/** A word of a heading that records an amendment ("## Amendment (2026-10-10)"). */
+export const AMENDMENT_WORD = /\b(?:amendments?|amendements?|amends?|amende)\b/i
+
 /** Verbs that replace a rule of an older decision. */
 export const REPLACES = /\b(?:remplace|replaces?|supersedes)\b/i

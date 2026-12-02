@@ -33,6 +33,18 @@ export const DecisionTextSchema = z.object({
       })
     )
     .describe('Subsections of the Decision section, in order'),
+  amendments: z
+    .array(
+      z.object({
+        heading: z.string().nullable(),
+        line: lineNumber.describe('Line of the record where it starts'),
+        markdown: z.string(),
+      })
+    )
+    .optional()
+    .describe(
+      'Top-level sections that record an amendment, in order; absent when the record has none'
+    ),
 })
 
 /**

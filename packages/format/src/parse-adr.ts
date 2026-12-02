@@ -2,7 +2,7 @@ import { parseYaml } from './yaml.ts'
 import { findAdrNumbers } from './adr-reference.ts'
 import { readAnchors, type RecordedAnchor } from './anchor.ts'
 import { parseAdrFileName } from './adr-file.ts'
-import { AMENDED_BY, AMENDS } from './relation-words.ts'
+import { AMENDED_BY, AMENDMENT_WORD, AMENDS } from './relation-words.ts'
 import { normalizeStatus, type DecisionStatus } from './status.ts'
 import {
   datedEntries,
@@ -218,7 +218,6 @@ function sortedUnique(numbers: Iterable<number>, without: number): number[] {
 // A heading that records an amendment: "## Amendment (2026-10-10)",
 // "## Amendement du lot J4", "## What this amends", "## Ce que cela amende".
 const AMENDMENT_LEVEL = /^(#{2,6})\s/
-const AMENDMENT_WORD = /\b(?:amendments?|amendements?|amends?|amende)\b/i
 
 /**
  * Decisions that the amendment sections of a record name. Records are

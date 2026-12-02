@@ -57,7 +57,7 @@ export const AssistDecisionSchema = z.object({
   text: z
     .string()
     .describe(
-      'Decision section of the record, as Markdown; empty when the report has none'
+      'Decision section of the record, then its amendment sections, as Markdown; empty when the report has none'
     ),
   truncated: z
     .boolean()
