@@ -515,6 +515,27 @@ steps:
       GH_TOKEN: ${{ github.token }}
 ```
 
+Each run of `--semantic` on a new diff is one operation of the AI option, counted in the AI credits of the organization. The workflow above asks the service at each push to the pull request. To ask once for each pull request, keep the deterministic check on every push and run the semantic step only when the pull request opens for review:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+steps:
+  - run: npx compadr check . --base origin/${{ github.base_ref }} --format github
+  - if: >-
+      github.event.action == 'ready_for_review' ||
+      (github.event.action == 'opened' && !github.event.pull_request.draft)
+    run: >-
+      npx compadr check . --base origin/${{ github.base_ref }} --format github
+      --semantic --comment "$RUNNER_TEMP/compadr-comment.md"
+    env:
+      COMPADR_ASSIST_URL: ${{ vars.COMPADR_ASSIST_URL }}
+      COMPADR_ASSIST_TOKEN: ${{ secrets.COMPADR_ASSIST_TOKEN }}
+```
+
+The step that posts the comment stays as above. With this variant, a commit pushed after the pull request opened for review gets the deterministic check only. To ask the service about the last commit, pass the pull request back to draft, then to ready for review.
+
 `--findings <file>` writes the findings as JSON, when the service answered. The JSON Schema is in [`packages/format/schema/semantic-findings.schema.json`](../packages/format/schema/semantic-findings.schema.json). The Drift page of the console shows them under the signals, as "Suggested by a model", with the quoted rule, the place in the change and the explanation. The console reads them on the optional route `GET /api/reports/:id/findings`. The development server reads `<id>.findings.json` next to the report `<id>.json`, and `compadr console` reads the files of `--findings-dir`, named after each repository. When the findings are for another commit than the report, the page says so.
 
 ```bash
