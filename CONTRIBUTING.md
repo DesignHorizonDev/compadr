@@ -10,7 +10,7 @@ A security problem does not go to the issues: [SECURITY.md](SECURITY.md) describ
 
 ## Contributor license agreement
 
-Before we can merge your first pull request, you sign the [contributor license agreement](CLA.md). A bot asks for the signature in the pull request: you sign by posting the sentence that it gives. The signature covers all your later contributions.
+Before we can merge your first pull request, you sign the [contributor license agreement](CLA.md). The check `cla` of the pull request fails until you sign, and the summary of its run gives the sentence to post as a comment in the pull request. The check then runs again and passes. The signature covers all your later contributions.
 
 The agreement lets Design Horizon & Development publish your contribution under the licenses of the repository, which change over time: each version under the FSL or the FCL becomes available under the Apache License 2.0 two years after its release. You keep the copyright of your contribution.
 
