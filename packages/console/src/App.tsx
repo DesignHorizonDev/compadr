@@ -28,6 +28,9 @@ import { OverviewView } from './overview/OverviewView.tsx'
 import { PeopleView } from './people/PeopleView.tsx'
 import { UsageView } from './usage/UsageView.tsx'
 import { GitHubAppPanel } from './integrations/GitHubAppPanel.tsx'
+import { useAccount } from './account/account.ts'
+import { AccountSummary } from './account/AccountSummary.tsx'
+import { AccountView } from './account/AccountView.tsx'
 import {
   SIGNED_OUT_PATH,
   type Me,
@@ -48,12 +51,6 @@ export interface AppProps {
   /** The drafting of records from the change of a branch. */
   drafting?: DraftDecisionSource
 }
-
-const ROLE_LABELS = {
-  admin: 'administrator',
-  editor: 'editor',
-  reader: 'reader',
-} as const
 
 // Without a review source, the Reviews view explains where to find them.
 const NO_REVIEWS: ReviewSource = { list: () => Promise.resolve(null) }
@@ -133,6 +130,10 @@ export function App({
   const [overview, setOverview] = useState<PortalOverview | null>(null)
   const [me, setMe] = useState<Me | null>(null)
   const [signOutFailure, setSignOutFailure] = useState<string>()
+  // The plan and the credits are read again each time the Account view
+  // opens, so that a change of the cap or of the plan shows there.
+  const [accountVersion, setAccountVersion] = useState(0)
+  const account = useAccount(portal, me, accountVersion)
   const view: ViewId = chosenView ?? (overview ? 'overview' : DEFAULT_VIEW)
   // The decision open in the Decisions view, which the Files view can set.
   const [openDecision, setOpenDecision] = useState<number>()
@@ -317,6 +318,7 @@ export function App({
   }
 
   function selectView(id: ViewId) {
+    if (id === 'account') setAccountVersion(version => version + 1)
     setView(id)
     setOpenDecision(undefined)
     setOpenFile(undefined)
@@ -364,21 +366,15 @@ export function App({
               </div>
             ))}
           </nav>
-          {me?.signsIn && (
-            <div className="sidebar-person">
-              <p>
-                {me.name}
-                <span className="muted"> · {ROLE_LABELS[me.role]}</span>
-              </p>
-              <button type="button" className="link-button" onClick={signOut}>
-                Sign out
-              </button>
-              {signOutFailure && (
-                <p className="hint" role="alert">
-                  {signOutFailure}
-                </p>
-              )}
-            </div>
+          {me && (
+            <AccountSummary
+              me={me}
+              account={account}
+              current={view === 'account'}
+              onOpen={() => selectView('account')}
+              onSignOut={signOut}
+              signOutFailure={view === 'account' ? undefined : signOutFailure}
+            />
           )}
         </aside>
         <div className="main">
@@ -430,6 +426,16 @@ export function App({
                   setOpenDecision(number)
                   setView('decisions')
                 }}
+              />
+            ) : view === 'account' && portal && me ? (
+              <AccountView
+                portal={portal}
+                me={me}
+                account={account}
+                onOpenUsage={() => selectView('usage')}
+                onOpenPeople={() => selectView('people')}
+                onSignOut={signOut}
+                signOutFailure={signOutFailure}
               />
             ) : view === 'usage' && portal && me?.role === 'admin' ? (
               <UsageView portal={portal} />
