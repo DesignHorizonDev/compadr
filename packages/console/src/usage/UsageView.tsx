@@ -185,9 +185,11 @@ export function UsageView({ portal }: { portal: PortalSource }) {
           ? packs === undefined
             ? 'No administrator set a cap. The cap equals the included volume of the month.'
             : 'No administrator set a cap. The cap equals the included volume of the month and the credits of the packs.'
-          : value.cap > value.included
-            ? 'An administrator set this cap. Beyond the included volume of the month, the calls take their credits from the prepaid packs, up to this cap.'
-            : 'An administrator set this cap, within the included volume of the month.'}{' '}
+          : value.cap <= value.included
+            ? 'An administrator set this cap, within the included volume of the month.'
+            : packs === undefined
+              ? 'An administrator set this cap, above the included volume of the month.'
+              : 'An administrator set this cap. Beyond the included volume of the month, the calls take their credits from the prepaid packs, up to this cap.'}{' '}
         Nothing is billed after the use of the credits.
       </p>
       {typeof value.outcomes === 'boolean' && (

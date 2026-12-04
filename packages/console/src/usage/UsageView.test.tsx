@@ -97,7 +97,7 @@ describe('UsageView', () => {
     ).toBeNull()
   })
 
-  it('names the packs only for a cap above the included volume', async () => {
+  it('names the packs only when the service gives them, for a cap above the included volume', async () => {
     render(
       <UsageView
         portal={fakePortal({
@@ -113,6 +113,25 @@ describe('UsageView', () => {
       <UsageView
         portal={fakePortal({
           usage: () => Promise.resolve({ ...USAGE, cap: 150, capSet: true }),
+        })}
+      />
+    )
+    expect(
+      await screen.findByText(/above the included volume of the month/)
+    ).toBeTruthy()
+    expect(screen.queryByText(/pack/)).toBeNull()
+    expect(screen.queryByText(/overage/)).toBeNull()
+    cleanup()
+    render(
+      <UsageView
+        portal={fakePortal({
+          usage: () =>
+            Promise.resolve({
+              ...USAGE,
+              cap: 150,
+              capSet: true,
+              packBalance: 80,
+            }),
         })}
       />
     )
