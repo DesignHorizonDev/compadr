@@ -255,7 +255,10 @@ export interface AssistUsage {
   included: number
   /** The cap in force. */
   cap: number
-  /** Whether an administrator set the cap; otherwise it is the included volume. */
+  /**
+   * Whether an administrator set the cap; otherwise it is the included volume,
+   * and the credits of the packs where the service counts packs.
+   */
   capSet: boolean
   used: number
   byKind: Record<string, number>
@@ -265,12 +268,17 @@ export interface AssistUsage {
    * customer. Absent when the service records none.
    */
   outcomes?: boolean
+  /**
+   * Credits that the prepaid packs of the customer hold now. Absent when the
+   * service counts no packs.
+   */
+  packBalance?: number
 }
 
 /** The use of the month and the cap of a customer, on the assist service. */
 export interface AssistUsageClient {
   usage(): Promise<AssistUsage>
-  /** Sets the cap; null goes back to the included volume. */
+  /** Sets the cap; null removes the cap that an administrator set. */
   setCap(cap: number | null): Promise<AssistUsage>
   /**
    * Turns the outcome signal of the customer on or off. A client written
@@ -309,6 +317,7 @@ function usageOf(value: unknown): AssistUsage | null {
         byKind: u.byKind,
         byRepository: u.byRepository,
         ...(typeof u.outcomes === 'boolean' ? { outcomes: u.outcomes } : {}),
+        ...(isCount(u.packBalance) ? { packBalance: u.packBalance } : {}),
       }
     : null
 }
