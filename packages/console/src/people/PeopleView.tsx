@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatDate } from '../drift/signals.ts'
 import { LicenseNote } from '../license/LicenseNote.tsx'
-import { InvitationsPanel } from './InvitationsPanel.tsx'
 import type { Me, People, PortalSource } from '../portal.ts'
 
 type Loadable<T> =
@@ -138,7 +137,6 @@ export function PeopleView({ portal, me }: { portal: PortalSource; me: Me }) {
           </tbody>
         </table>
       </div>
-      {admin && <InvitationsPanel portal={portal} />}
     </div>
   )
 }

@@ -224,6 +224,24 @@ export interface InvitationsInfo {
   }[]
 }
 
+/**
+ * The plan of the account that runs the portal, as the service that hosts
+ * the portal names it. A portal that no service hosts has no such route.
+ */
+export interface AccountInfo {
+  /** The name of the plan, such as "Pro", "Pro trial" or "Free". */
+  plan: string
+  /** The date when the plan ends, ISO, or null. */
+  endsAt: string | null
+  /** The date when the plan renews, ISO, or null. */
+  renewsAt: string | null
+  /**
+   * Pages of the service for the account, such as its billing. The console
+   * shows only the paths of the portal itself.
+   */
+  links: { label: string; href: string }[]
+}
+
 export const SIGN_OUT_PATH = '/auth/logout'
 /** The page after a sign-out, which does not sign in again. */
 export const SIGNED_OUT_PATH = '/auth/signed-out'
@@ -277,6 +295,11 @@ export interface PortalSource {
   invitations(): Promise<InvitationsInfo | null>
   /** Invites a GitHub account, with an optional address to write to. */
   invite(account: string, email: string | null): Promise<InvitationsInfo>
+  /**
+   * The plan of the account, or null when no hosted service runs the
+   * portal.
+   */
+  account(): Promise<AccountInfo | null>
 }
 
 export function httpPortalSource(
@@ -427,6 +450,7 @@ export function httpPortalSource(
         account,
         email,
       }),
+    account: () => getOptional<AccountInfo>(`${PORTAL_API}/account`),
     async signOut() {
       const response = await fetch(SIGN_OUT_PATH, {
         method: 'POST',

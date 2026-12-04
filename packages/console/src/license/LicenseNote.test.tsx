@@ -54,6 +54,29 @@ describe('licenseLine', () => {
     )
   })
 
+  it('gives the limits alone where the page names the plan', () => {
+    expect(
+      licenseLine(
+        {
+          mode: 'licensed',
+          reason: null,
+          limits: { repositories: 10, editors: 3 },
+          license: {
+            id: 'l',
+            licensee: 'Acme',
+            plan: 'team',
+            expiresAt: '2027-11-01T00:00:00Z',
+          },
+          unlicensedRepositories: [],
+        },
+        false
+      )
+    ).toBe('The portal allows 3 editors and 10 repositories.')
+    expect(licenseLine(FREE, false)).toBe(
+      'The portal allows 1 editor and 1 repository. The license is not in force: the license of Acme ended on 2026-11-12.'
+    )
+  })
+
   it('says why the portal runs in the free mode', () => {
     expect(licenseLine(FREE)).toBe(
       'Free mode: 1 editor, 1 repository. The license is not in force: the license of Acme ended on 2026-11-12.'

@@ -24,6 +24,7 @@ export const NAVIGATION = [
   {
     group: 'Settings',
     views: [
+      { id: 'account', label: 'Account' },
       { id: 'people', label: 'People' },
       { id: 'integrations', label: 'Integrations' },
       { id: 'usage', label: 'AI credits' },

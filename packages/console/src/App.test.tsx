@@ -376,7 +376,73 @@ describe('person signed in to a portal', () => {
     expect(await screen.findByText('down')).toBeTruthy()
   })
 
-  it('shows nothing for the operator', async () => {
+  it('shows the plan and the credits, and opens the Account view', async () => {
+    const user = userEvent.setup()
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          me: () =>
+            Promise.resolve({
+              login: 'boss',
+              name: 'Boss',
+              role: 'admin',
+              signsIn: true,
+            }),
+          account: () =>
+            Promise.resolve({
+              plan: 'Pro',
+              endsAt: null,
+              renewsAt: '2027-01-04T00:00:00Z',
+              links: [{ label: 'Billing', href: '/billing' }],
+            }),
+          usage: () =>
+            Promise.resolve({
+              month: '2026-12',
+              included: 100,
+              cap: 100,
+              capSet: false,
+              used: 12,
+              byKind: {},
+              byRepository: {},
+            }),
+        })}
+      />
+    )
+    expect(await screen.findByText('Renews Jan 4, 2027')).toBeTruthy()
+    expect(await screen.findByText('12 of 100')).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Billing' }).getAttribute('href')
+    ).toBe('/billing')
+    await user.click(screen.getByRole('button', { name: /^Boss/ }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Account' })
+    ).toBeTruthy()
+    expect(await screen.findByText('12 of 100 included')).toBeTruthy()
+  })
+
+  it('asks no credits for a person who is not an administrator', async () => {
+    const usage = vi.fn(() => Promise.resolve(null))
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          me: () =>
+            Promise.resolve({
+              login: 'ann',
+              name: 'Ann',
+              role: 'editor',
+              signsIn: true,
+            }),
+          usage,
+        })}
+      />
+    )
+    expect(await screen.findByText('Editor')).toBeTruthy()
+    expect(usage).not.toHaveBeenCalled()
+  })
+
+  it('offers no sign-out to the operator', async () => {
     render(
       <App
         source={memorySource(REPORTS)}
