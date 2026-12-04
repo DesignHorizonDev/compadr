@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  checkAgain,
   hasSigned,
   isExempt,
   isSignature,
@@ -11,7 +12,14 @@ import {
 } from './cla.mjs'
 
 /** A fake of the part of Octokit that tools/cla.mjs uses. */
-function fakeGithub({ signatures, branch = true, prAuthor, runs = [] }) {
+function fakeGithub({
+  signatures,
+  branch = true,
+  prAuthor,
+  runs = [],
+  later = [],
+  refuse = false,
+}) {
   const calls = []
   let file =
     signatures === undefined
@@ -51,8 +59,14 @@ function fakeGithub({ signatures, branch = true, prAuthor, runs = [] }) {
           ])
           return { data: { workflow_runs: runs } }
         },
+        getWorkflowRun: async params => {
+          calls.push(['run', params.run_id])
+          return { data: later.shift() }
+        },
         reRunWorkflow: async params => {
           calls.push(['rerun', params.run_id])
+          if (refuse)
+            throw Object.assign(new Error('Forbidden'), { status: 403 })
         },
       },
       pulls: {
@@ -89,6 +103,8 @@ const repo = { owner: 'o', repo: 'r' }
 function fakeCore() {
   const core = { failed: undefined, summaryText: '', logs: [] }
   core.info = text => core.logs.push(text)
+  core.notice = text => core.logs.push(`notice: ${text}`)
+  core.warning = text => core.logs.push(`warning: ${text}`)
   core.setFailed = text => {
     core.failed = text
   }
@@ -248,7 +264,7 @@ describe('run', () => {
     const github = fakeGithub({
       branch: false,
       prAuthor: outsider,
-      runs: [{ id: 501 }],
+      runs: [{ id: 501, status: 'completed' }],
     })
     await run({
       github,
@@ -308,5 +324,42 @@ describe('run', () => {
     delete onIssue.payload.issue.pull_request
     await run({ github, context: onIssue, core: fakeCore() })
     assert.deepEqual(github.calls, [])
+  })
+})
+
+describe('checkAgain', () => {
+  it('waits for a run in progress, then runs it again', async () => {
+    const github = fakeGithub({
+      runs: [{ id: 7, status: 'in_progress' }],
+      later: [{ id: 7, status: 'completed' }],
+    })
+    const core = fakeCore()
+    assert.equal(await checkAgain(github, repo, 'head', core, 1), 'rerun')
+    assert.deepEqual(github.calls.slice(1), [
+      ['run', 7],
+      ['rerun', 7],
+    ])
+  })
+
+  it('leaves a run that waits for an approval, which reads the signature later', async () => {
+    const github = fakeGithub({ runs: [{ id: 8, status: 'waiting' }] })
+    const core = fakeCore()
+    assert.equal(await checkAgain(github, repo, 'head', core, 1), 'pending')
+    assert.equal(
+      github.calls.some(call => call[0] === 'rerun'),
+      false
+    )
+    assert.match(core.logs.join(), /notice: The run 8/)
+  })
+
+  it('keeps the job green when the API refuses to run the check again', async () => {
+    const github = fakeGithub({
+      runs: [{ id: 9, status: 'completed' }],
+      refuse: true,
+    })
+    const core = fakeCore()
+    assert.equal(await checkAgain(github, repo, 'head', core, 1), 'refused')
+    assert.match(core.logs.join(), /warning: The signature is recorded/)
+    assert.equal(core.failed, undefined)
   })
 })

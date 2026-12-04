@@ -32,8 +32,9 @@ const WORKFLOW = 'cla.yml'
  *
  * The event of a pull request hides a private membership of the
  * organization: its author_association then reads CONTRIBUTOR. A pull
- * request whose branch lives in this repository comes from a person who can
- * push to it, and only the organization gives that right.
+ * request whose branch lives in this repository comes from a person with the
+ * write permission, which the organization grants only to people under its
+ * contracts.
  */
 export function isExempt(user, association, sameRepository) {
   return (
@@ -153,8 +154,21 @@ async function record(github, repo, signature) {
   throw stale
 }
 
-/** Runs again the last job `cla` of a commit, once its author has signed. */
-async function checkAgain(github, repo, sha) {
+// How long the job sign waits for a run of the job cla that is still going.
+const WAIT_MS = 180_000
+const POLL_MS = 10_000
+
+/**
+ * Runs again the last job `cla` of a commit, once its author has signed.
+ *
+ * A run still queued or in progress may have read the signatures before the
+ * new one: the job waits for its end, then runs it again. A run that waits
+ * for the approval of a maintainer (a first contribution from a fork) reads
+ * the signatures once approved, so it needs nothing. A refusal of the API
+ * never fails the job: the signature is recorded, and the summary says how
+ * to run the check again.
+ */
+export async function checkAgain(github, repo, sha, core, wait = WAIT_MS) {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo,
     workflow_id: WORKFLOW,
@@ -162,10 +176,34 @@ async function checkAgain(github, repo, sha) {
     head_sha: sha,
     per_page: 1,
   })
-  const last = data.workflow_runs[0]
-  if (last === undefined) return false
-  await github.rest.actions.reRunWorkflow({ ...repo, run_id: last.id })
-  return true
+  let last = data.workflow_runs[0]
+  if (last === undefined) return 'none'
+  const until = Date.now() + wait
+  while (
+    ['queued', 'in_progress'].includes(last.status) &&
+    Date.now() < until
+  ) {
+    await new Promise(resolve => setTimeout(resolve, Math.min(POLL_MS, wait)))
+    ;({ data: last } = await github.rest.actions.getWorkflowRun({
+      ...repo,
+      run_id: last.id,
+    }))
+  }
+  if (last.status !== 'completed') {
+    core.notice(
+      `The run ${last.id} of the check cla is ${last.status}: it reads the signatures once it starts.`
+    )
+    return 'pending'
+  }
+  try {
+    await github.rest.actions.reRunWorkflow({ ...repo, run_id: last.id })
+    return 'rerun'
+  } catch (error) {
+    core.warning(
+      `The signature is recorded, but the check cla could not run again (${error.status ?? error.message}). Push a commit, or ask a maintainer to run it again.`
+    )
+    return 'refused'
+  }
 }
 
 /** The job `cla` of a pull request: passes, or fails with how to sign. */
@@ -191,7 +229,7 @@ export async function check({ github, context, core }) {
 }
 
 /** Records the signature of a comment, then runs the job `cla` again. */
-export async function sign({ github, context }) {
+export async function sign({ github, context, core }) {
   const repo = context.repo
   const event = context.payload
   if (!event.issue.pull_request || !isSignature(event.comment.body)) return
@@ -209,7 +247,7 @@ export async function sign({ github, context }) {
     pullRequest: pr.number,
     comment: event.comment.html_url,
   })
-  await checkAgain(github, repo, pr.head.sha)
+  await checkAgain(github, repo, pr.head.sha, core)
 }
 
 /** Entry point of the workflow, through actions/github-script. */
@@ -218,6 +256,6 @@ export async function run({ github, context, core }) {
     return check({ github, context, core })
   }
   if (context.eventName === 'issue_comment') {
-    return sign({ github, context })
+    return sign({ github, context, core })
   }
 }
