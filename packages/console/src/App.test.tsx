@@ -14,7 +14,11 @@ import {
 import type { PortalOverview, PortalSource } from './portal.ts'
 import { fakePortal } from './testing/portal.ts'
 
-afterEach(cleanup)
+// The console writes its place in the address: each test starts at the root.
+afterEach(() => {
+  cleanup()
+  window.history.replaceState(null, '', '/')
+})
 
 const REPORTS: Record<string, DriftReport> = {
   'api-main': makeReport({ ref: 'main' }),
@@ -268,6 +272,7 @@ describe('decisions of a file', () => {
       await screen.findByRole('button', { name: 'Read in plain language' })
     ).toBeTruthy()
     cleanup()
+    window.history.replaceState(null, '', '/')
     render(
       <App
         source={memorySource({ cited: makeCitedReport() })}
@@ -496,10 +501,70 @@ describe('a link to a view', () => {
   it('opens the view that ?view= names', async () => {
     window.history.pushState({}, '', '/?view=integrations')
     try {
+      const entries = window.history.length
       render(<App source={memorySource(REPORTS)} />)
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Integrations' })
       ).toBeTruthy()
+      // The address takes its own form without a new entry.
+      expect(window.location.pathname).toBe('/integrations')
+      expect(window.location.search).toBe('')
+      expect(window.history.length).toBe(entries)
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('gives each chosen view its path', async () => {
+    window.history.pushState({}, '', '/')
+    try {
+      render(<App source={memorySource(REPORTS)} />)
+      await screen.findByRole('heading', { level: 1, name: 'Drift' })
+      await userEvent.click(screen.getByRole('button', { name: 'Decisions' }))
+      expect(window.location.pathname).toBe('/decisions')
+      await userEvent.click(screen.getByRole('button', { name: 'Files' }))
+      expect(window.location.pathname).toBe('/files')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('returns to the previous view with the back button', async () => {
+    window.history.pushState({}, '', '/')
+    try {
+      render(<App source={memorySource(REPORTS)} />)
+      await screen.findByRole('heading', { level: 1, name: 'Drift' })
+      await userEvent.click(screen.getByRole('button', { name: 'Decisions' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Coverage' }))
+      await screen.findByRole('heading', { level: 1, name: 'Coverage' })
+      window.history.back()
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Decisions' })
+      ).toBeTruthy()
+      expect(window.location.pathname).toBe('/decisions')
+      window.history.back()
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Drift' })
+      ).toBeTruthy()
+      expect(window.location.pathname).toBe('/')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('opens the report and the decision that the address names', async () => {
+    window.history.pushState(
+      {},
+      '',
+      '/decisions?repository=billing-api&report=api-develop'
+    )
+    try {
+      render(<App source={memorySource(REPORTS)} />)
+      await screen.findByRole('heading', { level: 1, name: 'Decisions' })
+      const ref = await screen.findByRole('combobox', {
+        name: 'Git reference',
+      })
+      expect((ref as HTMLSelectElement).value).toBe('api-develop')
     } finally {
       window.history.pushState({}, '', '/')
     }
