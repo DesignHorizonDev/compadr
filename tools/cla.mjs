@@ -1,11 +1,18 @@
 // Collects the signatures of the contributor license agreement (CLA.md) in
-// pull requests. Run by .github/workflows/cla.yml, from the default branch:
-// the code of a pull request never runs here.
+// pull requests. Run by .github/workflows/cla.yml, from the default branch.
 //
-// - On a pull request, the check `cla` passes when its author is exempt or
-//   has signed. Otherwise it fails, and one comment says how to sign.
+// - On a pull request (event pull_request, with a token that only reads),
+//   the job `cla` passes when its author is exempt or has signed. Otherwise
+//   it fails, and its summary says how to sign. The job itself is the check
+//   that the branch main requires: it writes no status and no comment, so it
+//   works the same for a pull request from a fork.
 // - A comment of the author of the pull request that is exactly SENTENCE
-//   records the signature, then the check passes.
+//   (event issue_comment) records the signature, then runs the job `cla` of
+//   the pull request again, which then passes.
+//
+// GitHub restricts pull_request_target on public repositories by default
+// since December 2026, and that trigger gives a token that writes to code
+// that a pull request may influence: this workflow does not use it.
 //
 // The signatures live in signatures.json on the branch cla-signatures, which
 // holds nothing else. The contents API refuses a write on a stale file, so two
@@ -16,39 +23,24 @@ export const BRANCH = 'cla-signatures'
 export const FILE = 'signatures.json'
 export const CONTEXT = 'cla'
 const AGREEMENT = 'https://github.com/DesignHorizonDev/compadr/blob/main/CLA.md'
-// Marks the comment of this tool, so that it is posted once per pull request.
-const MARKER = '<!-- compadr-cla -->'
+// The workflow whose job `cla` a signature runs again.
+const WORKFLOW = 'cla.yml'
 
 /**
  * Whether an author needs no signature: a bot, or a person of the
  * organization, whose work is covered by their contract.
  *
  * The event of a pull request hides a private membership of the
- * organization: its author_association then reads CONTRIBUTOR. The
- * permission of the author on the repository is read from the API instead.
- * Only the organization gives the write permission.
+ * organization: its author_association then reads CONTRIBUTOR. A pull
+ * request whose branch lives in this repository comes from a person who can
+ * push to it, and only the organization gives that right.
  */
-export function isExempt(user, association, permission) {
+export function isExempt(user, association, sameRepository) {
   return (
     user.type === 'Bot' ||
     ['OWNER', 'MEMBER'].includes(association) ||
-    ['admin', 'maintain', 'write'].includes(permission)
+    sameRepository === true
   )
-}
-
-async function permissionOf(github, repo, user) {
-  if (user.type === 'Bot') return 'none'
-  try {
-    const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
-      ...repo,
-      username: user.login,
-    })
-    return data.permission
-  } catch (error) {
-    // A person outside the repository has no permission to read.
-    if (error.status === 404) return 'none'
-    throw error
-  }
 }
 
 /** Whether a comment is the sentence that signs the agreement. */
@@ -61,10 +53,9 @@ export function hasSigned(signatures, user) {
   return signatures.some(signature => signature.id === user.id)
 }
 
-/** The comment that asks the author to sign. */
+/** The summary of a failed job `cla`, which tells the author how to sign. */
 export function requestComment(login) {
   return [
-    MARKER,
     `Thank you for your contribution, @${login}.`,
     '',
     `Before we can merge it, please read the [contributor license agreement](${AGREEMENT}). You keep the copyright of your contribution. If you accept the agreement, post a comment in this pull request with exactly this sentence:`,
@@ -73,7 +64,7 @@ export function requestComment(login) {
     SENTENCE,
     '```',
     '',
-    'The signature covers all your later contributions.',
+    'The signature covers all your later contributions, and this check then passes.',
   ].join('\n')
 }
 
@@ -162,68 +153,71 @@ async function record(github, repo, signature) {
   throw stale
 }
 
-async function setStatus(github, repo, sha, signed) {
-  await github.rest.repos.createCommitStatus({
+/** Runs again the last job `cla` of a commit, once its author has signed. */
+async function checkAgain(github, repo, sha) {
+  const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo,
-    sha,
-    context: CONTEXT,
-    state: signed ? 'success' : 'failure',
-    description: signed
-      ? 'The contributor license agreement is signed.'
-      : 'The author has not signed the contributor license agreement.',
-    target_url: AGREEMENT,
+    workflow_id: WORKFLOW,
+    event: 'pull_request',
+    head_sha: sha,
+    per_page: 1,
   })
+  const last = data.workflow_runs[0]
+  if (last === undefined) return false
+  await github.rest.actions.reRunWorkflow({ ...repo, run_id: last.id })
+  return true
 }
 
-async function askOnce(github, repo, number, login) {
-  const comments = await github.paginate(github.rest.issues.listComments, {
+/** The job `cla` of a pull request: passes, or fails with how to sign. */
+export async function check({ github, context, core }) {
+  const repo = context.repo
+  const pr = context.payload.pull_request
+  const sameRepository =
+    pr.head.repo?.full_name === `${repo.owner}/${repo.repo}`
+  if (isExempt(pr.user, pr.author_association, sameRepository)) {
+    core.info(`${pr.user.login} needs no signature.`)
+    return true
+  }
+  const { signatures } = await readSignatures(github, repo)
+  if (hasSigned(signatures, pr.user)) {
+    core.info(`${pr.user.login} signed the contributor license agreement.`)
+    return true
+  }
+  await core.summary.addRaw(requestComment(pr.user.login)).write()
+  core.setFailed(
+    `${pr.user.login} has not signed the contributor license agreement: see the summary of this run.`
+  )
+  return false
+}
+
+/** Records the signature of a comment, then runs the job `cla` again. */
+export async function sign({ github, context }) {
+  const repo = context.repo
+  const event = context.payload
+  if (!event.issue.pull_request || !isSignature(event.comment.body)) return
+  const { data: pr } = await github.rest.pulls.get({
     ...repo,
-    issue_number: number,
-    per_page: 100,
+    pull_number: event.issue.number,
   })
-  if (comments.some(comment => comment.body?.includes(MARKER))) return
-  await github.rest.issues.createComment({
-    ...repo,
-    issue_number: number,
-    body: requestComment(login),
+  // Only the author of the pull request signs for it.
+  if (event.comment.user.id !== pr.user.id) return
+  await record(github, repo, {
+    login: pr.user.login,
+    id: pr.user.id,
+    date: event.comment.created_at,
+    version: '1.0',
+    pullRequest: pr.number,
+    comment: event.comment.html_url,
   })
+  await checkAgain(github, repo, pr.head.sha)
 }
 
 /** Entry point of the workflow, through actions/github-script. */
-export async function run({ github, context }) {
-  const repo = context.repo
-  const event = context.payload
-
-  if (context.eventName === 'pull_request_target') {
-    const pr = event.pull_request
-    const permission = await permissionOf(github, repo, pr.user)
-    if (isExempt(pr.user, pr.author_association, permission)) {
-      await setStatus(github, repo, pr.head.sha, true)
-      return
-    }
-    const { signatures } = await readSignatures(github, repo)
-    const signed = hasSigned(signatures, pr.user)
-    await setStatus(github, repo, pr.head.sha, signed)
-    if (!signed) await askOnce(github, repo, pr.number, pr.user.login)
-    return
+export async function run({ github, context, core }) {
+  if (context.eventName === 'pull_request') {
+    return check({ github, context, core })
   }
-
   if (context.eventName === 'issue_comment') {
-    if (!event.issue.pull_request || !isSignature(event.comment.body)) return
-    const { data: pr } = await github.rest.pulls.get({
-      ...repo,
-      pull_number: event.issue.number,
-    })
-    // Only the author of the pull request signs for it.
-    if (event.comment.user.id !== pr.user.id) return
-    await record(github, repo, {
-      login: pr.user.login,
-      id: pr.user.id,
-      date: event.comment.created_at,
-      version: '1.0',
-      pullRequest: pr.number,
-      comment: event.comment.html_url,
-    })
-    await setStatus(github, repo, pr.head.sha, true)
+    return sign({ github, context })
   }
 }
