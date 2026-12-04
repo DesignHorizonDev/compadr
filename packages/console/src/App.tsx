@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import logoUrl from '@compadr/tokens/logo-light.svg'
 import type { DriftReport } from '@compadr/format'
 import {
@@ -7,6 +7,7 @@ import {
   viewLabel,
   type ViewId,
 } from './navigation.ts'
+import { placeAddress, readPlace, type Place } from './place.ts'
 import { LinksView } from './anchor/LinksView.tsx'
 import { DriftView } from './drift/DriftView.tsx'
 import { DecisionsView } from './decisions/DecisionsView.tsx'
@@ -69,14 +70,11 @@ function repositoryNames(reports: ReportSummary[]): string[] {
   return [...new Set(reports.map(report => report.repository.name))]
 }
 
-/** The view that the address names in `?view=`, if it is one. */
-function linkedView(): ViewId | undefined {
-  if (typeof window === 'undefined') return undefined
-  const name = new URLSearchParams(window.location.search).get('view')
-  for (const { views } of NAVIGATION) {
-    for (const view of views) if (view.id === name) return view.id
-  }
-  return undefined
+/** The place that the address of the page names. */
+function addressPlace(): Place {
+  return typeof window === 'undefined'
+    ? {}
+    : readPlace(window.location.pathname, window.location.search)
 }
 
 export function App({
@@ -118,15 +116,16 @@ export function App({
   })
   // The selection holds names only. A name missing from the list falls back
   // to the first repository and to its first report.
-  const [repositoryName, setRepositoryName] = useState<string>()
-  const [reportId, setReportId] = useState<string>()
+  // The address names the first place, such as /decisions/12.
+  const [initialPlace] = useState(addressPlace)
+  const [repositoryName, setRepositoryName] = useState(initialPlace.repository)
+  const [reportId, setReportId] = useState(initialPlace.report)
   const [loaded, setLoaded] = useState<{
     id: string
     report: Loadable<DriftReport>
   }>()
   // Until a view is chosen, a portal opens on its overview.
-  // A link may name the view to open, such as /?view=integrations.
-  const [chosenView, setView] = useState<ViewId | undefined>(linkedView)
+  const [chosenView, setView] = useState(initialPlace.view)
   const [overview, setOverview] = useState<PortalOverview | null>(null)
   const [me, setMe] = useState<Me | null>(null)
   const [signOutFailure, setSignOutFailure] = useState<string>()
@@ -136,8 +135,47 @@ export function App({
   const account = useAccount(portal, me, accountVersion)
   const view: ViewId = chosenView ?? (overview ? 'overview' : DEFAULT_VIEW)
   // The decision open in the Decisions view, which the Files view can set.
-  const [openDecision, setOpenDecision] = useState<number>()
-  const [openFile, setOpenFile] = useState<string>()
+  const [openDecision, setOpenDecision] = useState(initialPlace.decision)
+  const [openFile, setOpenFile] = useState(initialPlace.file)
+
+  // Each change of place adds an entry to the history of the browser, so
+  // that its back button returns to the previous screen of the console.
+  const address = placeAddress(
+    {
+      view: chosenView,
+      repository: repositoryName,
+      report: reportId,
+      decision: openDecision,
+      file: openFile,
+    },
+    typeof window === 'undefined' ? '' : window.location.search
+  )
+  // The first address only changes to its own form, such as
+  // /?view=integrations to /integrations, without a new entry.
+  const placed = useRef(false)
+  useEffect(() => {
+    const { pathname, search, hash } = window.location
+    const first = !placed.current
+    placed.current = true
+    if (address === `${pathname}${search}`) return
+    if (first) window.history.replaceState(null, '', `${address}${hash}`)
+    else window.history.pushState(null, '', `${address}${hash}`)
+  }, [address])
+
+  // The back and forward buttons bring back the place of their entry.
+  useEffect(() => {
+    function restore() {
+      const place = addressPlace()
+      if (place.view === 'account') setAccountVersion(version => version + 1)
+      setView(place.view)
+      setRepositoryName(place.repository)
+      setReportId(place.report)
+      setOpenDecision(place.decision)
+      setOpenFile(place.file)
+    }
+    window.addEventListener('popstate', restore)
+    return () => window.removeEventListener('popstate', restore)
+  }, [])
   const repositoryLabel = useId()
   const refLabel = useId()
   // A change of the draft adds its report to the list, and changes that
@@ -195,7 +233,9 @@ export function App({
     if (portal === undefined) return
     setSignOutFailure(undefined)
     portal.signOut().then(
-      () => window.location.assign(SIGNED_OUT_PATH),
+      // The page of the console leaves the history: its back button would
+      // otherwise start a new sign-in.
+      () => window.location.replace(SIGNED_OUT_PATH),
       (error: unknown) => setSignOutFailure(errorMessage(error))
     )
   }
