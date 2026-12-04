@@ -1238,17 +1238,23 @@ body {
 
 /* On a narrow screen, the navigation goes above the content. */
 @media (max-width: 720px) {
+  /* On a narrow screen the sidebar stacks above the content, and the page
+     scrolls as a whole. */
   .shell {
     flex-direction: column;
+    height: auto;
+    overflow: visible;
   }
 
   .sidebar {
-    position: static;
     width: auto;
-    height: auto;
     overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--compadr-border);
+  }
+
+  .content {
+    overflow: visible;
   }
 
   .nav-group ul {
