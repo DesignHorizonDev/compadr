@@ -353,6 +353,30 @@ describe('httpAssistUsage', () => {
     expect(await without.usage()).not.toHaveProperty('outcomes')
   })
 
+  it('keeps the credits of the packs when the service gives them', async () => {
+    const withPacks = httpAssistUsage({
+      url: 'https://assist.test',
+      token: 'secret',
+      fetch: fetchAnswering(
+        200,
+        JSON.stringify({ ...usage, packBalance: 180, packsUsed: 20 })
+      ),
+    })
+    expect(await withPacks.usage()).toEqual({ ...usage, packBalance: 180 })
+    const without = httpAssistUsage({
+      url: 'https://assist.test',
+      token: 'secret',
+      fetch: fetchAnswering(200, JSON.stringify(usage)),
+    })
+    expect(await without.usage()).not.toHaveProperty('packBalance')
+    const invalid = httpAssistUsage({
+      url: 'https://assist.test',
+      token: 'secret',
+      fetch: fetchAnswering(200, JSON.stringify({ ...usage, packBalance: -1 })),
+    })
+    expect(await invalid.usage()).not.toHaveProperty('packBalance')
+  })
+
   it('reports an error of the service and an answer outside the contract', async () => {
     const failing = (status: number, body: string) =>
       httpAssistUsage({

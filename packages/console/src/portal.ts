@@ -190,7 +190,10 @@ export interface UsageInfo {
   included: number
   /** The cap in force. */
   cap: number
-  /** Whether an administrator set the cap; otherwise it is the included volume. */
+  /**
+   * Whether an administrator set the cap; otherwise it is the included volume,
+   * and the credits of the packs where the service counts packs.
+   */
   capSet: boolean
   used: number
   byKind: Record<string, number>
@@ -200,6 +203,11 @@ export interface UsageInfo {
    * the customer. Absent when the service records none.
    */
   outcomes?: boolean
+  /**
+   * Credits that the prepaid packs of the customer hold now. Absent when the
+   * assist service counts no packs.
+   */
+  packBalance?: number
 }
 
 /** The invitations of a customer of the hosted service, for its administrators. */
@@ -284,7 +292,7 @@ export interface PortalSource {
   startGithubApp(): Promise<{ action: string; manifest: string }>
   /** The AI credits of the month, or null when the portal asks no service. */
   usage(): Promise<UsageInfo | null>
-  /** Sets the cap of the AI credits; null goes back to the included volume. */
+  /** Sets the cap of the AI credits; null removes the cap that an administrator set. */
   setUsageCap(cap: number | null): Promise<UsageInfo>
   /** Turns the outcome signal of the customer on or off. */
   setUsageOutcomes(on: boolean): Promise<UsageInfo>

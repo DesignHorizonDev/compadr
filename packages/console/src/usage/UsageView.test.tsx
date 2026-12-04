@@ -40,16 +40,17 @@ describe('UsageView', () => {
     ).toBeTruthy()
     expect(screen.getByText('Semantic check')).toBeTruthy()
     expect(
-      screen.getByText(/nothing is billed beyond the license/)
+      screen.getByText(
+        /No administrator set a cap. The cap equals the included volume of the month\./
+      )
     ).toBeTruthy()
+    expect(screen.queryByText(/pack/)).toBeNull()
     const field = screen.getByLabelText('Cap of the month')
     await user.clear(field)
     await user.type(field, '150')
     await user.click(screen.getByRole('button', { name: 'Set the cap' }))
     expect(await screen.findByText(/12 of 150 credits used/)).toBeTruthy()
-    await user.click(
-      screen.getByRole('button', { name: 'Back to the included volume' })
-    )
+    await user.click(screen.getByRole('button', { name: 'Remove the cap' }))
     expect(await screen.findByText(/12 of 100 credits used/)).toBeTruthy()
     expect(caps).toEqual([150, null])
   })
@@ -96,7 +97,7 @@ describe('UsageView', () => {
     ).toBeNull()
   })
 
-  it('announces an overage only for a cap above the included volume', async () => {
+  it('names the packs only for a cap above the included volume', async () => {
     render(
       <UsageView
         portal={fakePortal({
@@ -105,7 +106,57 @@ describe('UsageView', () => {
       />
     )
     expect(await screen.findByText(/within the included volume/)).toBeTruthy()
+    expect(screen.queryByText(/pack/)).toBeNull()
     expect(screen.queryByText(/overage/)).toBeNull()
+    cleanup()
+    render(
+      <UsageView
+        portal={fakePortal({
+          usage: () => Promise.resolve({ ...USAGE, cap: 150, capSet: true }),
+        })}
+      />
+    )
+    expect(
+      await screen.findByText(
+        /the calls take their credits from the prepaid packs, up to this cap/
+      )
+    ).toBeTruthy()
+    expect(screen.queryByText(/overage/)).toBeNull()
+  })
+
+  it('shows the credits that the packs hold when the service gives them', async () => {
+    render(
+      <UsageView
+        portal={fakePortal({
+          usage: () =>
+            Promise.resolve({
+              ...USAGE,
+              cap: 280,
+              used: 120,
+              packBalance: 180,
+            }),
+        })}
+      />
+    )
+    expect(
+      await screen.findByText(/The packs of credits hold 180 credits\./)
+    ).toBeTruthy()
+    expect(
+      screen.getByText(
+        /the included volume of the month and the credits of the packs/
+      )
+    ).toBeTruthy()
+    cleanup()
+    render(
+      <UsageView
+        portal={fakePortal({
+          usage: () => Promise.resolve({ ...USAGE, packBalance: 0 }),
+        })}
+      />
+    )
+    expect(
+      await screen.findByText(/The organization holds no pack of credits\./)
+    ).toBeTruthy()
   })
 
   it('says when the portal asks no service, and when the service fails', async () => {
