@@ -34,27 +34,23 @@ export function CreditsBar({
 /**
  * The person signed in to a portal, under the navigation: the name and the
  * role, the plan of the portal, and for an administrator the AI credits of
- * the month. The name opens the Account view.
+ * the month. The card opens the Account view, which holds the billing
+ * links and the sign-out.
  */
 export function AccountSummary({
   me,
   account,
   current,
   onOpen,
-  onSignOut,
-  signOutFailure,
 }: {
   me: Me
   account: AccountState
   /** Whether the Account view is on screen. */
   current: boolean
   onOpen: () => void
-  onSignOut: () => void
-  signOutFailure: string | undefined
 }) {
   const { plan, usage } = account
   const date = plan === null ? null : planDate(plan)
-  const links = plan?.links ?? []
   return (
     <div className="sidebar-account">
       <button
@@ -85,23 +81,6 @@ export function AccountSummary({
           </p>
           <CreditsBar usage={usage} />
         </div>
-      )}
-      <p className="account-actions">
-        {links.map(link => (
-          <a key={link.href} className="link-button" href={link.href}>
-            {link.label}
-          </a>
-        ))}
-        {me.signsIn && (
-          <button type="button" className="link-button" onClick={onSignOut}>
-            Sign out
-          </button>
-        )}
-      </p>
-      {signOutFailure && (
-        <p className="hint" role="alert">
-          {signOutFailure}
-        </p>
       )}
     </div>
   )

@@ -995,17 +995,6 @@ body {
   background: var(--compadr-state-broken);
 }
 
-.account-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  padding: 0 6px;
-}
-
-.account-actions a.link-button {
-  text-decoration: none;
-}
-
 /* The Account view: the profile, then the plan, then the invitations. */
 .account {
   display: grid;

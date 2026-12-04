@@ -412,8 +412,6 @@ export function App({
               account={account}
               current={view === 'account'}
               onOpen={() => selectView('account')}
-              onSignOut={signOut}
-              signOutFailure={view === 'account' ? undefined : signOutFailure}
             />
           )}
         </aside>

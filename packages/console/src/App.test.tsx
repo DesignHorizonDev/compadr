@@ -376,7 +376,10 @@ describe('person signed in to a portal', () => {
       />
     )
     expect(await screen.findByText('Ann')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    // The sidebar keeps the sign-out in the Account view, behind the card.
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /^Ann/ }))
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(signOut).toHaveBeenCalled()
     expect(await screen.findByText('down')).toBeTruthy()
   })
@@ -416,14 +419,15 @@ describe('person signed in to a portal', () => {
     )
     expect(await screen.findByText('Renews Jan 4, 2027')).toBeTruthy()
     expect(await screen.findByText('12 of 100')).toBeTruthy()
-    expect(
-      screen.getByRole('link', { name: 'Billing' }).getAttribute('href')
-    ).toBe('/billing')
+    expect(screen.queryByRole('link', { name: 'Billing' })).toBeNull()
     await user.click(screen.getByRole('button', { name: /^Boss/ }))
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Account' })
     ).toBeTruthy()
     expect(await screen.findByText('12 of 100 included')).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Billing' }).getAttribute('href')
+    ).toBe('/billing')
   })
 
   it('keeps the credits when the plan of the server has no links', async () => {
