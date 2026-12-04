@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { LicenseInfo, UsageInfo } from '../portal.ts'
-import { creditsLevel, isPortalPath, planDate, planOf } from './account.ts'
+import {
+  creditsLevel,
+  isPortalPath,
+  planDate,
+  planOf,
+  readAccount,
+} from './account.ts'
 
 const LICENSE: LicenseInfo = {
   mode: 'licensed',
@@ -111,5 +117,46 @@ describe('creditsLevel', () => {
       percent: 100,
       level: 'capped',
     })
+  })
+})
+
+describe('readAccount', () => {
+  it('reads an answer without links, or with broken parts', () => {
+    expect(readAccount({ plan: 'Pro' })).toEqual({
+      plan: 'Pro',
+      endsAt: null,
+      renewsAt: null,
+      links: [],
+    })
+    expect(
+      readAccount({
+        plan: 'Pro',
+        endsAt: 'soon',
+        renewsAt: '2027-01-04T00:00:00Z',
+        links: [
+          null,
+          'x',
+          { label: 3, href: '/a' },
+          { label: 'B', href: '/b' },
+        ],
+      })
+    ).toEqual({
+      plan: 'Pro',
+      endsAt: null,
+      renewsAt: '2027-01-04T00:00:00Z',
+      links: [{ label: 'B', href: '/b' }],
+    })
+    expect(readAccount({ plan: 'Pro', links: 'none' })?.links).toEqual([])
+  })
+
+  it('takes an answer without a plan for no answer', () => {
+    expect(readAccount(null)).toBeNull()
+    expect(readAccount('Pro')).toBeNull()
+    expect(readAccount({ plan: '' })).toBeNull()
+    expect(readAccount({ links: [] })).toBeNull()
+  })
+
+  it('falls back to the license when the answer does not read', () => {
+    expect(planOf({ links: [] } as never, LICENSE)?.plan).toBe('Team trial')
   })
 })

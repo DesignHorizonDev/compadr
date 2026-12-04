@@ -421,6 +421,36 @@ describe('person signed in to a portal', () => {
     expect(await screen.findByText('12 of 100 included')).toBeTruthy()
   })
 
+  it('keeps the credits when the plan of the server has no links', async () => {
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          me: () =>
+            Promise.resolve({
+              login: 'boss',
+              name: 'Boss',
+              role: 'admin',
+              signsIn: true,
+            }),
+          account: () => Promise.resolve({ plan: 'Pro' } as never),
+          usage: () =>
+            Promise.resolve({
+              month: '2026-12',
+              included: 100,
+              cap: 100,
+              capSet: false,
+              used: 12,
+              byKind: {},
+              byRepository: {},
+            }),
+        })}
+      />
+    )
+    expect(await screen.findByText('Pro')).toBeTruthy()
+    expect(await screen.findByText('12 of 100')).toBeTruthy()
+  })
+
   it('asks no credits for a person who is not an administrator', async () => {
     const usage = vi.fn(() => Promise.resolve(null))
     render(

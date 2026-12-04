@@ -3,7 +3,6 @@
 // show them.
 import { useEffect, useState } from 'react'
 import { formatDate } from '../drift/signals.ts'
-import { PLANS } from '../license/LicenseNote.tsx'
 import type {
   AccountInfo,
   LicenseInfo,
@@ -21,6 +20,13 @@ export interface PlanSummary {
   links: { label: string; href: string }[]
 }
 
+/** The names of the plans of a license. */
+export const PLANS: Record<string, string> = {
+  team: 'Team',
+  business: 'Business',
+  enterprise: 'Enterprise',
+}
+
 /**
  * Whether a link of the service stays on the portal: a path of the same
  * origin, never another site or a script.
@@ -29,22 +35,49 @@ export function isPortalPath(href: string): boolean {
   return /^\/(?![/\\])[^\s\\]*$/.test(href)
 }
 
+/** A date of the answer, when it reads as one. */
+function dateOf(value: unknown): string | null {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
+    ? value
+    : null
+}
+
+/**
+ * The plan that a hosting server gives on its optional route, read with
+ * care: the console trusts no shape. An answer without the name of a plan
+ * counts as no answer. A date that does not read, or a link that is not a
+ * path of the portal, is left out.
+ */
+export function readAccount(value: unknown): PlanSummary | null {
+  if (typeof value !== 'object' || value === null) return null
+  const answer = value as Record<string, unknown>
+  if (typeof answer.plan !== 'string' || answer.plan.trim() === '') return null
+  const links = Array.isArray(answer.links) ? (answer.links as unknown[]) : []
+  return {
+    plan: answer.plan,
+    endsAt: dateOf(answer.endsAt),
+    renewsAt: dateOf(answer.renewsAt),
+    links: links.flatMap(link => {
+      const { label, href } = (link ?? {}) as Record<string, unknown>
+      return typeof label === 'string' &&
+        typeof href === 'string' &&
+        isPortalPath(href)
+        ? [{ label, href }]
+        : []
+    }),
+  }
+}
+
 /**
  * The plan that the hosted service names, or the plan of the license when
- * no service hosts the portal.
+ * no service hosts the portal, or when its answer does not read.
  */
 export function planOf(
   account: AccountInfo | null,
   license: LicenseInfo | null
 ): PlanSummary | null {
-  if (account !== null) {
-    return {
-      plan: account.plan,
-      endsAt: account.endsAt,
-      renewsAt: account.renewsAt,
-      links: account.links.filter(link => isPortalPath(link.href)),
-    }
-  }
+  const hosted = readAccount(account)
+  if (hosted !== null) return hosted
   if (license === null) return null
   if (license.mode === 'free' || license.license === null) {
     return { plan: 'Free', endsAt: null, renewsAt: null, links: [] }

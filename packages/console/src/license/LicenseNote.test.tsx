@@ -77,6 +77,39 @@ describe('licenseLine', () => {
     )
   })
 
+  it('takes the name of the plan that a hosting server gives', () => {
+    const hosted = {
+      plan: 'Pro trial',
+      endsAt: '2026-12-31T00:00:00Z',
+      renewsAt: null,
+      links: [],
+    }
+    expect(
+      licenseLine(
+        {
+          mode: 'licensed',
+          reason: null,
+          limits: { repositories: 10, editors: 10 },
+          license: {
+            id: 't',
+            licensee: 'acme',
+            plan: 'team',
+            expiresAt: '2026-12-31T00:00:00Z',
+            trial: true,
+          },
+          unlicensedRepositories: [],
+        },
+        true,
+        hosted
+      )
+    ).toBe('Pro trial (until Dec 31, 2026): 10 editors, 10 repositories.')
+    expect(
+      licenseLine(FREE, true, { ...hosted, plan: 'Free', endsAt: null })
+    ).toBe(
+      'Free: 1 editor, 1 repository. The license is not in force: the license of Acme ended on 2026-11-12.'
+    )
+  })
+
   it('says why the portal runs in the free mode', () => {
     expect(licenseLine(FREE)).toBe(
       'Free mode: 1 editor, 1 repository. The license is not in force: the license of Acme ended on 2026-11-12.'
@@ -94,6 +127,36 @@ describe('LicenseNote', () => {
         'The portal does not serve web: the free mode allows 1 repository.'
       )
     ).toBeTruthy()
+  })
+
+  it('follows the plan of a hosting server, and the license without it', async () => {
+    render(
+      <LicenseNote
+        portal={fakePortal({
+          license: () => Promise.resolve(FREE),
+          account: () =>
+            Promise.resolve({
+              plan: 'Pro',
+              endsAt: null,
+              renewsAt: '2027-01-04T00:00:00Z',
+              links: [],
+            }),
+        })}
+      />
+    )
+    expect(
+      await screen.findByText(/^Pro \(renews Jan 4, 2027\): 1 editor/)
+    ).toBeTruthy()
+    cleanup()
+    render(
+      <LicenseNote
+        portal={fakePortal({
+          license: () => Promise.resolve(FREE),
+          account: () => Promise.reject(new Error('down')),
+        })}
+      />
+    )
+    expect(await screen.findByText(/^Free mode: 1 editor/)).toBeTruthy()
   })
 
   it('shows nothing outside a portal', () => {
