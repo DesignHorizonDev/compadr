@@ -92,6 +92,28 @@ describe('httpAssistClient', () => {
     expect(day.message).toBe(
       'the model gave no usable answer to 20 requests today, the most that the assist service allows in a day. Nothing was sent to the model: ask again in 90 minutes'
     )
+    // Without the header, the wait comes from retryAt.
+    const dayWithoutHeader = (await httpAssistClient({
+      url: 'https://assist.test',
+      token: 't',
+      fetch: fetchAnswering(
+        429,
+        JSON.stringify({
+          error: 'the model gave no usable answer to 20 requests today',
+          failures: 20,
+          limit: 20,
+          retryAt: '2026-12-06T00:00:00.000Z',
+        })
+      ),
+      now: () => new Date('2026-12-05T21:00:00Z'),
+    })
+      .suggest(request)
+      .catch((error: unknown) => error)) as AssistRetryLaterError
+    expect(dayWithoutHeader).toMatchObject({
+      limit: 'failures',
+      retryAfter: 10_800,
+    })
+    expect(dayWithoutHeader.message).toContain('ask again in 3 hours')
     // A 429 without the fields of the service: the provider, or a proxy.
     const provider = await answer(
       JSON.stringify({ error: 'rate limited by the provider' })

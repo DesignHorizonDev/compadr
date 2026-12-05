@@ -66,6 +66,8 @@ export interface HttpAssistClientOptions {
   timeoutMs?: number
   /** Replaces the global `fetch` in the tests. */
   fetch?: typeof globalThis.fetch
+  /** The clock that reads the instant of a 429; the tests give a fixed one. */
+  now?: () => Date
 }
 
 /** An address on this machine, the only one reached over plain HTTP. */
@@ -180,7 +182,8 @@ function waitInWords(seconds: number): string {
  */
 function retryLater(
   body: string,
-  header: string | null
+  header: string | null,
+  now: Date = new Date()
 ): AssistRetryLaterError {
   let answer: Record<string, unknown> = {}
   try {
@@ -191,10 +194,15 @@ function retryLater(
   } catch {
     // Not JSON: a 429 of a proxy or of the provider.
   }
+  // The header first, then the fields of the body: `retryAfter` in seconds,
+  // or `retryAt`, the instant when the requests are taken again.
   const seconds =
     retryAfterOf(header) ??
     (typeof answer.retryAfter === 'number' && answer.retryAfter >= 0
       ? Math.ceil(answer.retryAfter)
+      : null) ??
+    (typeof answer.retryAt === 'string'
+      ? retryAfterOf(new Date(answer.retryAt).toUTCString(), now)
       : null)
   const wait = seconds === null ? 'later' : `in ${waitInWords(seconds)}`
   if (
@@ -274,6 +282,7 @@ export function httpAssistClient(
   const url = serviceUrl(options.url)
   const send = options.fetch ?? globalThis.fetch
   const timeoutMs = options.timeoutMs ?? 120_000
+  const now = options.now ?? (() => new Date())
   return {
     async suggest(request) {
       const token = serviceToken(options.token)
@@ -318,7 +327,7 @@ export function httpAssistClient(
         )
       }
       if (response.status === 429) {
-        throw retryLater(body, response.headers.get('retry-after'))
+        throw retryLater(body, response.headers.get('retry-after'), now())
       }
       if (!response.ok) {
         throw new AssistServiceError(
