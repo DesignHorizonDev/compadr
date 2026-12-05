@@ -24,6 +24,9 @@ The [documentation](https://compadr.io/docs/) covers the check in CI, the anchor
 | `compadr features <repository>` | Plans the features, then writes them on a new branch. |
 | `compadr draft <command> <repository>` | Lists, shows, publishes or discards the local drafts that the commands above fill with `--draft <name>`. |
 | `compadr console <repository>...` | Runs `compadr-console`, from `@compadr/console`, when it is installed. |
+| `compadr update` | Checks whether a newer version is published on npm, and prints the command that installs it. |
+
+On a terminal and outside CI, the command line also checks once a day for a newer version on the npm registry. The request carries no data of the repository. `COMPADR_NO_UPDATE_CHECK=1` turns it off.
 
 Each command explains its options with `--help`. The command line needs Node 24 and git.
 
