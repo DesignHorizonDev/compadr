@@ -101,6 +101,15 @@ import {
 } from './features-command.ts'
 import { DraftError, DraftStore, type Draft } from './draft.ts'
 import {
+  canOpenBrowser,
+  openUrl,
+  PORTAL_HINT,
+  PORTAL_URL,
+  showsPortalHint,
+  TRIAL_URL,
+  type UrlOpener,
+} from './portal-command.ts'
+import {
   discardDraft,
   DRAFT_SUBCOMMANDS,
   listDrafts,
@@ -136,6 +145,12 @@ export interface MainOptions {
   today?: () => string
   /** Builds the client of `compadr assist` and `check --semantic`. Tests give a fake client. */
   assistClient?: (url: string, token: string) => AssistClient
+  /** Opens an address in the browser for `compadr portal`. Tests replace it. */
+  openUrl?: UrlOpener
+  /** Whether the standard output and error are a terminal. Tests replace it. */
+  interactive?: () => boolean
+  /** Platform that decides how to open a browser. Tests replace it. */
+  platform?: NodeJS.Platform
 }
 
 const USAGE = `Usage: compadr <command> [options]
@@ -164,6 +179,7 @@ Commands:
                        Serve the console on the decisions of repositories
   assist <kind> <repository>
                        Ask an assist service for a suggestion, and check it
+  portal               Open the hosted portal of your team in the browser
 
 Options:
   -h, --help     Show this help
@@ -578,7 +594,22 @@ Examples:
   compadr assist draft . --base main --draft review
   compadr assist check . --base main --out /tmp/findings.json`
 
+const PORTAL_USAGE = `Usage: compadr portal [options]
+
+Opens the page of the hosted service that finds the portal of your team,
+and prints its address. The hosted portal shares the decisions with the
+team, with a sign-in through GitHub. Without an interactive terminal or a
+browser, the command only prints the address.
+
+The command line sends nothing over the network for this command: it asks
+the operating system to open the address in the browser.
+
+Options:
+  --trial     Open the page that starts the 30-day trial of Pro instead
+  -h, --help  Show this help`
+
 const USAGES: Record<string, string> = {
+  portal: PORTAL_USAGE,
   assist: ASSIST_USAGE,
   coverage: COVERAGE_USAGE,
   mcp: MCP_USAGE,
@@ -1676,8 +1707,17 @@ async function consoleCommand(
   output: Output,
   options: MainOptions
 ): Promise<number> {
+  const env = options.env ?? process.env
+  const hint = showsPortalHint(args, env, isInteractive(options))
   try {
-    return await (options.launch ?? launchProgram)(CONSOLE_PROGRAM, args)
+    // The line appears once the console has started, never on a failed run.
+    return await (options.launch ?? launchProgram)(
+      CONSOLE_PROGRAM,
+      args,
+      () => {
+        if (hint) output.err(PORTAL_HINT)
+      }
+    )
   } catch (error) {
     if (!(error instanceof ProgramNotFoundError)) throw error
     output.err(
@@ -1685,6 +1725,41 @@ async function consoleCommand(
     )
     return 1
   }
+}
+
+function isInteractive(options: MainOptions): boolean {
+  return options.interactive
+    ? options.interactive()
+    : Boolean(process.stdout.isTTY && process.stderr.isTTY)
+}
+
+async function portal(
+  args: readonly string[],
+  output: Output,
+  options: MainOptions
+): Promise<number> {
+  const { values } = parseArgs({
+    args: [...args],
+    allowPositionals: false,
+    strict: true,
+    options: {
+      trial: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  })
+  if (values.help) {
+    output.out(PORTAL_USAGE)
+    return 0
+  }
+  const url = values.trial ? TRIAL_URL : PORTAL_URL
+  output.out(url)
+  const env = options.env ?? process.env
+  const platform = options.platform ?? process.platform
+  if (!canOpenBrowser(env, platform, isInteractive(options))) return 0
+  if (await (options.openUrl ?? openUrl)(url)) {
+    output.err('compadr portal: opened in your browser')
+  }
+  return 0
 }
 
 async function draftCommand(
@@ -1795,6 +1870,7 @@ export async function main(
     if (first === 'console') return await consoleCommand(rest, output, options)
     if (first === 'draft') return await draftCommand(rest, output, options)
     if (first === 'assist') return await assist(rest, output, options)
+    if (first === 'portal') return await portal(rest, output, options)
   } catch (error) {
     if (error instanceof UsageError || isParseArgsError(error)) {
       output.err(`compadr ${first}: ${(error as Error).message}`)
