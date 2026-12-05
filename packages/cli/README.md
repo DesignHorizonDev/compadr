@@ -24,10 +24,13 @@ The [documentation](https://compadr.io/docs/) covers the check in CI, the anchor
 | `compadr features <repository>` | Plans the features, then writes them on a new branch. |
 | `compadr draft <command> <repository>` | Lists, shows, publishes or discards the local drafts that the commands above fill with `--draft <name>`. |
 | `compadr console <repository>...` | Runs `compadr-console`, from `@compadr/console`, when it is installed. |
-| `compadr portal` | Prints the address of the hosted portal and opens it in the browser. With `--trial`, it opens the page that starts the trial of Pro. It sends nothing over the network. |
+| `compadr portal` | Prints the address of the hosted portal and opens it in the browser: the portal connected with `compadr auth login`, or the page that finds the portal of a team. With `--trial`, it opens the page that starts the trial of Pro. It sends nothing over the network. |
+| `compadr auth login` | Connects the command line to a hosted portal: the command shows a code to confirm in the browser, then saves a token in `hosts.json`. It sends the short name of the machine. |
+| `compadr auth status` | Asks the portal whether it accepts the token, and prints the portal, the login, the plan, the seat and the expiry. It sends the token. |
+| `compadr auth logout` | Revokes the token with the portal, then removes it from `hosts.json`. It sends the token. |
 | `compadr update` | Checks whether a newer version is published on npm, and prints the command that installs it. |
 
-On a terminal and outside CI, the command line also checks once a day for a newer version on the npm registry. The request carries no data of the repository. `COMPADR_NO_UPDATE_CHECK=1` turns it off.
+Only the `compadr auth` commands contact the hosted portal, and only when you run them. On a terminal and outside CI, the command line also checks once a day for a newer version on the npm registry. The request carries no data of the repository. `COMPADR_NO_UPDATE_CHECK=1` turns it off.
 
 Each command explains its options with `--help`. The command line needs Node 24 and git.
 

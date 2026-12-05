@@ -68,11 +68,66 @@ When `compadr console` starts on a terminal, it prints one line on the standard 
 
 The hosted portal shares the decisions of a repository with its team. It is a commercial product of the hosted service, and its code is not in this repository.
 
-`compadr portal` prints the address of the page that finds the portal of a team, `https://app.compadr.io/portal`, and opens it in the browser. On that page, a person signs in with GitHub to reach the portal of their team. `compadr portal --trial` opens `https://app.compadr.io/` instead, which starts the 30-day trial of Pro.
+`compadr portal` prints the address of a portal and opens it in the browser. When `compadr auth login` connected the command line to a portal, the command opens that portal: the default portal of the host, or the one that `--portal <slug>` names. Otherwise it opens the page that finds the portal of a team, `https://app.compadr.io/portal`, where a person signs in with GitHub. `compadr portal --trial` opens `https://app.compadr.io/` instead, which starts the 30-day trial of Pro.
 
 The command only prints the address when the standard output or error is not a terminal, when the `CI` variable is set to a value other than empty, `0` or `false`, over SSH, or on Linux without a display. It opens the browser with `open` on macOS, `explorer.exe` on Windows and `xdg-open` on Linux.
 
-The command line sends nothing over the network for this command or for the line of `compadr console`. It prints fixed addresses and asks the operating system to open one of them. Only the browser contacts the hosted service, when a person opens the page.
+The command line sends nothing over the network for `compadr portal` or for the line of `compadr console`. It reads the address of the portal in `hosts.json`, or prints a fixed address, and asks the operating system to open it. Only the browser contacts the hosted service, when a person opens the page. When `hosts.json` cannot be read, `compadr portal` says so and opens the page that finds a portal.
+
+### Connecting the command line
+
+`compadr auth` connects the command line to a portal of the hosted service. No other command contacts the routes below or suggests a connection: without `compadr auth login`, the command line behaves as in the free mode.
+
+| Command | Role | What it sends |
+|---|---|---|
+| `compadr auth login` | Shows a code, opens the page where a person confirms it, then saves a token for the chosen portal | The short name of the machine, then the code of the device until the person confirms it |
+| `compadr auth status` | Asks the service whether it accepts the token, then prints the portal, the login, the plan, the seat, the expiry of the token and the source of the token | The token |
+| `compadr auth logout` | Revokes the token with the service, then removes the portal from `hosts.json` | The token |
+
+Each command takes `--portal <slug>` to use another portal than the default one, and `--host <url>` to use another host than `https://app.compadr.io` or `COMPADR_HOST`. The address of a host starts with `https://`, or `http://` on `localhost`. A redirect is refused, so the token only reaches the host it was given for. No command sends a file, a path or a record of a repository.
+
+`compadr auth login` follows the device flow of RFC 8628. It prints the code and the address of the page, and opens the page in the browser under the same conditions as `compadr portal`. In CI, over SSH or without a display, it only prints them. It then asks the service for the token at the interval that the service gives, adds 5 seconds to the interval when the service answers `slow_down`, and stops when the code expires or the person refuses it. When the service does not answer, or answers 429 or a 5xx status, the command asks again at the next interval, or after `Retry-After` when it is longer, until the code expires. It stops after three answers in a row that the contract does not allow. The command never prints the token. The person chooses the portal on the page. With `--portal`, the command expects that portal, and says so when the service gives the token for another one, which it then saves under the portal of the service. A new login on a portal replaces the token of that portal, and the last portal connected becomes the default one.
+
+`compadr auth status` exits with 0 when the service accepts the token, and with 1 otherwise. When a refusal carries a text, the command prints that text and infers nothing else. When the service does not answer, the command prints what `hosts.json` holds about the portal, says that nothing was checked, and exits with 1. `--json` writes the same result as JSON, without the token.
+
+`compadr auth logout` removes the portal from `hosts.json` even when the service does not answer. The command then says that the token stays valid until a person revokes it in the portal.
+
+### The file hosts.json
+
+The tokens live in `$XDG_CONFIG_HOME/compadr/hosts.json` (`~/.config/compadr/hosts.json` by default), or in `%APPDATA%\compadr\hosts.json` on Windows. The command line creates the folder with mode 700 and the file with mode 600. It writes a new file next to the old one, then renames it, so that a reader never sees half a file. On Linux and macOS, it refuses to read a file that the group or the other accounts can read, and gives the `chmod 600` command that fixes it.
+
+The file keeps, for each host and each portal, the token, the login, the address of the portal, the date of the connection and the expiry of the token. It also keeps the default portal of each host. A token belongs to one portal.
+
+### Read order of the address and the token
+
+The order below defines where a command connected to a portal finds the address of the service and its token. Today only `compadr auth status` reads it. `compadr assist`, `compadr check --semantic`, the MCP server and the console still read `COMPADR_ASSIST_URL` and `COMPADR_ASSIST_TOKEN` only, and no command other than `compadr auth` reads `COMPADR_TOKEN` or `hosts.json` yet.
+
+1. `COMPADR_ASSIST_URL` and `COMPADR_ASSIST_TOKEN`, for the assist requests, as described in [Assist contract](#assist-contract). These variables serve a self-hosted portal and local tests, and come before everything else.
+2. `COMPADR_TOKEN`, a token of a person or of a CI, with the host `https://app.compadr.io`, or `COMPADR_HOST` for another host.
+3. `hosts.json`: the default portal of the host, or the portal of `--portal`.
+
+`compadr auth status` names the source it uses, and says when the assist variables are set. It checks the connection to a portal, so it reads the order from step 2. A token that holds a space, a line break or a character outside ASCII is refused before any request, and the message names its source without quoting it. A name given to `--portal` must be the name of a portal (letters, digits, `.`, `_` and `-`).
+
+### Routes of the service
+
+| Route | Request | Answer |
+|---|---|---|
+| `POST /v1/cli/device` | `{ "machine": "<short name>" }` | `device_code`, `user_code`, `verification_uri`, `verification_uri_complete`, `expires_in`, `interval` |
+| `POST /v1/cli/token` | `{ "device_code": "…" }` | 400 with `error` set to `authorization_pending`, `slow_down`, `expired_token` or `access_denied`, then 200 with `token`, `portal`, `portal_url`, `login`, `expires_at` |
+| `GET /v1/cli/whoami` | The token in `Authorization: Bearer` | 200 with `portal`, `portal_url`, `login`, `plan`, `seat`, `expires_at`, and other fields that the command prints as they come |
+| `DELETE /v1/cli/token` | The token in `Authorization: Bearer` | 204 |
+
+A token of a person starts with `cmpd_u_`. The service checks each request that carries a token, and the command line keeps no result of these checks. A refusal carries a `reason` and a `message`:
+
+| Status | Reason | The service answers it when |
+|---|---|---|
+| 401 | `token` | The token does not exist, has expired or was revoked |
+| 403 | `portal-unavailable` | The portal is not available |
+| 403 | `plan` | The plan of the portal does not give the use |
+| 403 | `membership` | The person can no longer sign in to the portal |
+| 403 | `seat` | The use needs an editor seat that the person does not hold |
+| 403 | `repository` | The portal does not serve the repository, or the person cannot read it |
+| 429 | | The token or the portal sent too many requests; `Retry-After` gives the wait |
 
 ## Check in CI
 

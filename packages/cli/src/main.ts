@@ -7,7 +7,7 @@ import {
   realpathSync,
   writeFileSync,
 } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import {
   basename,
   dirname,
@@ -109,6 +109,25 @@ import {
   TRIAL_URL,
   type UrlOpener,
 } from './portal-command.ts'
+import { authLogin, authLogout, authStatus } from './auth-command.ts'
+import {
+  checkedPortal,
+  ConnectionError,
+  isBrowsableAddress,
+  selectedHost,
+} from './connection.ts'
+import {
+  ServiceAnswerError,
+  ServiceUnreachableError,
+} from './hosted-service.ts'
+import {
+  hostEntryOf,
+  HostsFileError,
+  portalEntryOf,
+  hostsFilePath,
+  readHostsFile,
+  selectPortal,
+} from './hosts.ts'
 import {
   checkNow,
   defaultCacheDir as updateCacheDir,
@@ -159,8 +178,16 @@ export interface MainOptions {
   platform?: NodeJS.Platform
   /** Asks the npm registry for the latest version, for `compadr update`. Tests replace it. */
   fetchLatest?: LatestVersionFetcher
-  /** Current time in milliseconds, for `compadr update`. Tests replace it. */
+  /** Current time in milliseconds, for `compadr update` and `compadr auth`. Tests replace it. */
   now?: () => number
+  /** Sends the requests of `compadr auth`. Tests give a fake service. */
+  fetch?: typeof globalThis.fetch
+  /** Path of hosts.json, for `compadr auth` and `compadr portal`. Tests replace it. */
+  hostsFile?: string
+  /** Waits between two requests of `compadr auth login`. Tests replace it. */
+  sleep?: (ms: number) => Promise<void>
+  /** Short name of this machine, for `compadr auth login`. Tests replace it. */
+  machine?: () => string
 }
 
 const USAGE = `Usage: compadr <command> [options]
@@ -190,6 +217,8 @@ Commands:
   assist <kind> <repository>
                        Ask an assist service for a suggestion, and check it
   portal               Open the hosted portal of your team in the browser
+  auth <command>       Connect the command line to a hosted portal (login,
+                       logout, status)
   update               Check whether a newer version is published on npm
 
 Options:
@@ -607,17 +636,53 @@ Examples:
 
 const PORTAL_USAGE = `Usage: compadr portal [options]
 
-Opens the page of the hosted service that finds the portal of your team,
-and prints its address. The hosted portal shares the decisions with the
-team, with a sign-in through GitHub. Without an interactive terminal or a
+Opens the hosted portal of your team, and prints its address. When
+\`compadr auth login\` connected this machine to a portal, the command opens
+that portal (the default one, or the one named by --portal). Otherwise it
+opens the page of the hosted service that finds the portal of your team,
+with a sign-in through GitHub. Without an interactive terminal or a
 browser, the command only prints the address.
 
-The command line sends nothing over the network for this command: it asks
-the operating system to open the address in the browser.
+The command line sends nothing over the network for this command: it reads
+the address in hosts.json, then asks the operating system to open it.
 
 Options:
-  --trial     Open the page that starts the 30-day trial of Pro instead
-  -h, --help  Show this help`
+  --portal <slug>  Open this connected portal instead of the default one
+  --trial          Open the page that starts the 30-day trial of Pro instead
+  -h, --help       Show this help`
+
+const AUTH_USAGE = `Usage: compadr auth <command> [options]
+
+Connects the command line to a hosted portal. These are the only commands
+that contact the portal for the connection, and only when you run them.
+
+Commands:
+  login    Confirm a code in the browser, then save a token for the portal
+  logout   Revoke the token with the service, then remove it from this machine
+  status   Ask the service whether it accepts the token, and show the portal,
+           the login, the plan, the seat and the expiry
+
+Options:
+  --portal <slug>  Portal to use instead of the default one
+  --host <url>     Address of the service (default: $COMPADR_HOST or
+                   https://app.compadr.io)
+  --json           status: write the result as JSON
+  -h, --help       Show this help
+
+What each command sends:
+  login    the short name of this machine, then the code of the device
+  status   the token, in the Authorization header
+  logout   the token, in the Authorization header
+
+The token is saved in $XDG_CONFIG_HOME/compadr/hosts.json
+(~/.config/compadr/hosts.json, %APPDATA%\\compadr\\hosts.json on Windows), with
+mode 600. The address and the token are read in this order:
+COMPADR_ASSIST_URL with COMPADR_ASSIST_TOKEN (for the assist requests),
+then COMPADR_TOKEN with COMPADR_HOST or https://app.compadr.io, then
+hosts.json. \`compadr auth status\` names the source it uses.
+
+status exits with 0 when the service accepts the token, and with 1
+otherwise, offline included.`
 
 const UPDATE_USAGE = `Usage: compadr update [options]
 
@@ -634,6 +699,7 @@ Options:
 
 const USAGES: Record<string, string> = {
   portal: PORTAL_USAGE,
+  auth: AUTH_USAGE,
   update: UPDATE_USAGE,
   assist: ASSIST_USAGE,
   coverage: COVERAGE_USAGE,
@@ -1768,6 +1834,7 @@ async function portal(
     allowPositionals: false,
     strict: true,
     options: {
+      portal: { type: 'string' },
       trial: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -1776,15 +1843,126 @@ async function portal(
     output.out(PORTAL_USAGE)
     return 0
   }
-  const url = values.trial ? TRIAL_URL : PORTAL_URL
-  output.out(url)
+  if (values.trial && values.portal !== undefined) {
+    throw new UsageError('--trial does not go with --portal')
+  }
   const env = options.env ?? process.env
   const platform = options.platform ?? process.platform
+  const url = values.trial
+    ? TRIAL_URL
+    : knownPortalUrl(env, platform, values.portal, output, options)
+  output.out(url)
   if (!canOpenBrowser(env, platform, isInteractive(options))) return 0
   if (await (options.openUrl ?? openUrl)(url)) {
     output.err('compadr portal: opened in your browser')
   }
   return 0
+}
+
+/**
+ * The address of the portal that hosts.json keeps, or the page that finds
+ * the portal of a team. Only the file is read: nothing goes over the
+ * network. A file that cannot be read gives the page, with a warning,
+ * unless --portal named a portal.
+ */
+function knownPortalUrl(
+  env: Record<string, string | undefined>,
+  platform: NodeJS.Platform,
+  portal: string | undefined,
+  output: Output,
+  options: MainOptions
+): string {
+  const file = options.hostsFile ?? hostsFilePath(env, platform)
+  let address: string | undefined
+  try {
+    const host = selectedHost(env)
+    const entry = hostEntryOf(readHostsFile(file, platform), host)
+    const slug = selectPortal(entry, checkedPortal(portal))
+    address = portalEntryOf(entry, slug)?.portal_url
+  } catch (error) {
+    if (
+      portal !== undefined ||
+      !(error instanceof HostsFileError || error instanceof ConnectionError)
+    ) {
+      throw error
+    }
+    output.err(`compadr portal: ${error.message}`)
+    return PORTAL_URL
+  }
+  if (portal !== undefined && address === undefined) {
+    throw new ConnectionError(
+      `the portal ${portal} is not connected: run compadr auth login --portal ${portal}`
+    )
+  }
+  if (address === undefined) return PORTAL_URL
+  if (!isBrowsableAddress(address)) {
+    throw new HostsFileError(
+      `the address of the portal in ${file} does not start with https://`
+    )
+  }
+  return address
+}
+
+const AUTH_COMMANDS = ['login', 'logout', 'status'] as const
+
+async function auth(
+  args: readonly string[],
+  output: Output,
+  options: MainOptions
+): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    strict: true,
+    options: {
+      portal: { type: 'string' },
+      host: { type: 'string' },
+      json: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  })
+  if (values.help) {
+    output.out(AUTH_USAGE)
+    return 0
+  }
+  const [command, ...extra] = positionals
+  if (!AUTH_COMMANDS.includes(command as (typeof AUTH_COMMANDS)[number])) {
+    throw new UsageError(
+      command === undefined
+        ? 'auth needs a command: login, logout or status'
+        : `${command} is not an auth command`
+    )
+  }
+  if (extra.length > 0) throw new UsageError(`unexpected ${extra[0]}`)
+  if (values.json && command !== 'status') {
+    throw new UsageError('--json goes with auth status only')
+  }
+  const env = options.env ?? process.env
+  const platform = options.platform ?? process.platform
+  const context = {
+    env,
+    file: options.hostsFile ?? hostsFilePath(env, platform),
+    platform,
+    fetch: options.fetch,
+    canOpenBrowser: canOpenBrowser(env, platform, isInteractive(options)),
+    openUrl: options.openUrl ?? openUrl,
+    sleep:
+      options.sleep ??
+      ((ms: number) => new Promise<void>(done => setTimeout(done, ms))),
+    now: options.now ?? Date.now,
+    machine: (options.machine ?? shortHostname)(),
+    out: output.out,
+    err: output.err,
+  }
+  const target = { portal: values.portal, host: values.host }
+  if (command === 'login') return authLogin(context, target)
+  if (command === 'logout') return authLogout(context, target)
+  return authStatus(context, { ...target, json: values.json ?? false })
+}
+
+/** The name of this machine without its domain, at most 64 characters. */
+function shortHostname(): string {
+  return hostname().split('.')[0]!.slice(0, 64)
 }
 
 async function update(
@@ -1921,6 +2099,7 @@ export async function main(
     if (first === 'draft') return await draftCommand(rest, output, options)
     if (first === 'assist') return await assist(rest, output, options)
     if (first === 'portal') return await portal(rest, output, options)
+    if (first === 'auth') return await auth(rest, output, options)
     if (first === 'update') return await update(rest, output, options)
   } catch (error) {
     if (error instanceof UsageError || isParseArgsError(error)) {
@@ -1940,7 +2119,11 @@ export async function main(
       error instanceof CheckedCommandError ||
       error instanceof AgentsExcerptError ||
       error instanceof DraftError ||
-      error instanceof AssistServiceError
+      error instanceof AssistServiceError ||
+      error instanceof HostsFileError ||
+      error instanceof ConnectionError ||
+      error instanceof ServiceUnreachableError ||
+      error instanceof ServiceAnswerError
     ) {
       output.err(`compadr ${first}: ${error.message}`)
       return 1
