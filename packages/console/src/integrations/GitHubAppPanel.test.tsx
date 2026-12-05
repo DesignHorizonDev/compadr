@@ -100,4 +100,98 @@ describe('GitHubAppPanel', () => {
       screen.getByText(/Restart the portal once the app is installed/)
     ).toBeTruthy()
   })
+
+  it.each([
+    {
+      kind: 'an organization',
+      account: 'acme',
+      settingsUrl:
+        'https://github.test/organizations/acme/settings/installations/7',
+    },
+    {
+      kind: 'a user',
+      account: 'bob',
+      settingsUrl: 'https://github.test/settings/installations/8',
+    },
+  ])(
+    'sends the administrators of a managed portal to the installation on $kind',
+    async ({ account, settingsUrl }) => {
+      render(
+        <GitHubAppPanel
+          portal={fakePortal({
+            githubApp: () =>
+              Promise.resolve({
+                organization: account,
+                managed: true,
+                registered: true,
+                slug: 'compadr',
+                htmlUrl: 'https://github.test/apps/compadr',
+                installUrl:
+                  'https://github.test/apps/compadr/installations/new',
+                installation: { id: 7, account, settingsUrl },
+                problem: null,
+                repositories: [
+                  {
+                    id: 'app',
+                    github: `${account}/app`,
+                    served: true,
+                    error: null,
+                  },
+                  {
+                    id: 'more',
+                    github: `${account}/more`,
+                    served: false,
+                    error: 'the license serves 1 repository',
+                  },
+                ],
+              }),
+          })}
+        />
+      )
+      const link = await screen.findByRole('link', {
+        name: 'Change the repositories that the portal serves',
+      })
+      expect(link.getAttribute('href')).toBe(settingsUrl)
+      expect(
+        screen.getByText(new RegExp(`It is installed on ${account}\\.`))
+      ).toBeTruthy()
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByText(/portal\.yml/)).toBeNull()
+      // The service restarts the portal: its administrators cannot.
+      expect(screen.queryByText(/Restart the portal/)).toBeNull()
+    }
+  )
+
+  it('keeps portal.yml and the restart for a portal that holds its own app', async () => {
+    render(
+      <GitHubAppPanel
+        portal={fakePortal({
+          githubApp: () =>
+            Promise.resolve({
+              ...WAITING,
+              registered: true,
+              slug: 'compadr-acme',
+              htmlUrl: 'https://github.test/apps/compadr-acme',
+              installUrl:
+                'https://github.test/apps/compadr-acme/installations/new',
+              installation: {
+                id: 7,
+                account: 'acme',
+                settingsUrl:
+                  'https://github.test/organizations/acme/settings/installations/7',
+              },
+            }),
+        })}
+      />
+    )
+    expect(await screen.findByText(/It is installed on acme\./)).toBeTruthy()
+    expect(
+      screen.queryByRole('link', {
+        name: 'Change the repositories that the portal serves',
+      })
+    ).toBeNull()
+    expect(
+      screen.getByText(/Restart the portal once the app is installed/)
+    ).toBeTruthy()
+  })
 })

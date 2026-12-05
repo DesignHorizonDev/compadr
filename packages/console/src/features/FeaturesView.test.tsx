@@ -229,7 +229,12 @@ describe('the consolidated rules of a feature', () => {
             return Promise.resolve({
               ...draft,
               commits: [
-                { commit: 'a'.repeat(40), subject: 'rules', author: 'Ana' },
+                {
+                  commit: 'a'.repeat(40),
+                  subject: 'rules',
+                  author: 'Ana',
+                  authorEmail: 'ana@example.com',
+                },
               ],
             })
           },

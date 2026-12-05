@@ -210,6 +210,36 @@
                   "additionalProperties": false
                 },
                 "description": "Subsections of the Decision section, in order"
+              },
+              "amendments": {
+                "description": "Top-level sections that record an amendment, in order; absent when the record has none",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "heading": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "line": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "Line of the record where it starts"
+                    },
+                    "markdown": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "heading",
+                    "line",
+                    "markdown"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [

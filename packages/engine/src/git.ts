@@ -144,12 +144,103 @@ function gitArgs(
   ]
 }
 
+/**
+ * The variables of the process that a git command of Compadr receives: where
+ * to find its programs, its home, its configuration and its temporary
+ * folder, its locale, a proxy and the certificates of a private authority.
+ * The other variables stay out: the secrets of the process that runs
+ * Compadr, and the GIT_* variables that change what git does or where it
+ * writes (`GIT_TRACE`, `GIT_DIR`, `GIT_CONFIG_PARAMETERS`, …).
+ */
+export const GIT_INHERITED_VARIABLES: readonly string[] = [
+  'PATH',
+  'HOME',
+  'XDG_CONFIG_HOME',
+  'TMPDIR',
+  'LANG',
+  'LC_ALL',
+  'LC_CTYPE',
+  'TZ',
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'NO_PROXY',
+  'ALL_PROXY',
+  'http_proxy',
+  'https_proxy',
+  'no_proxy',
+  'all_proxy',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
+  'GIT_SSL_CAINFO',
+  'GIT_SSL_CAPATH',
+  // Windows needs these to start a program, to find the home folder, the
+  // temporary folder and the configuration folders of Git for Windows.
+  'SYSTEMROOT',
+  'PATHEXT',
+  'USERPROFILE',
+  'HOMEDRIVE',
+  'HOMEPATH',
+  'TEMP',
+  'TMP',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'PROGRAMDATA',
+]
+
+/**
+ * The environment of a git command: the variables of `inherited` that
+ * `GIT_INHERITED_VARIABLES` names, then `added`.
+ */
+export function gitEnvironment(
+  added: Readonly<Record<string, string>> = {},
+  inherited: NodeJS.ProcessEnv = process.env,
+  names: readonly string[] = GIT_INHERITED_VARIABLES
+): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {}
+  for (const name of names) {
+    const value = inherited[name]
+    if (value !== undefined) env[name] = value
+  }
+  return { ...env, ...added }
+}
+
+/**
+ * The variables of the process that the GitHub CLI (`gh`) receives, when the
+ * command line or the console server runs it (the engine never does): those
+ * of `GIT_INHERITED_VARIABLES`, since gh runs git to read the remotes, then
+ * its token, its host, its configuration and data folders, and the D-Bus
+ * address that reaches the keyring of Linux. The other variables stay out, among
+ * them `GH_REPO`, which would point gh at another repository.
+ */
+export const GH_INHERITED_VARIABLES: readonly string[] = [
+  ...GIT_INHERITED_VARIABLES,
+  'GH_TOKEN',
+  'GITHUB_TOKEN',
+  'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN',
+  'GH_HOST',
+  'GH_CONFIG_DIR',
+  'XDG_DATA_HOME',
+  'XDG_STATE_HOME',
+  'XDG_CACHE_HOME',
+  'DBUS_SESSION_BUS_ADDRESS',
+]
+
+/**
+ * The environment of a gh command: the variables of `inherited` that
+ * `GH_INHERITED_VARIABLES` names, then `added`.
+ */
+export function ghEnvironment(
+  added: Readonly<Record<string, string>> = {},
+  inherited: NodeJS.ProcessEnv = process.env
+): NodeJS.ProcessEnv {
+  return gitEnvironment(added, inherited, GH_INHERITED_VARIABLES)
+}
+
 // Without optional locks, git does not refresh the index of the analysed
 // repository.
-const GIT_ENV = {
-  ...process.env,
-  GIT_OPTIONAL_LOCKS: '0',
-  GIT_TERMINAL_PROMPT: '0',
+function readOnlyEnvironment(): NodeJS.ProcessEnv {
+  return gitEnvironment({ GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' })
 }
 
 function failure(
@@ -181,7 +272,11 @@ export async function runGit(
     const { stdout } = await execFileAsync(
       programPath('git'),
       gitArgs(repoPath, subcommand, args),
-      { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, env: GIT_ENV }
+      {
+        encoding: 'utf8',
+        maxBuffer: 256 * 1024 * 1024,
+        env: readOnlyEnvironment(),
+      }
     )
     return stdout
   } catch (error) {
@@ -215,7 +310,7 @@ export function forEachGitLine(
       programPath('git'),
       gitArgs(repoPath, subcommand, args),
       {
-        env: GIT_ENV,
+        env: readOnlyEnvironment(),
         stdio: ['ignore', 'pipe', 'pipe'],
       }
     )

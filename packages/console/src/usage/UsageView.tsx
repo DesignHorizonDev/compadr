@@ -37,9 +37,15 @@ function rows(counts: Record<string, number>): [string, number][] {
   )
 }
 
+/** A count of credits, such as "1 credit" or "180 credits". */
+function credits(count: number): string {
+  return `${numbers.format(count)} ${count === 1 ? 'credit' : 'credits'}`
+}
+
 /**
  * The AI credits of the month, for the administrators: the volume that the
- * license includes, the cap, the credits used by kind and by repository.
+ * license includes, the credits that the prepaid packs hold when the service
+ * gives them, the cap, the credits used by kind and by repository.
  * An administrator sets the cap; the assist service stops at it.
  */
 export function UsageView({ portal }: { portal: PortalSource }) {
@@ -87,6 +93,7 @@ export function UsageView({ portal }: { portal: PortalSource }) {
     )
   }
   const value = usage.value
+  const packs = value.packBalance
 
   function saveOutcomes(on: boolean) {
     setBusy(true)
@@ -124,12 +131,19 @@ export function UsageView({ portal }: { portal: PortalSource }) {
     <div className="usage">
       <p className="content-note">
         {monthName(value.month)}: {numbers.format(value.used)} of{' '}
-        {numbers.format(value.cap)} {value.cap === 1 ? 'credit' : 'credits'}{' '}
-        used. The license includes {numbers.format(value.included)}{' '}
-        {value.included === 1 ? 'credit' : 'credits'} each month. At the cap,
-        Compadr no longer asks the assist service, and the pages and the checks
-        show a notice.
+        {credits(value.cap)} used. The license includes{' '}
+        {credits(value.included)} each month. At the cap, Compadr no longer asks
+        the assist service, and the pages and the checks show a notice.
       </p>
+      {packs !== undefined && (
+        <p className="content-note">
+          {packs === 0
+            ? 'The organization holds no pack of credits.'
+            : `The packs of credits hold ${credits(packs)}.`}{' '}
+          Each call takes its credits from the included volume of the month
+          first, then from the pack that ends first.
+        </p>
+      )}
       <form
         className="queue-filters"
         onSubmit={event => {
@@ -162,16 +176,21 @@ export function UsageView({ portal }: { portal: PortalSource }) {
             disabled={busy}
             onClick={() => save(null)}
           >
-            Back to the included volume
+            Remove the cap
           </button>
         )}
       </form>
       <p className="hint">
         {!value.capSet
-          ? 'The cap equals the included volume: nothing is billed beyond the license.'
-          : value.cap > value.included
-            ? 'An administrator set this cap. The credits beyond the included volume count as an overage of the month.'
-            : 'An administrator set this cap, within the included volume: nothing is billed beyond the license.'}
+          ? packs === undefined
+            ? 'No administrator set a cap. The cap equals the included volume of the month.'
+            : 'No administrator set a cap. The cap equals the included volume of the month and the credits of the packs.'
+          : value.cap <= value.included
+            ? 'An administrator set this cap, within the included volume of the month.'
+            : packs === undefined
+              ? 'An administrator set this cap, above the included volume of the month.'
+              : 'An administrator set this cap. Beyond the included volume of the month, the calls take their credits from the prepaid packs, up to this cap.'}{' '}
+        Nothing is billed after the use of the credits.
       </p>
       {typeof value.outcomes === 'boolean' && (
         <OutcomeSignal

@@ -255,13 +255,17 @@ function fenced(text: string, language: string): string {
 /**
  * The comment of a pull request for the semantic check, in Markdown; null
  * when nothing was sent, so that a repository without the option gets no
- * comment. At the cap of the AI credits, the comment says that the check did
- * not run.
+ * comment. At the cap of the AI credits, or at a limit of the service, the
+ * comment says that the check did not run.
  */
 export function semanticComment(check: SemanticCheck): string | null {
   const heading = `${SEMANTIC_COMMENT_MARKER}\n### Compadr: semantic check`
-  // At the cap, the team learns why the check did not run this time.
-  if (check.status === 'skipped' && check.capped === true) {
+  // At the cap, or at a limit of the service, the team learns why the check
+  // did not run this time.
+  if (
+    check.status === 'skipped' &&
+    (check.capped === true || check.limited === true)
+  ) {
     return `${heading}\n\nThe semantic check did not run: ${plain(check.reason).replace(/\.+$/, '')}. The result of \`compadr check\` stands.\n`
   }
   if (check.status === 'skipped') return null

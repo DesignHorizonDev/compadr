@@ -24,6 +24,7 @@ export function fakePortal(parts: Partial<PortalSource> = {}): PortalSource {
     setUsageOutcomes: none,
     invitations: () => Promise.resolve(null),
     invite: none,
+    account: () => Promise.resolve(null),
     ...parts,
   }
 }

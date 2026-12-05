@@ -149,12 +149,24 @@ export interface DraftReview {
 
 /** The GitHub App of a portal, for an administrator. */
 export interface GitHubAppState {
+  /** The organization or user whose installation the portal reads. */
   organization: string
+  /**
+   * Whether the service that runs the portal holds the app. Its
+   * administrators then choose the repositories in the settings of the
+   * installation on GitHub, not in portal.yml.
+   */
+  managed?: boolean
   registered: boolean
   slug: string | null
   htmlUrl: string | null
   installUrl: string | null
-  installation: { id: number; account: string } | null
+  installation: {
+    id: number
+    account: string
+    /** The page of the installation in the settings of GitHub. */
+    settingsUrl?: string | null
+  } | null
   /** Why the installation could not be read, or null. */
   problem: string | null
   repositories: {
@@ -190,7 +202,10 @@ export interface UsageInfo {
   included: number
   /** The cap in force. */
   cap: number
-  /** Whether an administrator set the cap; otherwise it is the included volume. */
+  /**
+   * Whether an administrator set the cap; otherwise it is the included volume,
+   * and the credits of the packs where the service counts packs.
+   */
   capSet: boolean
   used: number
   byKind: Record<string, number>
@@ -200,6 +215,11 @@ export interface UsageInfo {
    * the customer. Absent when the service records none.
    */
   outcomes?: boolean
+  /**
+   * Credits that the prepaid packs of the customer hold now. Absent when the
+   * assist service counts no packs.
+   */
+  packBalance?: number
 }
 
 /** The invitations of a customer of the hosted service, for its administrators. */
@@ -222,6 +242,24 @@ export interface InvitationsInfo {
     usedAt: string | null
     status: 'open' | 'used' | 'expired' | 'revoked'
   }[]
+}
+
+/**
+ * The plan of the account that runs the portal, as the service that hosts
+ * the portal names it. A portal that no service hosts has no such route.
+ */
+export interface AccountInfo {
+  /** The name of the plan, such as "Pro", "Pro trial" or "Free". */
+  plan: string
+  /** The date when the plan ends, ISO, or null. */
+  endsAt: string | null
+  /** The date when the plan renews, ISO, or null. */
+  renewsAt: string | null
+  /**
+   * Pages of the service for the account, such as its billing. The console
+   * shows only the paths of the portal itself.
+   */
+  links: { label: string; href: string }[]
 }
 
 export const SIGN_OUT_PATH = '/auth/logout'
@@ -266,7 +304,7 @@ export interface PortalSource {
   startGithubApp(): Promise<{ action: string; manifest: string }>
   /** The AI credits of the month, or null when the portal asks no service. */
   usage(): Promise<UsageInfo | null>
-  /** Sets the cap of the AI credits; null goes back to the included volume. */
+  /** Sets the cap of the AI credits; null removes the cap that an administrator set. */
   setUsageCap(cap: number | null): Promise<UsageInfo>
   /** Turns the outcome signal of the customer on or off. */
   setUsageOutcomes(on: boolean): Promise<UsageInfo>
@@ -277,6 +315,11 @@ export interface PortalSource {
   invitations(): Promise<InvitationsInfo | null>
   /** Invites a GitHub account, with an optional address to write to. */
   invite(account: string, email: string | null): Promise<InvitationsInfo>
+  /**
+   * The plan of the account, or null when no hosted service runs the
+   * portal.
+   */
+  account(): Promise<AccountInfo | null>
 }
 
 export function httpPortalSource(
@@ -427,6 +470,7 @@ export function httpPortalSource(
         account,
         email,
       }),
+    account: () => getOptional<AccountInfo>(`${PORTAL_API}/account`),
     async signOut() {
       const response = await fetch(SIGN_OUT_PATH, {
         method: 'POST',

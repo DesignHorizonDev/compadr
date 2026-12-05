@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   AssistCapReachedError,
+  AssistRetryLaterError,
   AssistServiceError,
   fakeAssistClient,
   type FakeAnswer,
@@ -125,6 +126,8 @@ interface RunOptions {
   fail?: boolean
   /** The service answers 402: the customer is at its cap. */
   capped?: boolean
+  /** The service answers 429 with this limit. */
+  limited?: 'requests' | 'failures' | 'provider'
 }
 
 async function run(argv: string[], options: RunOptions = {}) {
@@ -155,6 +158,15 @@ async function run(argv: string[], options: RunOptions = {}) {
                 new AssistCapReachedError(
                   'the AI credits of 2026-11 are used: 4 of a cap of 4. Nothing was sent to the model: an administrator may raise the cap',
                   402
+                )
+              )
+            }
+            if (options.limited) {
+              return Promise.reject(
+                new AssistRetryLaterError(
+                  `limit ${options.limited}: ask again in 30 seconds`,
+                  options.limited,
+                  30
                 )
               )
             }
@@ -331,6 +343,39 @@ describe('compadr check --semantic', () => {
     )
     expect(removed.code).toBe(1)
     expect(removed.out).toContain('cited-path-removed')
+  })
+
+  it('skips the check at a limit of the service, and fails it on a saturated provider', async () => {
+    for (const limit of ['requests', 'failures'] as const) {
+      const comment = join(outside, `limited-${limit}.md`)
+      const result = await run(
+        [
+          'check',
+          fixture.path,
+          '--diff',
+          '-',
+          '--semantic',
+          '--comment',
+          comment,
+        ],
+        { limited: limit }
+      )
+      expect(result.code).toBe(0)
+      expect(result.err).toContain(
+        `Semantic check skipped: limit ${limit}: ask again in 30 seconds`
+      )
+      expect(readFileSync(comment, 'utf8')).toContain(
+        `The semantic check did not run: limit ${limit}`
+      )
+    }
+    const saturated = await run(
+      ['check', fixture.path, '--diff', '-', '--semantic'],
+      { limited: 'provider' }
+    )
+    expect(saturated.code).toBe(0)
+    expect(saturated.err).toContain(
+      'Semantic check failed, the result above stands: limit provider'
+    )
   })
 
   it('sends nothing without the address or the token of the service', async () => {

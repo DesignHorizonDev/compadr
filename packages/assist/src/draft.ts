@@ -11,12 +11,19 @@ import {
 } from '@compadr/engine'
 import type { DraftSuggestion, DriftReport } from '@compadr/format'
 import { runAssist } from './assist.ts'
-import { AssistCapReachedError, httpAssistClient } from './client.ts'
+import {
+  AssistCapReachedError,
+  AssistRetryLaterError,
+  httpAssistClient,
+} from './client.ts'
 import { notSent, withoutExcluded, type SemanticOptions } from './semantic.ts'
 
 export type ChangeDraft =
-  /** Nothing was sent, and why; `capped` at the cap of the AI credits. */
-  | { status: 'skipped'; reason: string; capped?: true }
+  /**
+   * Nothing was sent, and why; `capped` at the cap of the AI credits,
+   * `limited` when a limit of the service asks to wait.
+   */
+  | { status: 'skipped'; reason: string; capped?: true; limited?: true }
   /** The request was sent and did not get a usable answer. */
   | { status: 'failed'; reason: string }
   | {
@@ -56,6 +63,9 @@ export async function draftFromChange(
   } catch (error) {
     if (error instanceof AssistCapReachedError) {
       return { status: 'skipped', reason: error.message, capped: true }
+    }
+    if (error instanceof AssistRetryLaterError && error.limit !== 'provider') {
+      return { status: 'skipped', reason: error.message, limited: true }
     }
     return { status: 'failed', reason: (error as Error).message }
   }
