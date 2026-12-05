@@ -204,6 +204,39 @@ export function gitEnvironment(
   return { ...env, ...added }
 }
 
+/**
+ * The variables of the process that the GitHub CLI (`gh`) receives, when the
+ * command line or the console server runs it (the engine never does): those
+ * of `GIT_INHERITED_VARIABLES`, since gh runs git to read the remotes, then
+ * its token, its host, its configuration and data folders, and the D-Bus
+ * address that reaches the keyring of Linux. The other variables stay out, among
+ * them `GH_REPO`, which would point gh at another repository.
+ */
+export const GH_INHERITED_VARIABLES: readonly string[] = [
+  ...GIT_INHERITED_VARIABLES,
+  'GH_TOKEN',
+  'GITHUB_TOKEN',
+  'GH_ENTERPRISE_TOKEN',
+  'GITHUB_ENTERPRISE_TOKEN',
+  'GH_HOST',
+  'GH_CONFIG_DIR',
+  'XDG_DATA_HOME',
+  'XDG_STATE_HOME',
+  'XDG_CACHE_HOME',
+  'DBUS_SESSION_BUS_ADDRESS',
+]
+
+/**
+ * The environment of a gh command: the variables of `inherited` that
+ * `GH_INHERITED_VARIABLES` names, then `added`.
+ */
+export function ghEnvironment(
+  added: Readonly<Record<string, string>> = {},
+  inherited: NodeJS.ProcessEnv = process.env
+): NodeJS.ProcessEnv {
+  return gitEnvironment(added, inherited, GH_INHERITED_VARIABLES)
+}
+
 // Without optional locks, git does not refresh the index of the analysed
 // repository.
 function readOnlyEnvironment(): NodeJS.ProcessEnv {

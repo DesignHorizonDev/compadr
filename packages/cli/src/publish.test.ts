@@ -41,9 +41,24 @@ describe('the environment of the commands of a draft', () => {
     })
   })
 
-  it('gives gh the environment of the process', () => {
-    expect(commandEnvironment('gh', {}, { GH_TOKEN: 'token' })).toEqual({
+  it('gives gh its token, its host and the allowed variables only', () => {
+    expect(
+      commandEnvironment(
+        'gh',
+        {},
+        {
+          PATH: '/bin',
+          GH_TOKEN: 'token',
+          GH_HOST: 'github.example.com',
+          GH_REPO: 'other/repository',
+          GIT_TRACE: '1',
+          PORTAL_SECRET: 'secret',
+        }
+      )
+    ).toEqual({
+      PATH: '/bin',
       GH_TOKEN: 'token',
+      GH_HOST: 'github.example.com',
       GIT_TERMINAL_PROMPT: '0',
     })
   })

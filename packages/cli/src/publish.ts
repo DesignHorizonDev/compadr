@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import {
+  ghEnvironment,
   GIT_INHERITED_VARIABLES,
   gitEnvironment,
   programPath,
@@ -53,7 +54,7 @@ export function commandEnvironment(
 ): NodeJS.ProcessEnv {
   const added = { GIT_TERMINAL_PROMPT: '0', ...env }
   // gh reads its token and its host from the environment.
-  if (program === 'gh') return { ...inherited, ...added }
+  if (program === 'gh') return ghEnvironment(added, inherited)
   return gitEnvironment(added, inherited, PUSH_INHERITED_VARIABLES)
 }
 

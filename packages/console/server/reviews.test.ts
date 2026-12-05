@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { openPullRequests } from './pull-requests.ts'
+import { ghCommandEnvironment, openPullRequests } from './pull-requests.ts'
 import { repositoryReports } from './repository-reports.ts'
 import { branchesOf, findReviews } from './reviews.ts'
 
@@ -220,5 +220,23 @@ describe('openPullRequests', () => {
         throw new Error('no gh')
       })
     ).resolves.toEqual([])
+  })
+})
+
+describe('the environment of gh', () => {
+  it('keeps the secrets of the process out of gh', () => {
+    expect(
+      ghCommandEnvironment({
+        PATH: '/bin',
+        GH_TOKEN: 'token',
+        PORTAL_SECRET: 'secret',
+        GIT_TRACE: '1',
+      })
+    ).toEqual({
+      PATH: '/bin',
+      GH_TOKEN: 'token',
+      GH_PROMPT_DISABLED: '1',
+      NO_COLOR: '1',
+    })
   })
 })
