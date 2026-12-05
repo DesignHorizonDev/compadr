@@ -21,6 +21,11 @@ export interface DraftCommitSummary {
   subject: string
   /** Name of the author of the commit. */
   author: string
+  /**
+   * Email address of the author of the commit, as git recorded it. Unlike
+   * the name, it identifies the same person after a change of name.
+   */
+  authorEmail: string
 }
 
 /** One draft of the repository, for the list of the drafts. */

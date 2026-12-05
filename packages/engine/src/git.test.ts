@@ -18,12 +18,14 @@ import {
   vi,
 } from 'vitest'
 import {
+  GH_INHERITED_VARIABLES,
   GIT_INHERITED_VARIABLES,
   GitCommandFailedError,
   GitCommandRejectedError,
   READ_ONLY_SUBCOMMANDS,
   changeBetween,
   forEachGitLine,
+  ghEnvironment,
   gitEnvironment,
   runGit,
   type ReadOnlySubcommand,
@@ -306,5 +308,41 @@ describe('the environment of git', () => {
     expect(
       GIT_INHERITED_VARIABLES.filter(name => name.startsWith('GIT_'))
     ).toEqual(['GIT_SSL_CAINFO', 'GIT_SSL_CAPATH'])
+  })
+})
+
+describe('the environment of gh', () => {
+  it('passes the variables of git, the token and the host of gh only', () => {
+    expect(
+      ghEnvironment(
+        { GH_PROMPT_DISABLED: '1' },
+        {
+          PATH: '/bin',
+          HOME: '/home/a',
+          HTTPS_PROXY: 'http://proxy:3128',
+          SSL_CERT_FILE: '/etc/ca.pem',
+          GH_TOKEN: 'gh-token',
+          GITHUB_TOKEN: 'github-token',
+          GH_HOST: 'github.example.com',
+          GH_CONFIG_DIR: '/home/a/.gh',
+          GH_REPO: 'other/repository',
+          GIT_DIR: '/elsewhere',
+          AWS_SECRET_ACCESS_KEY: 'secret',
+        }
+      )
+    ).toEqual({
+      PATH: '/bin',
+      HOME: '/home/a',
+      HTTPS_PROXY: 'http://proxy:3128',
+      SSL_CERT_FILE: '/etc/ca.pem',
+      GH_TOKEN: 'gh-token',
+      GITHUB_TOKEN: 'github-token',
+      GH_HOST: 'github.example.com',
+      GH_CONFIG_DIR: '/home/a/.gh',
+      GH_PROMPT_DISABLED: '1',
+    })
+    expect(GH_INHERITED_VARIABLES).toEqual(
+      expect.arrayContaining([...GIT_INHERITED_VARIABLES])
+    )
   })
 })

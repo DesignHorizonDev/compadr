@@ -150,7 +150,12 @@ describe('DecisionsView', () => {
             return Promise.resolve({
               ...draft,
               commits: [
-                { commit: 'a'.repeat(40), subject: 'accept', author: 'Ana' },
+                {
+                  commit: 'a'.repeat(40),
+                  subject: 'accept',
+                  author: 'Ana',
+                  authorEmail: 'ana@example.com',
+                },
               ],
             })
           },
