@@ -60,7 +60,7 @@ The console reads its reports on `GET /api/reports` (the list) and `GET /api/rep
 COMPADR_REPORTS_DIR=/tmp/reports yarn workspace @compadr/console dev
 ```
 
-When `compadr console` starts on a terminal, it prints one line on the standard error about the hosted portal: `Share these decisions with your team in a hosted portal: npx compadr portal`. No other command prints it. The line does not appear when the `CI` variable is set, when the standard output or error is not a terminal, with `--json` or `--format json`, or with `--help` and `--version`. `COMPADR_NO_HINTS=1` turns it off.
+When `compadr console` starts on a terminal, it prints one line on the standard error about the hosted portal: `Share these decisions with your team in a hosted portal: npx compadr portal`. No other command prints it. The line does not appear when the `CI` variable is set to a value other than empty, `0` or `false`, when the standard output or error is not a terminal, with `--json` or `--format json`, or with `--help` and `--version`. `COMPADR_NO_HINTS=1` turns it off.
 
 ## Hosted portal
 
@@ -68,7 +68,7 @@ The hosted portal shares the decisions of a repository with its team. It is a co
 
 `compadr portal` prints the address of the page that finds the portal of a team, `https://app.compadr.io/portal`, and opens it in the browser. On that page, a person signs in with GitHub to reach the portal of their team. `compadr portal --trial` opens `https://app.compadr.io/` instead, which starts the 30-day trial of Pro.
 
-The command only prints the address when the standard output or error is not a terminal, when the `CI` variable is set, over SSH, or on Linux without a display. It opens the browser with `open` on macOS, `explorer.exe` on Windows and `xdg-open` on Linux.
+The command only prints the address when the standard output or error is not a terminal, when the `CI` variable is set to a value other than empty, `0` or `false`, over SSH, or on Linux without a display. It opens the browser with `open` on macOS, `explorer.exe` on Windows and `xdg-open` on Linux.
 
 The command line sends nothing over the network for this command or for the line of `compadr console`. It prints fixed addresses and asks the operating system to open one of them. Only the browser contacts the hosted service, when a person opens the page.
 
