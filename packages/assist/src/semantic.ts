@@ -19,6 +19,7 @@ import {
 import { runAssist } from './assist.ts'
 import {
   AssistCapReachedError,
+  AssistRetryLaterError,
   httpAssistClient,
   oneLine,
   type AssistClient,
@@ -38,9 +39,10 @@ export type { SemanticFinding } from '@compadr/format'
 export type SemanticCheck =
   /**
    * Nothing was sent, and why. `capped` when the customer has used the AI
-   * credits of its month.
+   * credits of its month, `limited` when a limit of the service asks to wait
+   * (requests of a minute, failures of a day).
    */
-  | { status: 'skipped'; reason: string; capped?: true }
+  | { status: 'skipped'; reason: string; capped?: true; limited?: true }
   /** The request was sent and did not get a usable answer. */
   | { status: 'failed'; reason: string }
   | {
@@ -167,6 +169,9 @@ export async function semanticCheck(
   } catch (error) {
     if (error instanceof AssistCapReachedError) {
       return { status: 'skipped', reason: error.message, capped: true }
+    }
+    if (error instanceof AssistRetryLaterError && error.limit !== 'provider') {
+      return { status: 'skipped', reason: error.message, limited: true }
     }
     return { status: 'failed', reason: (error as Error).message }
   }

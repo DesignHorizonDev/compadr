@@ -31,6 +31,32 @@ export class AssistServiceError extends Error {
  */
 export class AssistCapReachedError extends AssistServiceError {}
 
+/**
+ * Why the service answered 429:
+ * - `requests`: more requests in a minute than the service takes;
+ * - `failures`: the model gave no usable answer to the most requests that
+ *   the service allows in a day, and new requests wait until the next day;
+ * - `provider`: the provider of the model is saturated.
+ */
+export type AssistLimit = 'requests' | 'failures' | 'provider'
+
+/**
+ * The service answered 429, and the request may be sent again later. For
+ * the limits `requests` and `failures`, the service called no model.
+ */
+export class AssistRetryLaterError extends AssistServiceError {
+  readonly limit: AssistLimit
+  /** Seconds to wait before a new request, when the service gives them. */
+  readonly retryAfter: number | null
+
+  constructor(message: string, limit: AssistLimit, retryAfter: number | null) {
+    super(message, 429)
+    this.name = 'AssistRetryLaterError'
+    this.limit = limit
+    this.retryAfter = retryAfter
+  }
+}
+
 export interface HttpAssistClientOptions {
   /** Address of the service, such as `https://assist.example.com`. */
   url: string
@@ -122,6 +148,86 @@ function capOf(body: string): string | null {
 }
 
 /**
+ * The seconds of a Retry-After header: a number of seconds or an HTTP date.
+ * Null without the header, or when it holds neither.
+ */
+export function retryAfterOf(
+  header: string | null,
+  now: Date = new Date()
+): number | null {
+  if (header === null) return null
+  const value = header.trim()
+  if (/^\d+$/.test(value)) return Number(value)
+  const date = Date.parse(value)
+  if (Number.isNaN(date)) return null
+  return Math.max(0, Math.ceil((date - now.getTime()) / 1000))
+}
+
+/** A wait in words: "45 seconds", "3 minutes", "2 hours". */
+function waitInWords(seconds: number): string {
+  const plural = (n: number, unit: string) =>
+    `${n} ${unit}${n === 1 ? '' : 's'}`
+  if (seconds < 120) return plural(seconds, 'second')
+  if (seconds < 7200) return plural(Math.ceil(seconds / 60), 'minute')
+  return plural(Math.ceil(seconds / 3600), 'hour')
+}
+
+/**
+ * The error of a 429. The service says which limit it applies by the fields
+ * of its answer: `retryAfter` for the requests of a minute, `failures` and
+ * `retryAt` for the failures of a day. Any other 429 comes from the provider
+ * of the model, or from a proxy on the way.
+ */
+function retryLater(
+  body: string,
+  header: string | null
+): AssistRetryLaterError {
+  let answer: Record<string, unknown> = {}
+  try {
+    const parsed: unknown = JSON.parse(body)
+    if (typeof parsed === 'object' && parsed !== null) {
+      answer = parsed as Record<string, unknown>
+    }
+  } catch {
+    // Not JSON: a 429 of a proxy or of the provider.
+  }
+  const seconds =
+    retryAfterOf(header) ??
+    (typeof answer.retryAfter === 'number' && answer.retryAfter >= 0
+      ? Math.ceil(answer.retryAfter)
+      : null)
+  const wait = seconds === null ? 'later' : `in ${waitInWords(seconds)}`
+  if (
+    typeof answer.failures === 'number' &&
+    typeof answer.retryAt === 'string'
+  ) {
+    return new AssistRetryLaterError(
+      `the model gave no usable answer to ${answer.failures} requests today, the most that the assist service allows in a day. Nothing was sent to the model: ask again ${wait}`,
+      'failures',
+      seconds
+    )
+  }
+  if (typeof answer.retryAfter === 'number') {
+    return new AssistRetryLaterError(
+      `the assist service takes fewer requests a minute. Nothing was sent to the model: ask again ${wait}`,
+      'requests',
+      seconds
+    )
+  }
+  const said =
+    typeof answer.error === 'string'
+      ? answer.error
+      : body.trim() === ''
+        ? ''
+        : body
+  return new AssistRetryLaterError(
+    `the provider of the model is saturated: ask again ${wait}${said === '' ? '' : ` (${oneLine(said.slice(0, QUOTED_BODY))})`}`,
+    'provider',
+    seconds
+  )
+}
+
+/**
  * The address of the service without its final slashes. The token and the
  * texts of the decisions travel with each request: only a service on this
  * machine may be reached without TLS.
@@ -210,6 +316,9 @@ export function httpAssistClient(
           `${cap.replace(/\.+$/, '')}. Nothing was sent to the model: an administrator may raise the cap`,
           402
         )
+      }
+      if (response.status === 429) {
+        throw retryLater(body, response.headers.get('retry-after'))
       }
       if (!response.ok) {
         throw new AssistServiceError(
