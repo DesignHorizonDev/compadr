@@ -42,7 +42,17 @@ The [documentation](https://compadr.io/docs/) covers the check in CI, the anchor
 
 ## Compadr never writes to your working copy
 
-The engine only reads the repository that it analyses. A command that corrects a record works in a temporary clone, commits on a new branch and pushes it only when you ask for it. Nothing leaves your machine unless you push a draft or turn on the AI option in `compadr.yml`. The only exception is the daily update check, which asks the npm registry for the latest version of `@compadr/cli` and sends no data of the repository. `COMPADR_NO_UPDATE_CHECK=1` turns it off, and it never runs in CI. The [reference](docs/reference.md#update-check) describes it.
+The engine only reads the repository that it analyses. A command that corrects a record works in a temporary clone, commits on a new branch and pushes it only when you ask for it.
+
+In the free mode, Compadr runs entirely on your machine. Nothing leaves it until you connect the command line to a Pro portal with `compadr auth login`, and then only when you run a command that asks the portal for something. Connecting opens the link to the portal and sends nothing from your repositories.
+
+Three exchanges stay outside this rule:
+
+- When you push a draft, the command line pushes its branch to the git remote of the repository.
+- The daily update check asks the npm registry for the latest version of `@compadr/cli` and sends no data of the repository. `COMPADR_NO_UPDATE_CHECK=1` turns it off, and it never runs in CI. The [reference](docs/reference.md#update-check) describes it.
+- The AI option, set with `COMPADR_ASSIST_URL` and `COMPADR_ASSIST_TOKEN`, sends its requests to the service that these variables name, for example a self-hosted portal.
+
+The [reference](docs/reference.md#hosted-portal) describes what each command sends to the portal.
 
 ## Packages
 

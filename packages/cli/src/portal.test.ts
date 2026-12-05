@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
 import {
   ProgramNotFoundError,
   type ProgramLauncher,
@@ -13,13 +16,18 @@ import {
   TRIAL_URL,
 } from './portal-command.ts'
 
+// No test reads the hosts.json of the person who runs them.
+const config = mkdtempSync(join(tmpdir(), 'compadr-portal-'))
+const hostsFile = join(config, 'compadr', 'hosts.json')
+afterAll(() => rmSync(config, { recursive: true, force: true }))
+
 async function run(argv: string[], options: MainOptions) {
   const out: string[] = []
   const err: string[] = []
   const code = await main(
     argv,
     { out: line => out.push(line), err: line => err.push(line) },
-    options
+    { hostsFile, ...options }
   )
   return { code, out, err }
 }
