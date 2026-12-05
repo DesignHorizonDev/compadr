@@ -558,6 +558,22 @@ npx compadr console ../shop --findings-dir reports
 
 A pull request from a fork gets no secret, so its check runs without the semantic part. `check_change_against_decisions` of the MCP server takes the same option: with `"semantic": true`, its answer holds what the service says, under the same settings.
 
+## Update check
+
+On a terminal, the command line checks once a day whether a newer version of `@compadr/cli` is published on npm. When one exists, it prints one line on the standard error after the command: `Compadr <latest> is available (installed: <current>)`, followed by the command that installs it.
+
+The check sends one request, `GET https://registry.npmjs.org/@compadr%2fcli/latest`. The request carries no data of the repository, no path and no identifier. It runs while the command runs. After the command, the command line waits for the answer at most 1.5 seconds from its start, and the exit code stays that of the command. The answer and its time go to `update-check.json` in the cache folder (`$XDG_CACHE_HOME/compadr` or `~/.cache/compadr`). A day later, the next run asks again. When the registry does not answer, the command line keeps the last answer, prints nothing more, and also waits a day before the next request.
+
+The check never runs in these cases:
+
+- the `CI` variable is set to a value other than empty, `0` or `false`;
+- the standard output or error is not a terminal;
+- the arguments ask for a JSON output (`--json` or `--format json`);
+- the command is `compadr mcp` or `compadr console`, which serve a protocol or a long-lived program, or `compadr portal`, which makes no request;
+- `COMPADR_NO_UPDATE_CHECK=1` or `NO_UPDATE_NOTIFIER=1` is set.
+
+`compadr update` asks the registry at once, whatever the time of the last answer and the environment. It prints the latest version and the commands that install it, for a project and for a global install. It installs nothing: the command line does not know whether it runs from a project, from a global install or from npx. It exits with 1 when the registry does not answer.
+
 ## Read-only guarantee
 
 The engine never writes to the repository it analyses. It runs only the git subcommands listed in `packages/engine/src/git.ts` (`blame`, `diff`, `grep`, `log`, `ls-tree`, `merge-base`, `rev-parse`, `show`) and refuses the options that can write a file or start a program. `git diff` runs only with `--no-ext-diff` and `--no-textconv`.

@@ -110,6 +110,12 @@ import {
   type UrlOpener,
 } from './portal-command.ts'
 import {
+  checkNow,
+  defaultCacheDir as updateCacheDir,
+  fetchLatestVersion,
+  type LatestVersionFetcher,
+} from './update-check.ts'
+import {
   discardDraft,
   DRAFT_SUBCOMMANDS,
   listDrafts,
@@ -151,6 +157,10 @@ export interface MainOptions {
   interactive?: () => boolean
   /** Platform that decides how to open a browser. Tests replace it. */
   platform?: NodeJS.Platform
+  /** Asks the npm registry for the latest version, for `compadr update`. Tests replace it. */
+  fetchLatest?: LatestVersionFetcher
+  /** Current time in milliseconds, for `compadr update`. Tests replace it. */
+  now?: () => number
 }
 
 const USAGE = `Usage: compadr <command> [options]
@@ -180,6 +190,7 @@ Commands:
   assist <kind> <repository>
                        Ask an assist service for a suggestion, and check it
   portal               Open the hosted portal of your team in the browser
+  update               Check whether a newer version is published on npm
 
 Options:
   -h, --help     Show this help
@@ -608,8 +619,22 @@ Options:
   --trial     Open the page that starts the 30-day trial of Pro instead
   -h, --help  Show this help`
 
+const UPDATE_USAGE = `Usage: compadr update [options]
+
+Asks the npm registry now for the latest version of @compadr/cli, and prints
+the command that installs it when it is newer. The command installs nothing.
+
+Outside CI and on a terminal, the other commands also check once a day and
+print one line when a newer version exists. COMPADR_NO_UPDATE_CHECK=1 or
+NO_UPDATE_NOTIFIER=1 turns off that daily check. The request is a GET of
+https://registry.npmjs.org/@compadr%2fcli/latest and carries no data of the repository.
+
+Options:
+  -h, --help  Show this help`
+
 const USAGES: Record<string, string> = {
   portal: PORTAL_USAGE,
+  update: UPDATE_USAGE,
   assist: ASSIST_USAGE,
   coverage: COVERAGE_USAGE,
   mcp: MCP_USAGE,
@@ -1762,6 +1787,31 @@ async function portal(
   return 0
 }
 
+async function update(
+  args: readonly string[],
+  output: Output,
+  options: MainOptions
+): Promise<number> {
+  const { values } = parseArgs({
+    args: [...args],
+    allowPositionals: false,
+    strict: true,
+    options: { help: { type: 'boolean', short: 'h' } },
+  })
+  if (values.help) {
+    output.out(UPDATE_USAGE)
+    return 0
+  }
+  return checkNow({
+    current: packageJson.version,
+    cacheDir: updateCacheDir(options.env ?? process.env),
+    now: options.now ?? Date.now,
+    fetchLatest: options.fetchLatest ?? fetchLatestVersion,
+    out: output.out,
+    err: output.err,
+  })
+}
+
 async function draftCommand(
   args: readonly string[],
   output: Output,
@@ -1871,6 +1921,7 @@ export async function main(
     if (first === 'draft') return await draftCommand(rest, output, options)
     if (first === 'assist') return await assist(rest, output, options)
     if (first === 'portal') return await portal(rest, output, options)
+    if (first === 'update') return await update(rest, output, options)
   } catch (error) {
     if (error instanceof UsageError || isParseArgsError(error)) {
       output.err(`compadr ${first}: ${(error as Error).message}`)

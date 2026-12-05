@@ -42,7 +42,7 @@ The [documentation](https://compadr.io/docs/) covers the check in CI, the anchor
 
 ## Compadr never writes to your working copy
 
-The engine only reads the repository that it analyses. A command that corrects a record works in a temporary clone, commits on a new branch and pushes it only when you ask for it. Nothing leaves your machine unless you push a draft or turn on the AI option in `compadr.yml`.
+The engine only reads the repository that it analyses. A command that corrects a record works in a temporary clone, commits on a new branch and pushes it only when you ask for it. Nothing leaves your machine unless you push a draft or turn on the AI option in `compadr.yml`. The only exception is the daily update check, which asks the npm registry for the latest version of `@compadr/cli` and sends no data of the repository. `COMPADR_NO_UPDATE_CHECK=1` turns it off, and it never runs in CI. The [reference](docs/reference.md#update-check) describes it.
 
 ## Packages
 
