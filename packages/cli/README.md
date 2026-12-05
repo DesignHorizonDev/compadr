@@ -24,6 +24,7 @@ The [documentation](https://compadr.io/docs/) covers the check in CI, the anchor
 | `compadr features <repository>` | Plans the features, then writes them on a new branch. |
 | `compadr draft <command> <repository>` | Lists, shows, publishes or discards the local drafts that the commands above fill with `--draft <name>`. |
 | `compadr console <repository>...` | Runs `compadr-console`, from `@compadr/console`, when it is installed. |
+| `compadr portal` | Prints the address of the hosted portal and opens it in the browser. With `--trial`, it opens the page that starts the trial of Pro. It sends nothing over the network. |
 
 Each command explains its options with `--help`. The command line needs Node 24 and git.
 
