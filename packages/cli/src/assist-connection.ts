@@ -21,10 +21,6 @@ import type { CommandRunner } from './publish.ts'
 
 type Env = Record<string, string | undefined>
 
-function isSet(value: string | undefined): boolean {
-  return value !== undefined && value.trim() !== ''
-}
-
 /** What the hosted service needs to know the repository, said to a person. */
 export const REPOSITORY_HINT = 'add --repository owner/name'
 
@@ -107,18 +103,6 @@ export type AssistAccess =
 export async function assistAccess(
   options: AssistAccessOptions
 ): Promise<AssistAccess> {
-  // A service named by half of its variables is not replaced by another
-  // one: the request goes nowhere.
-  const directUrl = isSet(options.env.COMPADR_ASSIST_URL)
-  if (directUrl !== isSet(options.env.COMPADR_ASSIST_TOKEN)) {
-    return {
-      ok: false,
-      configured: true,
-      reason: directUrl
-        ? 'the token of the assist service is missing (COMPADR_ASSIST_TOKEN)'
-        : 'COMPADR_ASSIST_TOKEN is set without COMPADR_ASSIST_URL: set both, or neither',
-    }
-  }
   let connection
   try {
     connection = resolveConnection({

@@ -393,6 +393,15 @@ describe('compadr assist through the connection', () => {
     expect(service.received).toHaveLength(0)
   })
 
+  it('sends nothing when only the token of the assist variables is set', async () => {
+    const { code, err } = await run(assistCheck(withOrigin), {
+      env: { COMPADR_ASSIST_TOKEN: CLIENT, COMPADR_TOKEN: TOKEN },
+    })
+    expect(code).toBe(1)
+    expect(err).toContain('set both, or neither')
+    expect(service.received).toHaveLength(0)
+  })
+
   it('sends nothing when half of the assist variables are set', async () => {
     const { code, err } = await run(assistCheck(withOrigin), {
       env: { COMPADR_ASSIST_URL: direct.url, COMPADR_TOKEN: TOKEN },
@@ -604,6 +613,25 @@ describe('compadr credits', () => {
       authorization: `Bearer ${CLIENT}`,
     })
   })
+
+  it.each([['credits'], ['credits', 'cap', '100']])(
+    'sends nothing for %s when half of the assist variables are set',
+    async (...argv) => {
+      for (const half of [
+        { COMPADR_ASSIST_URL: direct.url },
+        { COMPADR_ASSIST_TOKEN: CLIENT },
+      ]) {
+        const { code, err } = await run(argv, {
+          env: { COMPADR_HOST: service.url, COMPADR_TOKEN: TOKEN, ...half },
+          hostsFile: hostsFile(),
+        })
+        expect(code).toBe(1)
+        expect(err).toContain('set both, or neither')
+      }
+      expect(service.received).toHaveLength(0)
+      expect(direct.received).toHaveLength(0)
+    }
+  )
 
   it('says that no service is configured', async () => {
     const { code, err } = await run(['credits'], { env: {} })
