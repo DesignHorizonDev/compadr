@@ -1708,11 +1708,16 @@ async function consoleCommand(
   options: MainOptions
 ): Promise<number> {
   const env = options.env ?? process.env
-  if (showsPortalHint(args, env, isInteractive(options))) {
-    output.err(PORTAL_HINT)
-  }
+  const hint = showsPortalHint(args, env, isInteractive(options))
   try {
-    return await (options.launch ?? launchProgram)(CONSOLE_PROGRAM, args)
+    // The line appears once the console has started, never on a failed run.
+    return await (options.launch ?? launchProgram)(
+      CONSOLE_PROGRAM,
+      args,
+      () => {
+        if (hint) output.err(PORTAL_HINT)
+      }
+    )
   } catch (error) {
     if (!(error instanceof ProgramNotFoundError)) throw error
     output.err(

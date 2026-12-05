@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import {
+  ProgramNotFoundError,
+  type ProgramLauncher,
+} from './console-command.ts'
 import { main, type MainOptions } from './main.ts'
 import {
   canOpenBrowser,
@@ -186,7 +190,10 @@ describe('showsPortalHint', () => {
 })
 
 describe('the line about the portal', () => {
-  const launch = () => Promise.resolve(0)
+  const launch: ProgramLauncher = (_program, _args, started) => {
+    started?.()
+    return Promise.resolve(0)
+  }
 
   it('is printed when compadr console starts on a terminal', async () => {
     const { out, err } = await run(['console', 'repo'], {
@@ -199,6 +206,18 @@ describe('the line about the portal', () => {
     expect(PORTAL_HINT).toBe(
       'Share these decisions with your team in a hosted portal: npx compadr portal'
     )
+  })
+
+  it('is not printed when the console program is missing', async () => {
+    const { code, err } = await run(['console', 'repo'], {
+      env: {},
+      interactive: () => true,
+      launch: program => Promise.reject(new ProgramNotFoundError(program)),
+    })
+    expect(code).toBe(1)
+    expect(err).toEqual([
+      'compadr console: compadr-console is not installed: install @compadr/console next to @compadr/cli',
+    ])
   })
 
   it('is not printed by compadr console in CI', async () => {

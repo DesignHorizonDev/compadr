@@ -5,17 +5,22 @@ import { spawn } from 'node:child_process'
 
 export const CONSOLE_PROGRAM = 'compadr-console'
 
-/** Runs a program with the standard streams of this one, then its exit code. */
+/**
+ * Runs a program with the standard streams of this one, then its exit code.
+ * `started` runs once the program has started, never when it is missing.
+ */
 export type ProgramLauncher = (
   program: string,
-  args: readonly string[]
+  args: readonly string[],
+  started?: () => void
 ) => Promise<number>
 
 export class ProgramNotFoundError extends Error {}
 
-export const launchProgram: ProgramLauncher = (program, args) =>
+export const launchProgram: ProgramLauncher = (program, args, started) =>
   new Promise((done, fail) => {
     const child = spawn(program, [...args], { stdio: 'inherit' })
+    child.once('spawn', () => started?.())
     child.once('error', error =>
       fail(
         (error as NodeJS.ErrnoException).code === 'ENOENT'
