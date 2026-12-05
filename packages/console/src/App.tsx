@@ -28,6 +28,7 @@ import { DraftView } from './drafts/DraftView.tsx'
 import { OverviewView } from './overview/OverviewView.tsx'
 import { PeopleView } from './people/PeopleView.tsx'
 import { UsageView } from './usage/UsageView.tsx'
+import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
 import { GitHubAppPanel } from './integrations/GitHubAppPanel.tsx'
 import { useAccount } from './account/account.ts'
 import { AccountSummary } from './account/AccountSummary.tsx'
@@ -478,7 +479,10 @@ export function App({
             ) : view === 'usage' && portal && me?.role === 'admin' ? (
               <UsageView portal={portal} />
             ) : view === 'integrations' && portal && me?.role === 'admin' ? (
-              <GitHubAppPanel portal={portal} />
+              <>
+                <GitHubAppPanel portal={portal} />
+                <CiTokensPanel portal={portal} />
+              </>
             ) : view === 'people' && portal && me ? (
               <PeopleView portal={portal} me={me} />
             ) : view === 'drift' && report?.state === 'ready' ? (

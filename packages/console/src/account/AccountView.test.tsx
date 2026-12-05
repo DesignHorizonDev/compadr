@@ -111,4 +111,21 @@ describe('AccountView', () => {
     ).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
   })
+
+  it('shows the connections of the command line when the portal serves them', async () => {
+    view(
+      READER,
+      { plan: ACCOUNT.plan, usage: null },
+      { cliConnections: () => Promise.resolve({ connections: [] }) }
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Command line connections' })
+    ).toBeTruthy()
+    cleanup()
+    view(READER, { plan: ACCOUNT.plan, usage: null })
+    await new Promise(done => setTimeout(done, 0))
+    expect(
+      screen.queryByRole('heading', { name: 'Command line connections' })
+    ).toBeNull()
+  })
 })

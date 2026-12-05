@@ -262,6 +262,64 @@ export interface AccountInfo {
   links: { label: string; href: string }[]
 }
 
+/**
+ * A connection of the command line to the portal: a token that a person
+ * received with `compadr auth login`. The portal never gives the token
+ * itself, nor anything that derives from it.
+ */
+export interface CliConnection {
+  id: string
+  /** The person who connected, given to an administrator only. */
+  login?: string | null
+  /** The short name of the machine that the command line sent, or null. */
+  machine: string | null
+  createdAt: string
+  lastUsedAt: string | null
+  expiresAt: string | null
+}
+
+/**
+ * The connections of the command line that the person sees: their own, or
+ * every connection of the portal for an administrator.
+ */
+export interface CliConnectionsInfo {
+  connections: CliConnection[]
+}
+
+/** A token that a CI uses on some repositories of the portal. */
+export interface CiToken {
+  id: string
+  name: string
+  /** `owner/name` of each repository that the token may name. */
+  repositories: string[]
+  /** The administrator who created the token, or null. */
+  createdBy: string | null
+  createdAt: string
+  expiresAt: string
+  lastUsedAt: string | null
+  revokedAt: string | null
+}
+
+/** The CI tokens of the portal, for an administrator. */
+export interface CiTokensInfo {
+  tokens: CiToken[]
+  /** `owner/name` of the repositories that the portal serves. */
+  repositories: string[]
+}
+
+/** What an administrator gives to create a CI token. */
+export interface CiTokenRequest {
+  name: string
+  repositories: string[]
+  /** Days before the token expires, from 1 to 365. */
+  expiresInDays: number
+}
+
+/** The CI tokens after a creation, with the new token, given only once. */
+export interface CreatedCiToken extends CiTokensInfo {
+  token: string
+}
+
 export const SIGN_OUT_PATH = '/auth/logout'
 /** The page after a sign-out, which does not sign in again. */
 export const SIGNED_OUT_PATH = '/auth/signed-out'
@@ -320,6 +378,19 @@ export interface PortalSource {
    * portal.
    */
   account(): Promise<AccountInfo | null>
+  /**
+   * The connections of the command line, or null when the portal does not
+   * serve them.
+   */
+  cliConnections(): Promise<CliConnectionsInfo | null>
+  /** Revokes a connection of the command line. */
+  revokeCliConnection(id: string): Promise<CliConnectionsInfo>
+  /** The CI tokens, or null when the portal does not serve them. */
+  ciTokens(): Promise<CiTokensInfo | null>
+  /** Creates a CI token; the answer holds the token, and only this one does. */
+  createCiToken(request: CiTokenRequest): Promise<CreatedCiToken>
+  /** Revokes a CI token. */
+  revokeCiToken(id: string): Promise<CiTokensInfo>
 }
 
 export function httpPortalSource(
@@ -345,9 +416,9 @@ export function httpPortalSource(
       method,
       headers: {
         accept: 'application/json',
-        ...(body === undefined
-          ? {}
-          : { 'content-type': 'application/json', ...csrfHeaders() }),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        // Every request that writes repeats the token of the session.
+        ...(method === 'GET' ? {} : csrfHeaders()),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
@@ -471,6 +542,21 @@ export function httpPortalSource(
         email,
       }),
     account: () => getOptional<AccountInfo>(`${PORTAL_API}/account`),
+    cliConnections: () =>
+      getOptional<CliConnectionsInfo>(`${PORTAL_API}/cli-connections`),
+    revokeCliConnection: id =>
+      send<CliConnectionsInfo>(
+        'DELETE',
+        `${PORTAL_API}/cli-connections/${encodeURIComponent(id)}`
+      ),
+    ciTokens: () => getOptional<CiTokensInfo>(`${PORTAL_API}/ci-tokens`),
+    createCiToken: request =>
+      send<CreatedCiToken>('POST', `${PORTAL_API}/ci-tokens`, request),
+    revokeCiToken: id =>
+      send<CiTokensInfo>(
+        'DELETE',
+        `${PORTAL_API}/ci-tokens/${encodeURIComponent(id)}`
+      ),
     async signOut() {
       const response = await fetch(SIGN_OUT_PATH, {
         method: 'POST',

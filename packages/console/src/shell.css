@@ -1096,6 +1096,45 @@ body {
   color: var(--compadr-text-muted);
 }
 
+/* Two buttons that confirm or cancel an action on one row of a table. */
+.row-actions {
+  white-space: nowrap;
+}
+
+.account-section .table-wrap {
+  margin-top: 12px;
+}
+
+/* The CI tokens of a portal, under its GitHub App: the token shown once,
+   the form of a new token, and the list. */
+.ci-token-created {
+  margin: 12px 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-md);
+}
+
+.ci-token-created p {
+  margin: 0;
+}
+
+.ci-token-created .code-block {
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ci-token-repositories {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-md);
+}
+
 /* The review of a draft in a portal: the patch, its comments and the forms. */
 .patch-file {
   margin: 16px 0;

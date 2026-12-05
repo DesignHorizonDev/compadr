@@ -25,6 +25,11 @@ export function fakePortal(parts: Partial<PortalSource> = {}): PortalSource {
     invitations: () => Promise.resolve(null),
     invite: none,
     account: () => Promise.resolve(null),
+    cliConnections: () => Promise.resolve(null),
+    revokeCliConnection: none,
+    ciTokens: () => Promise.resolve(null),
+    createCiToken: none,
+    revokeCiToken: none,
     ...parts,
   }
 }
