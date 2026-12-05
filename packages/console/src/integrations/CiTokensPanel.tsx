@@ -138,7 +138,8 @@ export function CiTokensPanel({
     const label = name.trim()
     setBusy(true)
     setFailure(undefined)
-    setCreated(undefined)
+    // A token on screen stays there until a new one replaces it: a refused
+    // creation must not hide a secret that the portal never shows again.
     portal
       .createCiToken({
         name: label,

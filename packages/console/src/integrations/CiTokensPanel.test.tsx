@@ -158,6 +158,33 @@ describe('CiTokensPanel', () => {
     expect(screen.queryByText(/COMPADR_TOKEN=/)).toBeNull()
   })
 
+  it('keeps a token on screen when the next creation fails', async () => {
+    let calls = 0
+    const portal = fakePortal({
+      ciTokens: () => Promise.resolve(TOKENS),
+      createCiToken: () => {
+        calls += 1
+        return calls === 1
+          ? Promise.resolve({ ...TOKENS, token: 'first-secret' })
+          : Promise.reject(new Error('The portal refused the token.'))
+      },
+    })
+    const user = userEvent.setup()
+    render(<CiTokensPanel portal={portal} now={() => NOW} />)
+    await user.type(await screen.findByLabelText('Name'), 'first')
+    await user.click(screen.getByRole('checkbox', { name: 'acme/api' }))
+    await user.click(screen.getByRole('button', { name: 'Create the token' }))
+    expect(await screen.findByText('COMPADR_TOKEN=first-secret')).toBeTruthy()
+
+    await user.type(screen.getByLabelText('Name'), 'second')
+    await user.click(screen.getByRole('checkbox', { name: 'acme/web' }))
+    await user.click(screen.getByRole('button', { name: 'Create the token' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The portal refused the token.'
+    )
+    expect(screen.getByText('COMPADR_TOKEN=first-secret')).toBeTruthy()
+  })
+
   it('revokes a token only after a confirmation', async () => {
     let current = TOKENS
     const revoked: string[] = []
