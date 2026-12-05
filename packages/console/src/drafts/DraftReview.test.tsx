@@ -29,7 +29,14 @@ function makeReview(over: Partial<Review> = {}): Review {
       reportId: 'app--draft.portal',
       base: 'b'.repeat(40),
       baseBranch: 'main',
-      commits: [{ commit: TIP, subject: 'docs(adr): check', author: 'Ann' }],
+      commits: [
+        {
+          commit: TIP,
+          subject: 'docs(adr): check',
+          author: 'Ann',
+          authorEmail: 'ann@example.com',
+        },
+      ],
       drafts: [],
     },
     tip: TIP,

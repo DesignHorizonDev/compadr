@@ -17,7 +17,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { programPath } from '@compadr/engine'
+import {
+  ghEnvironment,
+  GIT_INHERITED_VARIABLES,
+  gitEnvironment,
+  programPath,
+} from '@compadr/engine'
 
 const exec = promisify(execFile)
 
@@ -30,12 +35,35 @@ export type CommandRunner = (
   env?: Readonly<Record<string, string>>
 ) => Promise<string>
 
+/**
+ * The variables of the process that git receives when it pushes a draft:
+ * those of `GIT_INHERITED_VARIABLES`, and the socket of the SSH agent that
+ * holds the key of a remote reached over SSH. A credential helper of the
+ * git configuration reads its secrets from the home folder.
+ */
+export const PUSH_INHERITED_VARIABLES: readonly string[] = [
+  ...GIT_INHERITED_VARIABLES,
+  'SSH_AUTH_SOCK',
+]
+
+/** The environment of a command run by `runCommand`. */
+export function commandEnvironment(
+  program: 'git' | 'gh',
+  env: Readonly<Record<string, string>> = {},
+  inherited: NodeJS.ProcessEnv = process.env
+): NodeJS.ProcessEnv {
+  const added = { GIT_TERMINAL_PROMPT: '0', ...env }
+  // gh reads its token and its host from the environment.
+  if (program === 'gh') return ghEnvironment(added, inherited)
+  return gitEnvironment(added, inherited, PUSH_INHERITED_VARIABLES)
+}
+
 export const runCommand: CommandRunner = async (program, args, cwd, env) => {
   try {
     const { stdout } = await exec(programPath(program), args, {
       cwd,
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env },
+      env: commandEnvironment(program, env),
     })
     return stdout
   } catch (error) {

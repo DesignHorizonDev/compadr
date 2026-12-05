@@ -31,4 +31,20 @@ describe('httpPortalSource', () => {
       httpPortalSource(answer(500, 'application/json', '{}')).queue()
     ).rejects.toThrow('/api/portal/queue answered 500')
   })
+
+  it('reads the plan of the account, or null without a hosted service', async () => {
+    const plan =
+      '{"plan":"Pro","endsAt":null,"renewsAt":"2027-01-04T00:00:00Z","links":[]}'
+    expect(
+      await httpPortalSource(answer(200, 'application/json', plan)).account()
+    ).toEqual({
+      plan: 'Pro',
+      endsAt: null,
+      renewsAt: '2027-01-04T00:00:00Z',
+      links: [],
+    })
+    expect(
+      await httpPortalSource(answer(404, 'application/json', '{}')).account()
+    ).toBeNull()
+  })
 })

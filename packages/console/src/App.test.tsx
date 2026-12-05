@@ -14,7 +14,11 @@ import {
 import type { PortalOverview, PortalSource } from './portal.ts'
 import { fakePortal } from './testing/portal.ts'
 
-afterEach(cleanup)
+// The console writes its place in the address: each test starts at the root.
+afterEach(() => {
+  cleanup()
+  window.history.replaceState(null, '', '/')
+})
 
 const REPORTS: Record<string, DriftReport> = {
   'api-main': makeReport({ ref: 'main' }),
@@ -268,6 +272,7 @@ describe('decisions of a file', () => {
       await screen.findByRole('button', { name: 'Read in plain language' })
     ).toBeTruthy()
     cleanup()
+    window.history.replaceState(null, '', '/')
     render(
       <App
         source={memorySource({ cited: makeCitedReport() })}
@@ -371,12 +376,112 @@ describe('person signed in to a portal', () => {
       />
     )
     expect(await screen.findByText('Ann')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    // The sidebar keeps the sign-out in the Account view, behind the card.
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /^Ann/ }))
+    await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(signOut).toHaveBeenCalled()
     expect(await screen.findByText('down')).toBeTruthy()
   })
 
-  it('shows nothing for the operator', async () => {
+  it('shows the plan and the credits, and opens the Account view', async () => {
+    const user = userEvent.setup()
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          me: () =>
+            Promise.resolve({
+              login: 'boss',
+              name: 'Boss',
+              role: 'admin',
+              signsIn: true,
+            }),
+          account: () =>
+            Promise.resolve({
+              plan: 'Pro',
+              endsAt: null,
+              renewsAt: '2027-01-04T00:00:00Z',
+              links: [{ label: 'Billing', href: '/billing' }],
+            }),
+          usage: () =>
+            Promise.resolve({
+              month: '2026-12',
+              included: 100,
+              cap: 100,
+              capSet: false,
+              used: 12,
+              byKind: {},
+              byRepository: {},
+            }),
+        })}
+      />
+    )
+    expect(await screen.findByText('Renews Jan 4, 2027')).toBeTruthy()
+    expect(await screen.findByText('12 of 100')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Billing' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: /^Boss/ }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Account' })
+    ).toBeTruthy()
+    expect(await screen.findByText('12 of 100 included')).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Billing' }).getAttribute('href')
+    ).toBe('/billing')
+  })
+
+  it('keeps the credits when the plan of the server has no links', async () => {
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          me: () =>
+            Promise.resolve({
+              login: 'boss',
+              name: 'Boss',
+              role: 'admin',
+              signsIn: true,
+            }),
+          account: () => Promise.resolve({ plan: 'Pro' } as never),
+          usage: () =>
+            Promise.resolve({
+              month: '2026-12',
+              included: 100,
+              cap: 100,
+              capSet: false,
+              used: 12,
+              byKind: {},
+              byRepository: {},
+            }),
+        })}
+      />
+    )
+    expect(await screen.findByText('Pro')).toBeTruthy()
+    expect(await screen.findByText('12 of 100')).toBeTruthy()
+  })
+
+  it('asks no credits for a person who is not an administrator', async () => {
+    const usage = vi.fn(() => Promise.resolve(null))
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          me: () =>
+            Promise.resolve({
+              login: 'ann',
+              name: 'Ann',
+              role: 'editor',
+              signsIn: true,
+            }),
+          usage,
+        })}
+      />
+    )
+    expect(await screen.findByText('Editor')).toBeTruthy()
+    expect(usage).not.toHaveBeenCalled()
+  })
+
+  it('offers no sign-out to the operator', async () => {
     render(
       <App
         source={memorySource(REPORTS)}
@@ -400,10 +505,70 @@ describe('a link to a view', () => {
   it('opens the view that ?view= names', async () => {
     window.history.pushState({}, '', '/?view=integrations')
     try {
+      const entries = window.history.length
       render(<App source={memorySource(REPORTS)} />)
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Integrations' })
       ).toBeTruthy()
+      // The address takes its own form without a new entry.
+      expect(window.location.pathname).toBe('/integrations')
+      expect(window.location.search).toBe('')
+      expect(window.history.length).toBe(entries)
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('gives each chosen view its path', async () => {
+    window.history.pushState({}, '', '/')
+    try {
+      render(<App source={memorySource(REPORTS)} />)
+      await screen.findByRole('heading', { level: 1, name: 'Drift' })
+      await userEvent.click(screen.getByRole('button', { name: 'Decisions' }))
+      expect(window.location.pathname).toBe('/decisions')
+      await userEvent.click(screen.getByRole('button', { name: 'Files' }))
+      expect(window.location.pathname).toBe('/files')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('returns to the previous view with the back button', async () => {
+    window.history.pushState({}, '', '/')
+    try {
+      render(<App source={memorySource(REPORTS)} />)
+      await screen.findByRole('heading', { level: 1, name: 'Drift' })
+      await userEvent.click(screen.getByRole('button', { name: 'Decisions' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Coverage' }))
+      await screen.findByRole('heading', { level: 1, name: 'Coverage' })
+      window.history.back()
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Decisions' })
+      ).toBeTruthy()
+      expect(window.location.pathname).toBe('/decisions')
+      window.history.back()
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'Drift' })
+      ).toBeTruthy()
+      expect(window.location.pathname).toBe('/')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('opens the report and the decision that the address names', async () => {
+    window.history.pushState(
+      {},
+      '',
+      '/decisions?repository=billing-api&report=api-develop'
+    )
+    try {
+      render(<App source={memorySource(REPORTS)} />)
+      await screen.findByRole('heading', { level: 1, name: 'Decisions' })
+      const ref = await screen.findByRole('combobox', {
+        name: 'Git reference',
+      })
+      expect((ref as HTMLSelectElement).value).toBe('api-develop')
     } finally {
       window.history.pushState({}, '', '/')
     }

@@ -10,7 +10,7 @@ async function run(argv: string[], launch: ProgramLauncher) {
   const code = await main(
     argv,
     { out: () => {}, err: line => err.push(line) },
-    { launch }
+    { launch, interactive: () => false }
   )
   return { code, err: err.join('\n') }
 }

@@ -141,9 +141,9 @@ describe('the drafts of the console server', () => {
         ['src/queue.ts:1', '2026-02-10T09:00:00Z', ['Ana Martin']],
       ]
     )
-    expect(draft.commits.map(c => c.author)).toEqual([
-      'Console Author',
-      'Console Author',
+    expect(draft.commits.map(c => [c.author, c.authorEmail])).toEqual([
+      ['Console Author', 'console@example.com'],
+      ['Console Author', 'console@example.com'],
     ])
     // The actions on the draft report go to the same draft.
     const again = await fetch(`${url}/api/drafts/${draft.reportId}`)

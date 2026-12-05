@@ -48,6 +48,7 @@ function memoryServer() {
             commit: String(n).repeat(40),
             subject: 'docs(adr): mark a reference as checked',
             author: 'Ann',
+            authorEmail: 'ann@example.com',
           },
         ],
         drafts: [

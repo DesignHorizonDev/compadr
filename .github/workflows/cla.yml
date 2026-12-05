@@ -3,12 +3,17 @@ name: CLA
 # Collects the signatures of the contributor license agreement (CLA.md).
 # tools/cla.mjs holds the rules.
 #
-# pull_request_target runs with a token that can write, so this workflow
-# never runs the code of a pull request: it checks out the default branch
-# only, without keeping the token, and reads the pull request through the
-# API.
+# - The job `cla` runs on each pull request, with a token that only reads.
+#   It passes or fails by itself, and the branch main requires it. It writes
+#   nothing, so it works the same for a pull request from a fork.
+# - The job `sign` runs on a comment that holds the sentence of the
+#   signature. It records the signature, then runs the job `cla` again.
+#
+# Both jobs check out the default branch only, without keeping the token,
+# and run tools/cla.mjs from there. GitHub restricts pull_request_target on
+# public repositories by default, so this workflow does not use it.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
   issue_comment:
     types: [created]
@@ -17,28 +22,12 @@ permissions: {}
 
 jobs:
   cla:
-    name: Contributor license agreement
-    # A comment runs the job only on a pull request, and only when it holds
-    # the sentence of the signature (SENTENCE in tools/cla.mjs): another
-    # comment never takes the group of the pull request.
-    if: >-
-      github.event_name == 'pull_request_target' ||
-      (github.event.issue.pull_request &&
-      contains(github.event.comment.body, 'I have read the CLA of Compadr and I accept it.'))
+    name: cla
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # One run at a time per pull request, set on the job so that a skipped
-    # run (a comment on an issue) takes no group. Two signatures on two pull
-    # requests may write at the same time: the contents API refuses the stale
-    # one, and tools/cla.mjs reads again and retries.
-    concurrency:
-      group: cla-${{ github.event.pull_request.number || github.event.issue.number }}
-      cancel-in-progress: false
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
-      statuses: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,4 +40,39 @@ jobs:
         with:
           script: |
             const { run } = await import(`${process.env.GITHUB_WORKSPACE}/tools/cla.mjs`)
-            await run({ github, context })
+            await run({ github, context, core })
+
+  sign:
+    name: Signature of the contributor license agreement
+    # A comment runs the job only on a pull request, and only when it holds
+    # the sentence of the signature (SENTENCE in tools/cla.mjs): another
+    # comment never takes the group of the pull request.
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      contains(github.event.comment.body, 'I have read the CLA of Compadr and I accept it.')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run at a time per pull request. Two signatures on two pull requests
+    # may write at the same time: the contents API refuses the stale one, and
+    # tools/cla.mjs reads again and retries.
+    concurrency:
+      group: cla-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: tools/cla.mjs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { run } = await import(`${process.env.GITHUB_WORKSPACE}/tools/cla.mjs`)
+            await run({ github, context, core })

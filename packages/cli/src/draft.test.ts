@@ -5,7 +5,12 @@ import { basename, join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import type { DriftReport } from '@compadr/format'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { checkDraftName, DraftError, draftClonePath } from './draft.ts'
+import {
+  checkDraftName,
+  DraftError,
+  draftClonePath,
+  DraftStore,
+} from './draft.ts'
 import { main } from './main.ts'
 import { runCommand, type CommandRunner } from './publish.ts'
 
@@ -298,6 +303,54 @@ describe('drafts from a detached HEAD, with a relative origin', () => {
     } finally {
       repo.remove()
       rmSync(origin, { recursive: true, force: true })
+      rmSync(cache, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('the authors of the commits of a draft', () => {
+  it('gives the name and the email address of each author', async () => {
+    const cache = mkdtempSync(join(tmpdir(), 'compadr-cache-'))
+    try {
+      const store = await DraftStore.open(fixture.path, cache)
+      const commit = fixture.git('rev-parse', 'HEAD').trim()
+      const { draft } = await store.open('authors', () =>
+        Promise.resolve({ commit, baseBranch: null })
+      )
+      const correction = (title: string, content: string) => ({
+        repository: fixture.path,
+        commit,
+        branch: draft.branch,
+        title,
+        body: '',
+        files: new Map([['docs/adr/0001-pool.md', content]]),
+      })
+      await store.add(draft, correction('first', '# ADR 0001 — Pool\n'))
+      // A portal names the person signed in, under a new name here.
+      await store.add(draft, correction('second', '# ADR 0001 — Pools\n'), {
+        name: 'Ana Martin-Lee',
+        email: 'ana@example.com',
+      })
+      const commits = await store.commits(draft)
+      expect(
+        commits.map(({ subject, author, authorEmail }) => ({
+          subject,
+          author,
+          authorEmail,
+        }))
+      ).toEqual([
+        {
+          subject: 'first',
+          author: 'Draft Author',
+          authorEmail: 'draft@example.com',
+        },
+        {
+          subject: 'second',
+          author: 'Ana Martin-Lee',
+          authorEmail: 'ana@example.com',
+        },
+      ])
+    } finally {
       rmSync(cache, { recursive: true, force: true })
     }
   })

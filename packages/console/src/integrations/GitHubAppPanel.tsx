@@ -66,6 +66,8 @@ export function GitHubAppPanel({ portal }: { portal: PortalSource }) {
     )
   }
   const waiting = state.repositories.filter(r => !r.served)
+  const managed = state.managed === true
+  const settingsUrl = state.installation?.settingsUrl ?? null
   return (
     <section className="github-app" aria-label="GitHub App">
       <h2 className="section-title">GitHub App</h2>
@@ -122,7 +124,21 @@ export function GitHubAppPanel({ portal }: { portal: PortalSource }) {
               <a href={safeHref(state.installUrl)} rel="noreferrer noopener">
                 Install the app on {state.organization}
               </a>
-              , on the repositories of <code>portal.yml</code> only.
+              {managed ? (
+                ', on the repositories that the portal serves.'
+              ) : (
+                <>
+                  , on the repositories of <code>portal.yml</code> only.
+                </>
+              )}
+            </p>
+          )}
+          {managed && state.installation && settingsUrl && (
+            <p>
+              <a href={safeHref(settingsUrl)} rel="noreferrer noopener">
+                Change the repositories that the portal serves
+              </a>{' '}
+              in the settings of the installation on GitHub.
             </p>
           )}
           {state.problem && (
@@ -153,7 +169,7 @@ export function GitHubAppPanel({ portal }: { portal: PortalSource }) {
           </li>
         ))}
       </ul>
-      {waiting.length > 0 && state.registered && (
+      {waiting.length > 0 && state.registered && !managed && (
         <p className="hint">
           Restart the portal once the app is installed: the portal then clones
           the repositories that it does not serve yet.

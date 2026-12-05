@@ -7,14 +7,26 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { basename, join } from 'node:path'
 import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import {
+  GH_INHERITED_VARIABLES,
+  GIT_INHERITED_VARIABLES,
   GitCommandFailedError,
   GitCommandRejectedError,
   READ_ONLY_SUBCOMMANDS,
   changeBetween,
   forEachGitLine,
+  ghEnvironment,
+  gitEnvironment,
   runGit,
   type ReadOnlySubcommand,
 } from './git.ts'
@@ -255,5 +267,82 @@ describe('forEachGitLine', () => {
     await expect(
       forEachGitLine(repo, 'rev-parse', ['--verify', 'no-such-ref'], () => {})
     ).rejects.toMatchObject({ exitCode: 128 })
+  })
+})
+
+describe('the environment of git', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('keeps the variables of the process out of git', async () => {
+    const trace = join(repo, '..', `${basename(repo)}-trace`)
+    vi.stubEnv('GIT_TRACE', trace)
+    vi.stubEnv('COMPADR_TEST_SECRET', 'secret')
+    // A fresh module reads the environment as a new process would.
+    vi.resetModules()
+    const fresh = await import('./git.ts')
+    await fresh.runGit(repo, 'rev-parse', ['HEAD'])
+    await fresh.forEachGitLine(repo, 'log', ['--format=%H'], () => {})
+    try {
+      expect(existsSync(trace)).toBe(false)
+    } finally {
+      rmSync(trace, { force: true })
+    }
+  })
+
+  it('passes the named variables and the added ones only', () => {
+    expect(
+      gitEnvironment(
+        { GIT_TERMINAL_PROMPT: '0' },
+        {
+          PATH: '/bin',
+          HOME: '/home/a',
+          GIT_DIR: '/elsewhere',
+          GIT_CONFIG_PARAMETERS: "'core.pager=cat'",
+          TOKEN: 'secret',
+        }
+      )
+    ).toEqual({ PATH: '/bin', HOME: '/home/a', GIT_TERMINAL_PROMPT: '0' })
+    expect(
+      GIT_INHERITED_VARIABLES.filter(name => name.startsWith('GIT_'))
+    ).toEqual(['GIT_SSL_CAINFO', 'GIT_SSL_CAPATH'])
+  })
+})
+
+describe('the environment of gh', () => {
+  it('passes the variables of git, the token and the host of gh only', () => {
+    expect(
+      ghEnvironment(
+        { GH_PROMPT_DISABLED: '1' },
+        {
+          PATH: '/bin',
+          HOME: '/home/a',
+          HTTPS_PROXY: 'http://proxy:3128',
+          SSL_CERT_FILE: '/etc/ca.pem',
+          GH_TOKEN: 'gh-token',
+          GITHUB_TOKEN: 'github-token',
+          GH_HOST: 'github.example.com',
+          GH_CONFIG_DIR: '/home/a/.gh',
+          GH_REPO: 'other/repository',
+          GIT_DIR: '/elsewhere',
+          AWS_SECRET_ACCESS_KEY: 'secret',
+        }
+      )
+    ).toEqual({
+      PATH: '/bin',
+      HOME: '/home/a',
+      HTTPS_PROXY: 'http://proxy:3128',
+      SSL_CERT_FILE: '/etc/ca.pem',
+      GH_TOKEN: 'gh-token',
+      GITHUB_TOKEN: 'github-token',
+      GH_HOST: 'github.example.com',
+      GH_CONFIG_DIR: '/home/a/.gh',
+      GH_PROMPT_DISABLED: '1',
+    })
+    expect(GH_INHERITED_VARIABLES).toEqual(
+      expect.arrayContaining([...GIT_INHERITED_VARIABLES])
+    )
   })
 })

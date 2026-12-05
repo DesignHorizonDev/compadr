@@ -3,7 +3,7 @@
 // a GitHub remote or without network, the reviews show their branch alone.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { programPath } from '@compadr/engine'
+import { ghEnvironment, programPath } from '@compadr/engine'
 import type { PullRequestLink } from '../src/reviews.ts'
 
 const exec = promisify(execFile)
@@ -16,13 +16,23 @@ export interface OpenPullRequest extends PullRequestLink {
 /** Runs gh in the repository and returns its standard output. */
 export type GhRunner = (repository: string, args: string[]) => Promise<string>
 
+/**
+ * The environment of gh: the variables that `ghEnvironment` keeps, without
+ * prompt and without color. The secrets of the process stay out.
+ */
+export function ghCommandEnvironment(
+  inherited: NodeJS.ProcessEnv = process.env
+): NodeJS.ProcessEnv {
+  return ghEnvironment({ GH_PROMPT_DISABLED: '1', NO_COLOR: '1' }, inherited)
+}
+
 export const runGh: GhRunner = async (repository, args) =>
   (
     await exec(programPath('gh'), args, {
       cwd: repository,
       timeout: 15_000,
       maxBuffer: 8 * 1024 * 1024,
-      env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' },
+      env: ghCommandEnvironment(),
     })
   ).stdout
 

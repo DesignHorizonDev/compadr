@@ -324,7 +324,12 @@ export function consoleDrafts(
         draft === null
           ? []
           : (await drafts.commits(draft)).map(
-              ({ commit, subject, author }) => ({ commit, subject, author })
+              ({ commit, subject, author, authorEmail }) => ({
+                commit,
+                subject,
+                author,
+                authorEmail,
+              })
             ),
       drafts: summaries,
     }

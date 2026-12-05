@@ -52,6 +52,8 @@ The Reviews view lists those proposed decisions. The review of one shows its fea
 
 The actions of correction of the pages add their commit to a local draft of each repository, as `--draft` does on the command line (see [Drafts](#drafts)). "Mark as checked" on the page of a decision and the anchor proposed for a link each have an "Add to the draft" button. The Draft view lists the commits of the draft and gives the command that publishes it as one pull request, `compadr draft publish`: the console never publishes. The report of the draft joins the list of reports, next to the report of the followed reference, so that the console shows the signals that the draft resolves. The drafts stay in the cache folder, even with `--no-cache`.
 
+`GET /api/drafts/<id>` gives the state of a draft. Each entry of its `commits` carries `commit`, `subject`, `author` (the name of the author, as git recorded it) and `authorEmail` (the email address of the author, as git recorded it, `%ae`). A person can change name between two commits, while the address stays the same: a server that compares the author of a commit with the person who approves the draft reads `authorEmail`. The `drafts` list keeps the names of the authors in `authors`.
+
 The server writes only in its clone of the drafts, never in the repositories, and nothing leaves the machine. A request that writes (`POST /api/drafts/<id>/checks` or `/anchors`) must carry the JSON type and the origin of the console: a page of another site cannot fill a draft. With `--host` on an address that other machines reach, a request also needs the token of the console: a program on the network without it cannot read the reports or fill the drafts. With `--no-draft`, the routes of the drafts answer 404 and the pages give the commands of the command line, as before.
 
 The console reads its reports on `GET /api/reports` (the list) and `GET /api/reports/<id>`. For development, the Vite server serves the same routes from a folder of saved reports:
@@ -59,6 +61,18 @@ The console reads its reports on `GET /api/reports` (the list) and `GET /api/rep
 ```bash
 COMPADR_REPORTS_DIR=/tmp/reports yarn workspace @compadr/console dev
 ```
+
+When `compadr console` starts on a terminal, it prints one line on the standard error about the hosted portal: `Share these decisions with your team in a hosted portal: npx compadr portal`. No other command prints it. The line does not appear when the `CI` variable is set to a value other than empty, `0` or `false`, when the standard output or error is not a terminal, with `--json` or `--format json`, or with `--help` and `--version`. `COMPADR_NO_HINTS=1` turns it off.
+
+## Hosted portal
+
+The hosted portal shares the decisions of a repository with its team. It is a commercial product of the hosted service, and its code is not in this repository.
+
+`compadr portal` prints the address of the page that finds the portal of a team, `https://app.compadr.io/portal`, and opens it in the browser. On that page, a person signs in with GitHub to reach the portal of their team. `compadr portal --trial` opens `https://app.compadr.io/` instead, which starts the 30-day trial of Pro.
+
+The command only prints the address when the standard output or error is not a terminal, when the `CI` variable is set to a value other than empty, `0` or `false`, over SSH, or on Linux without a display. It opens the browser with `open` on macOS, `explorer.exe` on Windows and `xdg-open` on Linux.
+
+The command line sends nothing over the network for this command or for the line of `compadr console`. It prints fixed addresses and asks the operating system to open one of them. Only the browser contacts the hosted service, when a person opens the page.
 
 ## Check in CI
 
@@ -437,6 +451,7 @@ compadr assist accept path/to/repo --decision 53
 - `@compadr/assist` holds the HTTP client and a fake client that answers without a model, for the tests.
 - Outcome signal. When the assist service records outcomes, the server of the console tells it what became of a suggestion, without any of its text. An outcome names the suggestion by the hash of its request (`provenance.inputHash`), its kind, an optional item such as `finding:2`, and `shown`, `followed` or `dismissed`. It goes to `POST <url>/v1/outcome`, with the same address and token as the requests. `compadr-console` sends `shown` when a person reads a new plain version or gets a new draft. A server that publishes the drafts itself also sends `followed` when a person publishes a drafted record, and `dismissed` when the draft disappears without a publication. The console of the command line sends `shown` only: its drafts are published by `compadr draft publish`, so it cannot tell a draft published and then discarded from a draft set aside. A failure to send an outcome never stops a page. A service that records no outcome answers 404, and the client takes it as nothing to do.
 - The usage that the service gives may hold `outcomes`, the setting of the signal for the account. The page of the AI credits then shows the box "Send the outcome of each suggestion", which an administrator clears to turn the signal off (`PUT <url>/v1/usage/outcomes`). A service that records no outcome gives no setting, and the page shows no box.
+- The usage that the service gives may also hold `packBalance`, the credits that the prepaid packs of the account hold now. The page of the AI credits then shows this balance. Each call takes its credits from the included volume of the month first, then from the packs, up to the cap. A service that counts no packs gives no balance, and the page says nothing about packs.
 
 ## Rules in force
 
@@ -489,6 +504,7 @@ assist:
 - The address of the service comes from `COMPADR_ASSIST_URL` and its token from `COMPADR_ASSIST_TOKEN`. Without the option, an address or a token, the command sends nothing and says why.
 - Each finding that the guard keeps is a notice (`semantic-violated` or `semantic-at-risk`) on the line of the change, with the rule it quotes and the explanation of the model. A notice never fails the check: the exit code stays that of the deterministic check, even when the service fails.
 - When the customer has used the AI credits of its month, up to its cap, the service answers 402 and calls no model. `check --semantic` then says that the semantic check was skipped and why, and keeps the exit code of the deterministic check. With `--comment`, the comment of the pull request says that the check did not run. The console, `compadr assist` and the MCP tools give the same reason.
+- The service may also answer 429 and call no model: when a customer sends more requests in a minute than it takes, and when the model gave no usable answer to too many requests of a day. `check --semantic` then says that the semantic check was skipped, with the wait that the service gives (`Retry-After`), and keeps the exit code of the deterministic check. With `--comment`, the comment says that the check did not run. A 429 without these details comes from the provider of the model or from a proxy: the semantic check failed, and the result of `compadr check` stands.
 - `--comment <file>` writes the findings as the Markdown of a pull request comment, when something was sent. The text of the model goes in without HTML and without mentions.
 
 ```yaml
@@ -515,6 +531,27 @@ steps:
       GH_TOKEN: ${{ github.token }}
 ```
 
+Each run of `--semantic` on a new diff is one operation of the AI option, counted in the AI credits of the organization. The workflow above asks the service at each push to the pull request. To ask once for each pull request, keep the deterministic check on every push and run the semantic step only when the pull request opens for review:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+steps:
+  - run: npx compadr check . --base origin/${{ github.base_ref }} --format github
+  - if: >-
+      github.event.action == 'ready_for_review' ||
+      (github.event.action == 'opened' && !github.event.pull_request.draft)
+    run: >-
+      npx compadr check . --base origin/${{ github.base_ref }} --format github
+      --semantic --comment "$RUNNER_TEMP/compadr-comment.md"
+    env:
+      COMPADR_ASSIST_URL: ${{ vars.COMPADR_ASSIST_URL }}
+      COMPADR_ASSIST_TOKEN: ${{ secrets.COMPADR_ASSIST_TOKEN }}
+```
+
+The step that posts the comment stays as above. With this variant, a commit pushed after the pull request opened for review gets the deterministic check only. To ask the service about the last commit, pass the pull request back to draft, then to ready for review.
+
 `--findings <file>` writes the findings as JSON, when the service answered. The JSON Schema is in [`packages/format/schema/semantic-findings.schema.json`](../packages/format/schema/semantic-findings.schema.json). The Drift page of the console shows them under the signals, as "Suggested by a model", with the quoted rule, the place in the change and the explanation. The console reads them on the optional route `GET /api/reports/:id/findings`. The development server reads `<id>.findings.json` next to the report `<id>.json`, and `compadr console` reads the files of `--findings-dir`, named after each repository. When the findings are for another commit than the report, the page says so.
 
 ```bash
@@ -524,8 +561,26 @@ npx compadr console ../shop --findings-dir reports
 
 A pull request from a fork gets no secret, so its check runs without the semantic part. `check_change_against_decisions` of the MCP server takes the same option: with `"semantic": true`, its answer holds what the service says, under the same settings.
 
+## Update check
+
+On a terminal, the command line checks once a day whether a newer version of `@compadr/cli` is published on npm. When one exists, it prints one line on the standard error after the command: `Compadr <latest> is available (installed: <current>)`, followed by the command that installs it.
+
+The check sends one request, `GET https://registry.npmjs.org/@compadr%2fcli/latest`. The request carries no data of the repository, no path and no identifier. It runs while the command runs. After the command, the command line waits for the answer at most 1.5 seconds from its start, and the exit code stays that of the command. The answer and its time go to `update-check.json` in the cache folder (`$XDG_CACHE_HOME/compadr` or `~/.cache/compadr`). A day later, the next run asks again. When the registry does not answer, the command line keeps the last answer, prints nothing more, and also waits a day before the next request.
+
+The check never runs in these cases:
+
+- the `CI` variable is set to a value other than empty, `0` or `false`;
+- the standard output or error is not a terminal;
+- the arguments ask for a JSON output (`--json` or `--format json`);
+- the command is `compadr mcp` or `compadr console`, which serve a protocol or a long-lived program, or `compadr portal`, which makes no request;
+- `COMPADR_NO_UPDATE_CHECK=1` or `NO_UPDATE_NOTIFIER=1` is set.
+
+`compadr update` asks the registry at once, whatever the time of the last answer and the environment. It prints the latest version and the commands that install it, for a project and for a global install. It installs nothing: the command line does not know whether it runs from a project, from a global install or from npx. It exits with 1 when the registry does not answer.
+
 ## Read-only guarantee
 
 The engine never writes to the repository it analyses. It runs only the git subcommands listed in `packages/engine/src/git.ts` (`blame`, `diff`, `grep`, `log`, `ls-tree`, `merge-base`, `rev-parse`, `show`) and refuses the options that can write a file or start a program. `git diff` runs only with `--no-ext-diff` and `--no-textconv`.
 
 The command line and the console server write the corrections in their own clones only: a temporary clone for a new branch, or the clone of the drafts under the cache folder. In the analysed repository it runs `git clone`, `git fetch`, `git rev-parse` and `git config --get`, which change nothing there.
+
+A git command of Compadr receives only a list of variables of its process: the paths of its programs, its home and configuration folders, its locale, a proxy and the certificates of a private authority (`GIT_INHERITED_VARIABLES`). A git command that pushes a branch also receives the address of the SSH agent (`SSH_AUTH_SOCK`, `PUSH_INHERITED_VARIABLES`). The GitHub CLI (`gh`), which the command line runs for `--open-pr` and the console server runs to name the pull requests, receives the same list plus its token (`GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`), its host (`GH_HOST`), its folders (`GH_CONFIG_DIR`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`) and the D-Bus address that reaches the Linux keyring (`DBUS_SESSION_BUS_ADDRESS`) (`GH_INHERITED_VARIABLES`). The other variables of the process, such as the secrets of a server, stay out. `GH_REPO` stays out too, so gh reads the repository from its folder.
