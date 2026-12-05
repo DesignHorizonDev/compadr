@@ -1,7 +1,7 @@
 {
   "name": "@compadr/format",
   "private": true,
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "The Compadr decision record format: compadr fields, supported ADR dialects and JSON schemas.",
   "keywords": [
     "adr",
