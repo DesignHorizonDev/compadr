@@ -34,8 +34,7 @@ export class AssistCapReachedError extends AssistServiceError {}
 /**
  * Why the service answered 429:
  * - `requests`: more requests in a minute than the service takes;
- * - `failures`: the model gave no usable answer to the most requests that
- *   the service allows in a day, and new requests wait until the next day;
+ * - `failures`: the service refuses new requests until the next day;
  * - `provider`: the provider of the model is saturated.
  */
 export type AssistLimit = 'requests' | 'failures' | 'provider'

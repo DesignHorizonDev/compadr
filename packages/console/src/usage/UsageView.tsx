@@ -141,7 +141,7 @@ export function UsageView({ portal }: { portal: PortalSource }) {
             ? 'The organization holds no pack of credits.'
             : `The packs of credits hold ${credits(packs)}.`}{' '}
           Each call takes its credits from the included volume of the month
-          first, then from the pack that ends first.
+          first, then from the packs.
         </p>
       )}
       <form
