@@ -12,18 +12,30 @@ import {
 import type { DraftSuggestion, DriftReport } from '@compadr/format'
 import { runAssist } from './assist.ts'
 import {
+  AssistAccessError,
   AssistCapReachedError,
   AssistRetryLaterError,
-  httpAssistClient,
 } from './client.ts'
-import { notSent, withoutExcluded, type SemanticOptions } from './semantic.ts'
+import {
+  clientOf,
+  notSent,
+  withoutExcluded,
+  type SemanticOptions,
+} from './semantic.ts'
 
 export type ChangeDraft =
   /**
    * Nothing was sent, and why; `capped` at the cap of the AI credits,
-   * `limited` when a limit of the service asks to wait.
+   * `limited` when a limit of the service asks to wait, `denied` when the
+   * hosted service refused the access of the person.
    */
-  | { status: 'skipped'; reason: string; capped?: true; limited?: true }
+  | {
+      status: 'skipped'
+      reason: string
+      capped?: true
+      limited?: true
+      denied?: true
+    }
   /** The request was sent and did not get a usable answer. */
   | { status: 'failed'; reason: string }
   | {
@@ -56,13 +68,13 @@ export async function draftFromChange(
   const request = buildDraftRequest(report, kept.diff)
   let outcome
   try {
-    const client = (
-      options.client ?? ((url, token) => httpAssistClient({ url, token }))
-    )(options.url!, options.token!)
-    outcome = await runAssist(client, request, report)
+    outcome = await runAssist(clientOf(options), request, report)
   } catch (error) {
     if (error instanceof AssistCapReachedError) {
       return { status: 'skipped', reason: error.message, capped: true }
+    }
+    if (error instanceof AssistAccessError) {
+      return { status: 'skipped', reason: error.message, denied: true }
     }
     if (error instanceof AssistRetryLaterError && error.limit !== 'provider') {
       return { status: 'skipped', reason: error.message, limited: true }

@@ -57,12 +57,12 @@ import {
 import { serveStdio } from '@compadr/mcp'
 import {
   AssistServiceError,
-  httpAssistClient,
+  httpAssistClientFactory,
   runAssist,
   semanticCheck,
   semanticFindings,
   withoutExcluded,
-  type AssistClient,
+  type AssistClientFactory,
   type SemanticCheck,
 } from '@compadr/assist'
 import packageJson from '../package.json' with { type: 'json' }
@@ -110,6 +110,13 @@ import {
   type UrlOpener,
 } from './portal-command.ts'
 import { authLogin, authLogout, authStatus } from './auth-command.ts'
+import {
+  assistAccess,
+  assistTargetOf,
+  checkedRepository,
+  type AssistAccess,
+} from './assist-connection.ts'
+import { creditsCommand, type UsageClientFactory } from './credits-command.ts'
 import {
   checkedPortal,
   ConnectionError,
@@ -169,7 +176,9 @@ export interface MainOptions {
   /** Day of a validation, YYYY-MM-DD, for `compadr rules`. Tests replace it. */
   today?: () => string
   /** Builds the client of `compadr assist` and `check --semantic`. Tests give a fake client. */
-  assistClient?: (url: string, token: string) => AssistClient
+  assistClient?: AssistClientFactory
+  /** Builds the client of `compadr credits`. Tests give a fake client. */
+  usageClient?: UsageClientFactory
   /** Opens an address in the browser for `compadr portal`. Tests replace it. */
   openUrl?: UrlOpener
   /** Whether the standard output and error are a terminal. Tests replace it. */
@@ -182,7 +191,7 @@ export interface MainOptions {
   now?: () => number
   /** Sends the requests of `compadr auth`. Tests give a fake service. */
   fetch?: typeof globalThis.fetch
-  /** Path of hosts.json, for `compadr auth` and `compadr portal`. Tests replace it. */
+  /** Path of hosts.json, for `compadr auth`, `portal` and the AI. Tests replace it. */
   hostsFile?: string
   /** Waits between two requests of `compadr auth login`. Tests replace it. */
   sleep?: (ms: number) => Promise<void>
@@ -216,6 +225,7 @@ Commands:
                        Serve the console on the decisions of repositories
   assist <kind> <repository>
                        Ask an assist service for a suggestion, and check it
+  credits              Show the AI credits of the month, or set their cap
   portal               Open the hosted portal of your team in the browser
   auth <command>       Connect the command line to a hosted portal (login,
                        logout, status)
@@ -310,11 +320,15 @@ only to review. The problems that the repository already has do not count.
 With --semantic, the command also asks the assist service whether the change
 (--diff, or the commits since --base) breaks a decision in force. It sends
 nothing unless assist.semantic is true in compadr.yml, and never the paths
-of assist.exclude. The address of the service comes from $COMPADR_ASSIST_URL
-and its token from $COMPADR_ASSIST_TOKEN. Each finding is a notice that cites
-the rule: it never fails the check, and the exit code stays that of the
-deterministic check. With --comment, the command also writes the findings as
-the Markdown of a pull request comment, when something was sent. With
+of assist.exclude. The service and its token come from $COMPADR_ASSIST_URL
+with $COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the portal that
+\`compadr auth login\` connected (see compadr auth --help). Through the hosted
+service, the request also names the repository as owner/name, from
+--repository or the origin remote. Each finding is a notice that cites the
+rule: it never fails the check, and the exit code stays that of the
+deterministic check, also when the service refuses the request. With
+--comment, the command also writes the findings as the Markdown of a pull
+request comment, when something was sent or the service refused it. With
 --findings, it writes them as JSON for the console, when the service
 answered: name the file <report>.findings.json next to the reports.
 
@@ -328,6 +342,11 @@ Options:
                      outside the repository
   --findings <file>  With --semantic: write the findings as JSON there, for
                      the console, outside the repository
+  --portal <slug>    With --semantic: connected portal to use instead of the
+                     default one
+  --repository <owner/name>
+                     With --semantic: repository that the hosted service
+                     reads (default: from the origin remote on github.com)
   --adr-dir <dir>    Folder of the decision records (default: docs/adr)
   --format <format>  text, or github for annotations in GitHub Actions
                      (default: text)
@@ -562,12 +581,24 @@ The drift report is computed when the server starts, then again only when
 the commit of --ref changes. The reports of the last commits stay on disk, so
 that a new server answers at once on a commit already analysed.
 
+The semantic option of check_change_against_decisions and the assist option
+of propose_decision send the change to the assist service, when compadr.yml
+allows it. The service and its token come from $COMPADR_ASSIST_URL with
+$COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the portal that
+\`compadr auth login\` connected. Through the hosted service, the request
+also names the repository as owner/name.
+
 Options:
   --ref <ref>        Git reference to follow (default: HEAD)
   --adr-dir <dir>    Folder of the decision records (default: docs/adr)
   --cache-dir <dir>  Folder of the reports on disk, outside the repository
                      (default: $XDG_CACHE_HOME/compadr or ~/.cache/compadr)
   --no-cache         Keep the reports in memory only
+  --portal <slug>    Connected portal of the assist requests, instead of the
+                     default one
+  --repository <owner/name>
+                     Repository that the hosted service reads (default:
+                     from the origin remote on github.com)
   -h, --help         Show this help
 
 Example, for Claude Code:
@@ -621,14 +652,21 @@ Options:
   --cache-dir <dir>    Folder of the drafts (default: $XDG_CACHE_HOME/compadr
                        or ~/.cache/compadr)
   --request            Write the request as JSON and send nothing
-  --url <url>          Address of the assist service (default:
-                       $COMPADR_ASSIST_URL)
+  --url <url>          Address of the assist service, with the token of
+                       $COMPADR_ASSIST_TOKEN (default: the order below)
+  --portal <slug>      Connected portal to use instead of the default one
+  --repository <owner/name>
+                       Repository that the hosted service reads (default:
+                       from the origin remote on github.com)
   --out <file>         File to write, outside the repository (default: stdout,
                        or nothing with --draft)
   -h, --help           Show this help
 
-The token of the service is read from $COMPADR_ASSIST_TOKEN only. Without an
-address, the command says that nothing was sent and exits with 0.
+Without --url, the service and its token come from $COMPADR_ASSIST_URL with
+$COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the portal that
+\`compadr auth login\` connected. Through the hosted service, the request also
+names the repository as owner/name. Without any service, the command says
+that nothing was sent and exits with 0.
 
 Examples:
   compadr assist draft . --base main --draft review
@@ -684,6 +722,26 @@ hosts.json. \`compadr auth status\` names the source it uses.
 status exits with 0 when the service accepts the token, and with 1
 otherwise, offline included.`
 
+const CREDITS_USAGE = `Usage: compadr credits [cap <n|none>] [options]
+
+Shows the AI credits of the month: the credits used, the included volume,
+the prepaid packs, the cap and what is left. With cap, sets the cap of the
+month to <n> credits, or removes the cap that an administrator set with
+none. The command sends the token only, and no data of a repository.
+
+The service and its token come from $COMPADR_ASSIST_URL with
+$COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the portal that
+\`compadr auth login\` connected. Through the hosted service, only the
+administrators of the portal read and set the credits of the portal: the
+other members see the credits left with \`compadr auth status\`.
+
+Options:
+  --portal <slug>  Connected portal to use instead of the default one
+  --json           Write the answer of the service as JSON
+  -h, --help       Show this help
+
+The command exits with 0 when the service answers, and with 1 otherwise.`
+
 const UPDATE_USAGE = `Usage: compadr update [options]
 
 Asks the npm registry now for the latest version of @compadr/cli, and prints
@@ -698,6 +756,7 @@ Options:
   -h, --help  Show this help`
 
 const USAGES: Record<string, string> = {
+  credits: CREDITS_USAGE,
   portal: PORTAL_USAGE,
   auth: AUTH_USAGE,
   update: UPDATE_USAGE,
@@ -848,6 +907,8 @@ async function check(
       semantic: { type: 'boolean' },
       comment: { type: 'string' },
       findings: { type: 'string' },
+      portal: { type: 'string' },
+      repository: { type: 'string' },
       'adr-dir': { type: 'string' },
       format: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
@@ -857,7 +918,12 @@ async function check(
     output.out(CHECK_USAGE)
     return 0
   }
-  for (const option of ['comment', 'findings'] as const) {
+  for (const option of [
+    'comment',
+    'findings',
+    'portal',
+    'repository',
+  ] as const) {
     if (values[option] !== undefined && !values.semantic) {
       throw new UsageError(`--${option} needs --semantic`)
     }
@@ -879,6 +945,7 @@ async function check(
   if (!(CHECK_FORMATS as readonly string[]).includes(format)) {
     throw new UsageError(`--format ${format} is not one of text, github`)
   }
+  const connectionOptions = checkedConnectionOptions(values)
   const repository = resolve(positionals[0]!)
   for (const file of [values.comment, values.findings]) {
     if (file !== undefined) await checkOutFile(repository, file)
@@ -996,10 +1063,15 @@ async function check(
     checkFormat: CheckFormat,
     base: string | null
   ): Promise<void> {
-    const env = options.env ?? process.env
+    // The service is looked for only when compadr.yml allows a request.
+    const target =
+      report.assist?.semantic === true
+        ? assistTargetOf(
+            await assistAccessOf(repository, connectionOptions, options)
+          )
+        : {}
     const result: SemanticCheck = await semanticCheck(report, change, {
-      url: env.COMPADR_ASSIST_URL,
-      token: env.COMPADR_ASSIST_TOKEN,
+      ...target,
       client: options.assistClient,
     })
     for (const line of formatSemanticCheck(result, checkFormat)) {
@@ -1745,6 +1817,8 @@ async function mcp(
       'adr-dir': { type: 'string' },
       'cache-dir': { type: 'string' },
       'no-cache': { type: 'boolean' },
+      portal: { type: 'string' },
+      repository: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   })
@@ -1755,6 +1829,7 @@ async function mcp(
   if (positionals.length !== 1) {
     throw new UsageError('mcp needs exactly one repository')
   }
+  const connectionOptions = checkedConnectionOptions(values)
   const repository = resolve(positionals[0]!)
   // The standard output carries the protocol: the checks write to stderr.
   // A server that starts on a missing reference would fail on every call.
@@ -1788,6 +1863,15 @@ async function mcp(
     cacheDir,
     generatorVersion: packageJson.version,
     locateWasm: options.locateWasm,
+    // Looked for at each request: a login or a logout while the server
+    // runs takes effect on the next one.
+    assistTarget: async () =>
+      assistTargetOf(
+        await assistAccessOf(repository, connectionOptions, options)
+      ),
+    ...(options.assistClient === undefined
+      ? {}
+      : { assistClient: options.assistClient }),
   })
   output.err(`compadr mcp: serving ${repository} on stdio`)
   return 0
@@ -2098,6 +2182,7 @@ export async function main(
     if (first === 'console') return await consoleCommand(rest, output, options)
     if (first === 'draft') return await draftCommand(rest, output, options)
     if (first === 'assist') return await assist(rest, output, options)
+    if (first === 'credits') return await credits(rest, output, options)
     if (first === 'portal') return await portal(rest, output, options)
     if (first === 'auth') return await auth(rest, output, options)
     if (first === 'update') return await update(rest, output, options)
@@ -2154,6 +2239,8 @@ async function assist(
       'cache-dir': { type: 'string' },
       request: { type: 'boolean' },
       url: { type: 'string' },
+      portal: { type: 'string' },
+      repository: { type: 'string' },
       out: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -2162,6 +2249,15 @@ async function assist(
     output.out(ASSIST_USAGE)
     return 0
   }
+  if (
+    values.url !== undefined &&
+    (values.portal ?? values.repository) !== undefined
+  ) {
+    throw new UsageError(
+      '--url names the service directly: it goes without --portal and --repository'
+    )
+  }
+  const connectionOptions = checkedConnectionOptions(values)
   const [kind, target, ...extra] = positionals
   if (
     kind === undefined ||
@@ -2350,23 +2446,35 @@ async function assist(
   if (values.request) return write(request)
 
   const env = options.env ?? process.env
-  const url = values.url ?? env.COMPADR_ASSIST_URL
-  if (url === undefined || url === '') {
-    output.err(
-      'compadr assist: no assist service is configured (--url or COMPADR_ASSIST_URL), nothing was sent'
-    )
-    return 0
+  let access: AssistAccess
+  const directUrl = values.url ?? env.COMPADR_ASSIST_URL
+  if (directUrl !== undefined && directUrl.trim() !== '') {
+    // --url and COMPADR_ASSIST_URL come first, with the token of
+    // COMPADR_ASSIST_TOKEN, as before the connection.
+    const token = env.COMPADR_ASSIST_TOKEN
+    if (token === undefined || token.trim() === '') {
+      throw new UsageError(
+        'the token of the assist service is missing: set COMPADR_ASSIST_TOKEN'
+      )
+    }
+    access = {
+      ok: true,
+      source: 'assist-variables',
+      target: { url: directUrl, token },
+    }
+  } else {
+    access = await assistAccessOf(repository, connectionOptions, options)
   }
-  const token = env.COMPADR_ASSIST_TOKEN
-  if (token === undefined || token === '') {
-    throw new UsageError(
-      'the token of the assist service is missing: set COMPADR_ASSIST_TOKEN'
-    )
+  if (!access.ok) {
+    output.err(`compadr assist: ${access.reason}, nothing was sent`)
+    return access.configured ? 1 : 0
   }
-  const client = (
-    options.assistClient ??
-    ((address, secret) => httpAssistClient({ url: address, token: secret }))
-  )(url, token)
+  const service = access.target
+  const client = (options.assistClient ?? httpAssistClientFactory)(
+    service.url,
+    service.token,
+    ...(service.hosted === undefined ? [] : [service.hosted])
+  )
   const outcome = await runAssist(client, request, report)
   const errors = outcome.problems.filter(p => p.level === 'error').length
   const notices = outcome.problems.length - errors
@@ -2437,6 +2545,108 @@ async function assist(
   }
   for (const note of built.record.notes) output.err(`◇ ${note}`)
   return draftTarget.publish(built.correction)
+}
+
+/** --portal and --repository of a command that asks the assist service. */
+interface ConnectionOptions {
+  portal?: string
+  repository?: string
+}
+
+/** --portal and --repository, refused before anything is read or sent. */
+function checkedConnectionOptions(values: {
+  portal?: string
+  repository?: string
+}): ConnectionOptions {
+  try {
+    return {
+      ...(values.portal === undefined
+        ? {}
+        : { portal: checkedPortal(values.portal) }),
+      ...(values.repository === undefined
+        ? {}
+        : { repository: checkedRepository(values.repository) }),
+    }
+  } catch (error) {
+    if (error instanceof ConnectionError) throw new UsageError(error.message)
+    throw error
+  }
+}
+
+/** The service of the assist requests of a command, from the order. */
+function assistAccessOf(
+  repository: string,
+  connection: ConnectionOptions,
+  options: MainOptions
+): Promise<AssistAccess> {
+  const env = options.env ?? process.env
+  const platform = options.platform ?? process.platform
+  return assistAccess({
+    env,
+    file: options.hostsFile ?? hostsFilePath(env, platform),
+    platform,
+    ...connection,
+    analysed: repository,
+    run: options.run ?? runCommand,
+  })
+}
+
+async function credits(
+  args: readonly string[],
+  output: Output,
+  options: MainOptions
+): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    strict: true,
+    options: {
+      portal: { type: 'string' },
+      json: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  })
+  if (values.help) {
+    output.out(CREDITS_USAGE)
+    return 0
+  }
+  const [sub, value, ...extra] = positionals
+  let cap: number | null | undefined
+  if (sub !== undefined) {
+    if (sub !== 'cap') {
+      throw new UsageError(`unknown credits command: ${sub}`)
+    }
+    if (value === undefined || extra.length > 0) {
+      throw new UsageError('credits cap needs one value: a number, or none')
+    }
+    if (value === 'none' || value === 'off') cap = null
+    else if (/^[1-9]\d{0,8}$/.test(value)) cap = Number(value)
+    else {
+      throw new UsageError(
+        `credits cap ${value} is not a positive whole number, or none`
+      )
+    }
+  }
+  const { portal } = checkedConnectionOptions(values)
+  const env = options.env ?? process.env
+  const platform = options.platform ?? process.platform
+  return creditsCommand(
+    {
+      env,
+      file: options.hostsFile ?? hostsFilePath(env, platform),
+      platform,
+      ...(options.usageClient === undefined
+        ? {}
+        : { client: options.usageClient }),
+      out: output.out,
+      err: output.err,
+    },
+    {
+      ...(portal === undefined ? {} : { portal }),
+      json: values.json === true,
+      ...(cap === undefined ? {} : { cap }),
+    }
+  )
 }
 
 function isParseArgsError(error: unknown): boolean {

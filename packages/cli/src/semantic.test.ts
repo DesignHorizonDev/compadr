@@ -138,6 +138,8 @@ async function run(argv: string[], options: RunOptions = {}) {
     argv,
     { out: line => out.push(line), err: line => err.push(line) },
     {
+      // No hosts.json: the portal of the person who runs the tests stays out.
+      hostsFile: join(outside, 'config', 'hosts.json'),
       readStdin: () => Promise.resolve(options.stdin ?? diff),
       env: options.env ?? ON,
       assistClient: () => {

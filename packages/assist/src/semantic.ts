@@ -18,20 +18,65 @@ import {
 } from '@compadr/format'
 import { runAssist } from './assist.ts'
 import {
+  AssistAccessError,
   AssistCapReachedError,
   AssistRetryLaterError,
   httpAssistClient,
   oneLine,
   type AssistClient,
+  type HostedTarget,
 } from './client.ts'
 
+/** Builds the client of the assist service from its address and token. */
+export type AssistClientFactory = (
+  url: string,
+  token: string,
+  /** Set when the requests go to the hosted service with the token of a person. */
+  hosted?: HostedTarget
+) => AssistClient
+
+/** The client that sends the requests over HTTP. */
+export const httpAssistClientFactory: AssistClientFactory = (
+  url,
+  token,
+  hosted
+) =>
+  httpAssistClient({
+    url,
+    token,
+    ...(hosted === undefined ? {} : { hosted }),
+  })
+
+/** Where the requests go when nothing names an assist service. */
+export const NO_ASSIST_SERVICE =
+  'no assist service is configured: set COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN, set COMPADR_TOKEN, or run compadr auth login'
+
 export interface SemanticOptions {
-  /** Address of the service; from COMPADR_ASSIST_URL for the commands. */
+  /** Address of the service, as the command line resolves it. */
   url?: string
-  /** Token of the service; from COMPADR_ASSIST_TOKEN for the commands. */
+  /** Token of the service, as the command line resolves it. */
   token?: string
+  /** Set when the requests go to the hosted service with the token of a person. */
+  hosted?: HostedTarget
+  /**
+   * Why no service can be asked, found before any request, such as a
+   * repository that the command cannot name. Nothing is sent.
+   */
+  unavailable?: string
   /** Builds the client; the tests give a fake one. */
-  client?: (url: string, token: string) => AssistClient
+  client?: AssistClientFactory
+}
+
+/** Where the requests go: the options without the builder of the client. */
+export type AssistTarget = Omit<SemanticOptions, 'client'>
+
+/** The client of the options, built from their address and token. */
+export function clientOf(options: SemanticOptions): AssistClient {
+  return (options.client ?? httpAssistClientFactory)(
+    options.url!,
+    options.token!,
+    ...(options.hosted === undefined ? [] : [options.hosted])
+  )
 }
 
 export type { SemanticFinding } from '@compadr/format'
@@ -40,9 +85,16 @@ export type SemanticCheck =
   /**
    * Nothing was sent, and why. `capped` when the customer has used the AI
    * credits of its month, `limited` when a limit of the service asks to wait
-   * (requests of a minute, failures of a day).
+   * (requests of a minute, failures of a day), `denied` when the hosted
+   * service refused the access of the person.
    */
-  | { status: 'skipped'; reason: string; capped?: true; limited?: true }
+  | {
+      status: 'skipped'
+      reason: string
+      capped?: true
+      limited?: true
+      denied?: true
+    }
   /** The request was sent and did not get a usable answer. */
   | { status: 'failed'; reason: string }
   | {
@@ -129,8 +181,9 @@ export function notSent(
   if (report.assist?.semantic !== true) {
     return `${what} is off for this repository: set assist.semantic to true in ${report.repository.adrDir}/compadr.yml`
   }
+  if (options.unavailable !== undefined) return options.unavailable
   if (options.url === undefined || options.url === '') {
-    return 'no assist service is configured (COMPADR_ASSIST_URL)'
+    return NO_ASSIST_SERVICE
   }
   if (options.token === undefined || options.token === '') {
     return 'the token of the assist service is missing (COMPADR_ASSIST_TOKEN)'
@@ -162,13 +215,13 @@ export async function semanticCheck(
   }
   let outcome
   try {
-    const client = (
-      options.client ?? ((url, token) => httpAssistClient({ url, token }))
-    )(options.url!, options.token!)
-    outcome = await runAssist(client, request, report)
+    outcome = await runAssist(clientOf(options), request, report)
   } catch (error) {
     if (error instanceof AssistCapReachedError) {
       return { status: 'skipped', reason: error.message, capped: true }
+    }
+    if (error instanceof AssistAccessError) {
+      return { status: 'skipped', reason: error.message, denied: true }
     }
     if (error instanceof AssistRetryLaterError && error.limit !== 'provider') {
       return { status: 'skipped', reason: error.message, limited: true }

@@ -5,7 +5,7 @@ import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createServer } from './server.ts'
+import { createServer, type ServerOptions } from './server.ts'
 
 let fixture: FixtureRepo
 let client: Client
@@ -314,7 +314,11 @@ describe('the semantic option of check_change_against_decisions', () => {
     '+export const second = createPool()',
   ].join('\n')
 
-  async function serve(optIn: boolean) {
+  async function serve(
+    optIn: boolean,
+    extra: Pick<ServerOptions, 'assistTarget'> = {}
+  ) {
+    const clients: unknown[][] = []
     const repo = createFixtureRepo([
       {
         date: '2026-01-10T09:00:00Z',
@@ -346,7 +350,9 @@ describe('the semantic option of check_change_against_decisions', () => {
         COMPADR_ASSIST_URL: 'https://assist.test',
         COMPADR_ASSIST_TOKEN: 't',
       },
-      assistClient: () => {
+      ...extra,
+      assistClient: (...args) => {
+        clients.push(args)
         const fake = fakeAssistClient({
           answer: () => ({
             findings: [
@@ -383,12 +389,67 @@ describe('the semantic option of check_change_against_decisions', () => {
     return {
       answer,
       sent: () => sent,
+      clients,
       close: async () => {
         await agent.close()
         repo.remove()
       },
     }
   }
+
+  it('asks the service that the command line gives, with the repository', async () => {
+    let asked = 0
+    const server = await serve(true, {
+      assistTarget: () => {
+        asked++
+        return Promise.resolve({
+          url: 'https://app.test',
+          token: 'person',
+          hosted: { repository: 'acme/pool' },
+        })
+      },
+    })
+    expect(await server.answer(true)).toMatchObject({
+      semantic: { status: 'done' },
+    })
+    expect(asked).toBe(1)
+    expect(server.clients).toEqual([
+      ['https://app.test', 'person', { repository: 'acme/pool' }],
+    ])
+    await server.close()
+  })
+
+  it('sends nothing when the command line finds no service', async () => {
+    const server = await serve(true, {
+      assistTarget: () =>
+        Promise.resolve({
+          unavailable: 'no repository: add --repository owner/name',
+        }),
+    })
+    expect(await server.answer(true)).toMatchObject({
+      semantic: {
+        status: 'skipped',
+        reason: 'no repository: add --repository owner/name',
+      },
+    })
+    expect(server.sent()).toBe(0)
+    await server.close()
+  })
+
+  it('looks for no service when compadr.yml keeps the option off', async () => {
+    let asked = 0
+    const server = await serve(false, {
+      assistTarget: () => {
+        asked++
+        return Promise.resolve({ url: 'https://app.test', token: 'person' })
+      },
+    })
+    expect(await server.answer(true)).toMatchObject({
+      semantic: { status: 'skipped' },
+    })
+    expect(asked).toBe(0)
+    await server.close()
+  })
 
   it('adds the findings that the guard keeps, with the quoted rule', async () => {
     const server = await serve(true)
