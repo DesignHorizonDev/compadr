@@ -173,6 +173,24 @@ describe('withUpdateCheck', () => {
       fetchLatest: registry(undefined).fetchLatest,
     })
     expect(err).toEqual([updateNotice('0.5.0', '0.4.4')])
+    expect(
+      JSON.parse(readFileSync(join(folder, 'update-check.json'), 'utf8'))
+    ).toEqual({ checkedAt: NOW, latest: '0.5.0' })
+  })
+
+  it('waits a day after a registry that does not answer', async () => {
+    const folder = cacheDir()
+    const first = registry(undefined)
+    await runChecked({ cacheDir: folder, fetchLatest: first.fetchLatest })
+    expect(first.calls).toHaveLength(1)
+    const second = registry('0.5.0')
+    const { err } = await runChecked({
+      cacheDir: folder,
+      now: () => NOW + CHECK_INTERVAL_MS - 1,
+      fetchLatest: second.fetchLatest,
+    })
+    expect(second.calls).toHaveLength(0)
+    expect(err).toEqual([])
   })
 
   it('ignores a cache file that it cannot read', async () => {

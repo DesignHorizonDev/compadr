@@ -180,10 +180,14 @@ export async function withUpdateCheck(
     : options
         .fetchLatest(AbortSignal.timeout(options.timeoutMs ?? CHECK_TIMEOUT_MS))
         .then(latest => {
-          if (latest !== undefined) {
-            writeCache(options.cacheDir, { checkedAt: startedAt, latest })
-          }
-          return latest ?? cached?.latest
+          const known = latest ?? cached?.latest
+          // A failure counts as a request too: the next one waits a day,
+          // so that a network that does not answer never delays each run.
+          writeCache(options.cacheDir, {
+            checkedAt: startedAt,
+            latest: known ?? options.current,
+          })
+          return known
         })
   const code = await run()
   const latest = await pending

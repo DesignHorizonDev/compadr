@@ -550,11 +550,11 @@ A pull request from a fork gets no secret, so its check runs without the semanti
 
 On a terminal, the command line checks once a day whether a newer version of `@compadr/cli` is published on npm. When one exists, it prints one line on the standard error after the command: `Compadr <latest> is available (installed: <current>)`, followed by the command that installs it.
 
-The check sends one request, `GET https://registry.npmjs.org/@compadr%2fcli/latest`. The request carries no data of the repository, no path and no identifier. It runs while the command runs. After the command, the command line waits for the answer at most 1.5 seconds from its start, and the exit code stays that of the command. The answer and its time go to `update-check.json` in the cache folder (`$XDG_CACHE_HOME/compadr` or `~/.cache/compadr`). A day later, the next run asks again. When the registry does not answer, the command line keeps the last answer and prints nothing more.
+The check sends one request, `GET https://registry.npmjs.org/@compadr%2fcli/latest`. The request carries no data of the repository, no path and no identifier. It runs while the command runs. After the command, the command line waits for the answer at most 1.5 seconds from its start, and the exit code stays that of the command. The answer and its time go to `update-check.json` in the cache folder (`$XDG_CACHE_HOME/compadr` or `~/.cache/compadr`). A day later, the next run asks again. When the registry does not answer, the command line keeps the last answer, prints nothing more, and also waits a day before the next request.
 
 The check never runs in these cases:
 
-- the `CI` variable is set;
+- the `CI` variable is set to a value other than empty, `0` or `false`;
 - the standard output or error is not a terminal;
 - the arguments ask for a JSON output (`--json` or `--format json`);
 - the command is `compadr mcp` or `compadr console`, which serve a protocol or a long-lived program;
