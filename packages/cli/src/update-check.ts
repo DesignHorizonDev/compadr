@@ -19,9 +19,10 @@ export const CHECK_TIMEOUT_MS = 1500
 
 /**
  * Commands that never check on their own: mcp and console serve a protocol
- * or a long-lived program, and update checks by itself.
+ * or a long-lived program, portal promises no request, and update checks by
+ * itself.
  */
-const SILENT_COMMANDS = new Set(['mcp', 'console', 'update'])
+const SILENT_COMMANDS = new Set(['mcp', 'console', 'portal', 'update'])
 
 type Env = Record<string, string | undefined>
 

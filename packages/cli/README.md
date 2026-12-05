@@ -24,6 +24,7 @@ The [documentation](https://compadr.io/docs/) covers the check in CI, the anchor
 | `compadr features <repository>` | Plans the features, then writes them on a new branch. |
 | `compadr draft <command> <repository>` | Lists, shows, publishes or discards the local drafts that the commands above fill with `--draft <name>`. |
 | `compadr console <repository>...` | Runs `compadr-console`, from `@compadr/console`, when it is installed. |
+| `compadr portal` | Prints the address of the hosted portal and opens it in the browser. With `--trial`, it opens the page that starts the trial of Pro. It sends nothing over the network. |
 | `compadr update` | Checks whether a newer version is published on npm, and prints the command that installs it. |
 
 On a terminal and outside CI, the command line also checks once a day for a newer version on the npm registry. The request carries no data of the repository. `COMPADR_NO_UPDATE_CHECK=1` turns it off.

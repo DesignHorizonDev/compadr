@@ -91,9 +91,10 @@ describe('checksForUpdate', () => {
     ).toBe(false)
   })
 
-  it('never checks for mcp, console and update', () => {
+  it('never checks for mcp, console, portal and update', () => {
     expect(checksForUpdate(['mcp', '.'], {}, true)).toBe(false)
     expect(checksForUpdate(['console', '.'], {}, true)).toBe(false)
+    expect(checksForUpdate(['portal'], {}, true)).toBe(false)
     expect(checksForUpdate(['update'], {}, true)).toBe(false)
   })
 
