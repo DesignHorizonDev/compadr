@@ -3,12 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { keepAccepted } from './assist.ts'
 import {
   AssistCapReachedError,
+  AssistRetryLaterError,
   AssistServiceError,
   httpAssistClient,
   httpAssistOutcomes,
   httpAssistUsage,
   MAX_ANSWER_BYTES,
   oneLine,
+  retryAfterOf,
 } from './client.ts'
 import { fakeAssistClient } from './fake.ts'
 
@@ -23,10 +25,15 @@ const request: PlainRequest = {
   },
 }
 
-function fetchAnswering(status: number, body: string, seen: Request[] = []) {
+function fetchAnswering(
+  status: number,
+  body: string,
+  seen: Request[] = [],
+  headers: Record<string, string> = {}
+) {
   return ((input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     seen.push(new Request(input, init))
-    return Promise.resolve(new Response(body, { status }))
+    return Promise.resolve(new Response(body, { status, headers }))
   }) as typeof globalThis.fetch
 }
 
@@ -44,6 +51,91 @@ describe('httpAssistClient', () => {
     expect(seen[0]!.method).toBe('POST')
     expect(seen[0]!.headers.get('authorization')).toBe('Bearer secret')
     expect(await seen[0]!.json()).toEqual(request)
+  })
+
+  it('reads each 429 of the service: requests of a minute, failures of a day, saturated provider', async () => {
+    const answer = async (body: string, headers: Record<string, string> = {}) =>
+      (await httpAssistClient({
+        url: 'https://assist.test',
+        token: 't',
+        fetch: fetchAnswering(429, body, [], headers),
+      })
+        .suggest(request)
+        .catch((error: unknown) => error)) as AssistRetryLaterError
+    const minute = await answer(
+      JSON.stringify({
+        error:
+          'too many requests: 60 a minute at most, ask again in 12 seconds',
+        retryAfter: 12,
+      }),
+      { 'retry-after': '12' }
+    )
+    expect(minute).toBeInstanceOf(AssistRetryLaterError)
+    expect(minute).toMatchObject({
+      status: 429,
+      limit: 'requests',
+      retryAfter: 12,
+    })
+    expect(minute.message).toBe(
+      'the assist service takes fewer requests a minute. Nothing was sent to the model: ask again in 12 seconds'
+    )
+    const day = await answer(
+      JSON.stringify({
+        error: 'the model gave no usable answer to 20 requests today',
+        failures: 20,
+        limit: 20,
+        retryAt: '2026-12-06T00:00:00.000Z',
+      }),
+      { 'retry-after': '5400' }
+    )
+    expect(day).toMatchObject({ limit: 'failures', retryAfter: 5400 })
+    expect(day.message).toBe(
+      'the model gave no usable answer to 20 requests today, the most that the assist service allows in a day. Nothing was sent to the model: ask again in 90 minutes'
+    )
+    // Without the header, the wait comes from retryAt.
+    const dayWithoutHeader = (await httpAssistClient({
+      url: 'https://assist.test',
+      token: 't',
+      fetch: fetchAnswering(
+        429,
+        JSON.stringify({
+          error: 'the model gave no usable answer to 20 requests today',
+          failures: 20,
+          limit: 20,
+          retryAt: '2026-12-06T00:00:00.000Z',
+        })
+      ),
+      now: () => new Date('2026-12-05T21:00:00Z'),
+    })
+      .suggest(request)
+      .catch((error: unknown) => error)) as AssistRetryLaterError
+    expect(dayWithoutHeader).toMatchObject({
+      limit: 'failures',
+      retryAfter: 10_800,
+    })
+    expect(dayWithoutHeader.message).toContain('ask again in 3 hours')
+    // A 429 without the fields of the service: the provider, or a proxy.
+    const provider = await answer(
+      JSON.stringify({ error: 'rate limited by the provider' })
+    )
+    expect(provider).toMatchObject({ limit: 'provider', retryAfter: null })
+    expect(provider.message).toBe(
+      'the provider of the model is saturated: ask again later (rate limited by the provider)'
+    )
+    const proxy = await answer('slow\u001b[31m down', { 'retry-after': '7' })
+    expect(proxy).toMatchObject({ limit: 'provider', retryAfter: 7 })
+    expect(proxy.message).toBe(
+      'the provider of the model is saturated: ask again in 7 seconds (slow [31m down)'
+    )
+  })
+
+  it('reads the seconds of Retry-After, as a number or an HTTP date', () => {
+    const now = new Date('2026-12-05T12:00:00Z')
+    expect(retryAfterOf(null, now)).toBeNull()
+    expect(retryAfterOf(' 30 ', now)).toBe(30)
+    expect(retryAfterOf('Sat, 05 Dec 2026 12:02:00 GMT', now)).toBe(120)
+    expect(retryAfterOf('Sat, 05 Dec 2026 11:00:00 GMT', now)).toBe(0)
+    expect(retryAfterOf('soon', now)).toBeNull()
   })
 
   it('reports a refusal, a body that is not JSON, and an answer outside the contract', async () => {
