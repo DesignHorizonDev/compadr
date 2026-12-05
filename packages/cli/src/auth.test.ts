@@ -448,7 +448,7 @@ describe('compadr auth login', () => {
     expect(opened).toEqual([])
   })
 
-  it('sends the portal named by --portal, to the host of --host', async () => {
+  it('sends only the machine, to the host of --host', async () => {
     const service = fakeService({
       'POST /v1/cli/device': () => json(200, device),
       'POST /v1/cli/token': () =>
@@ -469,11 +469,46 @@ describe('compadr auth login', () => {
     expect(code).toBe(0)
     expect(service.sent[0]).toMatchObject({
       url: 'https://portal.example.com/v1/cli/device',
-      body: { machine: 'ci', portal: 'acme' },
+      body: { machine: 'ci' },
     })
     expect(
       readHostsFile(file).hosts['https://portal.example.com']?.portals.acme
     ).toBeDefined()
+  })
+
+  it('keeps the portal of the service when --portal names another one', async () => {
+    const file = configFile()
+    const service = fakeService({
+      'POST /v1/cli/device': () => json(200, device),
+      'POST /v1/cli/token': () => json(200, grant),
+    })
+    const { code, err } = await run(['auth', 'login', '--portal', 'beta'], {
+      fetch: service.fetch,
+      hostsFile: file,
+      machine: () => 'laptop',
+      ...clock(),
+    })
+    expect(code).toBe(0)
+    expect(service.sent[0]!.body).toEqual({ machine: 'laptop' })
+    expect(err).toContain(
+      'compadr auth login: the token is for the portal acme, not beta: it is saved for acme'
+    )
+    const host = readHostsFile(file).hosts[DEFAULT_HOST]!
+    expect(Object.keys(host.portals)).toEqual(['acme'])
+  })
+
+  it('says nothing more when --portal matches the portal of the service', async () => {
+    const service = fakeService({
+      'POST /v1/cli/device': () => json(200, device),
+      'POST /v1/cli/token': () => json(200, grant),
+    })
+    const { code, err } = await run(['auth', 'login', '--portal', 'acme'], {
+      fetch: service.fetch,
+      hostsFile: configFile(),
+      ...clock(),
+    })
+    expect(code).toBe(0)
+    expect(err.some(line => line.includes(', not '))).toBe(false)
   })
 
   it('replaces the token of a portal and keeps the others', async () => {

@@ -80,13 +80,13 @@ The command line sends nothing over the network for `compadr portal` or for the 
 
 | Command | Role | What it sends |
 |---|---|---|
-| `compadr auth login` | Shows a code, opens the page where a person confirms it, then saves a token for the chosen portal | The short name of the machine (and the portal of `--portal`), then the code of the device until the person confirms it |
+| `compadr auth login` | Shows a code, opens the page where a person confirms it, then saves a token for the chosen portal | The short name of the machine, then the code of the device until the person confirms it |
 | `compadr auth status` | Asks the service whether it accepts the token, then prints the portal, the login, the plan, the seat, the expiry of the token and the source of the token | The token |
 | `compadr auth logout` | Revokes the token with the service, then removes the portal from `hosts.json` | The token |
 
 Each command takes `--portal <slug>` to use another portal than the default one, and `--host <url>` to use another host than `https://app.compadr.io` or `COMPADR_HOST`. The address of a host starts with `https://`, or `http://` on `localhost`. A redirect is refused, so the token only reaches the host it was given for. No command sends a file, a path or a record of a repository.
 
-`compadr auth login` follows the device flow of RFC 8628. It prints the code and the address of the page, and opens the page in the browser under the same conditions as `compadr portal`. In CI, over SSH or without a display, it only prints them. It then asks the service for the token at the interval that the service gives, adds 5 seconds to the interval when the service answers `slow_down`, and stops when the code expires or the person refuses it. The command never prints the token. A new login on a portal replaces the token of that portal, and the last portal connected becomes the default one.
+`compadr auth login` follows the device flow of RFC 8628. It prints the code and the address of the page, and opens the page in the browser under the same conditions as `compadr portal`. In CI, over SSH or without a display, it only prints them. It then asks the service for the token at the interval that the service gives, adds 5 seconds to the interval when the service answers `slow_down`, and stops when the code expires or the person refuses it. The command never prints the token. The person chooses the portal on the page. With `--portal`, the command expects that portal, and says so when the service gives the token for another one, which it then saves under the portal of the service. A new login on a portal replaces the token of that portal, and the last portal connected becomes the default one.
 
 `compadr auth status` exits with 0 when the service accepts the token, and with 1 otherwise. When a refusal carries a text, the command prints that text and infers nothing else. When the service does not answer, the command prints what `hosts.json` holds about the portal, says that nothing was checked, and exits with 1. `--json` writes the same result as JSON, without the token.
 
@@ -112,7 +112,7 @@ The command line reads the address of the service and its token in this order:
 
 | Route | Request | Answer |
 |---|---|---|
-| `POST /v1/cli/device` | `{ "machine": "<short name>" }`, with `"portal"` when `--portal` is given | `device_code`, `user_code`, `verification_uri`, `verification_uri_complete`, `expires_in`, `interval` |
+| `POST /v1/cli/device` | `{ "machine": "<short name>" }` | `device_code`, `user_code`, `verification_uri`, `verification_uri_complete`, `expires_in`, `interval` |
 | `POST /v1/cli/token` | `{ "device_code": "…" }` | 400 with `error` set to `authorization_pending`, `slow_down`, `expired_token` or `access_denied`, then 200 with `token`, `portal`, `portal_url`, `login`, `expires_at` |
 | `GET /v1/cli/whoami` | The token in `Authorization: Bearer` | 200 with `portal`, `portal_url`, `login`, `plan`, `seat`, `expires_at`, and other fields that the command prints as they come |
 | `DELETE /v1/cli/token` | The token in `Authorization: Bearer` | 204 |

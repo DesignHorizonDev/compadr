@@ -60,7 +60,7 @@ export type Identity = Record<string, unknown> & {
 }
 
 export interface HostedService {
-  requestDevice(machine: string, portal?: string): Promise<DeviceCode>
+  requestDevice(machine: string): Promise<DeviceCode>
   pollToken(deviceCode: string): Promise<TokenPoll>
   whoami(
     token: string
@@ -145,11 +145,8 @@ export function hostedService(options: {
   }
 
   return {
-    async requestDevice(machine, portal) {
-      const response = await request('POST', '/v1/cli/device', {
-        machine,
-        ...(portal === undefined ? {} : { portal }),
-      })
+    async requestDevice(machine) {
+      const response = await request('POST', '/v1/cli/device', { machine })
       if (!response.ok) {
         throw new ServiceAnswerError((await refusal(response)).message)
       }

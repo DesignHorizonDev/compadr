@@ -89,7 +89,7 @@ export async function authLogin(
   // A file that cannot be read stops the command before any request.
   const hosts = readHostsFile(context.file, context.platform)
   const service = hostedService({ url: host, fetch: context.fetch })
-  const device = await service.requestDevice(context.machine, options.portal)
+  const device = await service.requestDevice(context.machine)
 
   out(`Code: ${device.user_code}`)
   out(`Open ${device.verification_uri} and enter the code.`)
@@ -146,6 +146,13 @@ export async function authLogin(
       portal_url: grant.portal_url,
       connected_at: new Date(context.now()).toISOString(),
       expires_at: grant.expires_at,
+    }
+    // The person chooses the portal in the browser: the token belongs to the
+    // portal that the service names, whatever --portal said.
+    if (options.portal !== undefined && options.portal !== grant.portal) {
+      err(
+        `compadr auth login: the token is for the portal ${grant.portal}, not ${options.portal}: it is saved for ${grant.portal}`
+      )
     }
     writeHostsFile(context.file, withPortal(hosts, host, grant.portal, entry))
     out(
