@@ -149,12 +149,24 @@ export interface DraftReview {
 
 /** The GitHub App of a portal, for an administrator. */
 export interface GitHubAppState {
+  /** The organization or user whose installation the portal reads. */
   organization: string
+  /**
+   * Whether the service that runs the portal holds the app. Its
+   * administrators then choose the repositories in the settings of the
+   * installation on GitHub, not in portal.yml.
+   */
+  managed?: boolean
   registered: boolean
   slug: string | null
   htmlUrl: string | null
   installUrl: string | null
-  installation: { id: number; account: string } | null
+  installation: {
+    id: number
+    account: string
+    /** The page of the installation in the settings of GitHub. */
+    settingsUrl?: string | null
+  } | null
   /** Why the installation could not be read, or null. */
   problem: string | null
   repositories: {
