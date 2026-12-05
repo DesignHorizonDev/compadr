@@ -72,6 +72,11 @@ export interface DraftCommit {
   subject: string
   /** Name of the author of the commit. */
   author: string
+  /**
+   * Email address of the author of the commit, as git recorded it. It names
+   * the same person after a change of name.
+   */
+  authorEmail: string
 }
 
 /** Who writes a commit, when it is not the git user of the repository. */
@@ -270,17 +275,18 @@ export class DraftStore {
       await this.#git(
         'log',
         '--reverse',
-        '--format=%H%x09%an%x09%s',
+        '--format=%H%x09%an%x09%ae%x09%s',
         `${draft.base}..${draft.branch}`
       )
     )
       .split('\n')
       .filter(line => line !== '')
       .map(line => {
-        const [commit, author, ...subject] = line.split('\t')
+        const [commit, author, authorEmail, ...subject] = line.split('\t')
         return {
           commit: commit!,
           author: author ?? '',
+          authorEmail: authorEmail ?? '',
           subject: subject.join('\t'),
         }
       })
