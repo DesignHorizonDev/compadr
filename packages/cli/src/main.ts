@@ -111,6 +111,7 @@ import {
 } from './portal-command.ts'
 import { authLogin, authLogout, authStatus } from './auth-command.ts'
 import {
+  checkedPortal,
   ConnectionError,
   isBrowsableAddress,
   selectedHost,
@@ -120,7 +121,9 @@ import {
   ServiceUnreachableError,
 } from './hosted-service.ts'
 import {
+  hostEntryOf,
   HostsFileError,
+  portalEntryOf,
   hostsFilePath,
   readHostsFile,
   selectPortal,
@@ -1873,9 +1876,9 @@ function knownPortalUrl(
   let address: string | undefined
   try {
     const host = selectedHost(env)
-    const entry = readHostsFile(file, platform).hosts[host]
-    const slug = selectPortal(entry, portal)
-    address = slug === undefined ? undefined : entry?.portals[slug]?.portal_url
+    const entry = hostEntryOf(readHostsFile(file, platform), host)
+    const slug = selectPortal(entry, checkedPortal(portal))
+    address = portalEntryOf(entry, slug)?.portal_url
   } catch (error) {
     if (
       portal !== undefined ||

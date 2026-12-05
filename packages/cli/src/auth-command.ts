@@ -2,6 +2,8 @@
 // line to a hosted portal. These are the only commands that contact the
 // routes /v1/cli of the service, and only when a person runs them.
 import {
+  checkedPortal,
+  checkedToken,
   isBrowsableAddress,
   resolveConnection,
   selectedHost,
@@ -17,6 +19,9 @@ import {
   type Refusal,
 } from './hosted-service.ts'
 import {
+  hostEntryOf,
+  isPortalSlug,
+  portalEntryOf,
   readHostsFile,
   selectPortal,
   withPortal,
@@ -53,6 +58,9 @@ export interface AuthOptions {
 /** Seconds added to the interval of polling when the service says slow_down. */
 const SLOW_DOWN_SECONDS = 5
 
+/** Answers outside the contract in a row after which the login stops. */
+const MAX_UNEXPECTED_ANSWERS = 3
+
 function isSet(value: string | undefined): boolean {
   return value !== undefined && value.trim() !== ''
 }
@@ -60,11 +68,6 @@ function isSet(value: string | undefined): boolean {
 /** A token that can go into a header: printable ASCII, on one line. */
 function isHeaderSafe(token: string): boolean {
   return /^[\x21-\x7e]+$/.test(token)
-}
-
-/** A name of portal that can be a key of the file and a line of output. */
-function isPortalSlug(portal: string): boolean {
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(portal)
 }
 
 /** The lines that say that variables come before hosts.json. */
@@ -81,10 +84,7 @@ export async function authLogin(
   options: AuthOptions
 ): Promise<number> {
   const { out, err } = context
-  if (options.portal !== undefined && !isPortalSlug(options.portal)) {
-    err(`compadr auth login: ${options.portal} is not the name of a portal`)
-    return 2
-  }
+  checkedPortal(options.portal)
   const host = selectedHost(context.env, options.host)
   // A file that cannot be read stops the command before any request.
   const hosts = readHostsFile(context.file, context.platform)
@@ -103,16 +103,38 @@ export async function authLogin(
 
   const deadline = context.now() + device.expires_in * 1000
   let interval = device.interval
+  let wait = interval
+  let unexpected = 0
   for (;;) {
-    await context.sleep(interval * 1000)
+    await context.sleep(wait * 1000)
+    wait = interval
     if (context.now() >= deadline) {
       err('compadr auth login: the code expired: run compadr auth login again')
       return 1
     }
-    const poll = await service.pollToken(device.device_code)
+    // One failed poll does not lose a code that the person may have
+    // confirmed already: the command asks again until the code expires.
+    let poll
+    try {
+      poll = await service.pollToken(device.device_code)
+    } catch (error) {
+      if (!(error instanceof ServiceAnswerError)) throw error
+      unexpected += 1
+      if (unexpected >= MAX_UNEXPECTED_ANSWERS) throw error
+      continue
+    }
+    unexpected = 0
+    if (poll.state === 'retry') {
+      if (poll.retryAfter !== undefined) {
+        wait = Math.max(interval, poll.retryAfter)
+      }
+      err(`compadr auth login: ${poll.reason}, asking again in ${wait} s`)
+      continue
+    }
     if (poll.state === 'authorization_pending') continue
     if (poll.state === 'slow_down') {
       interval += SLOW_DOWN_SECONDS
+      wait = interval
       continue
     }
     if (poll.state === 'expired_token') {
@@ -179,9 +201,9 @@ export async function authLogout(
   const { out, err } = context
   const host = selectedHost(context.env, options.host)
   const hosts = readHostsFile(context.file, context.platform)
-  const hostEntry = hosts.hosts[host]
-  const portal = selectPortal(hostEntry, options.portal)
-  const entry = portal === undefined ? undefined : hostEntry?.portals[portal]
+  const hostEntry = hostEntryOf(hosts, host)
+  const portal = selectPortal(hostEntry, checkedPortal(options.portal))
+  const entry = portalEntryOf(hostEntry, portal)
   if (portal === undefined || entry === undefined) {
     err(
       options.portal === undefined
@@ -196,7 +218,9 @@ export async function authLogout(
     const answer = await hostedService({
       url: host,
       fetch: context.fetch,
-    }).revoke(entry.token)
+    }).revoke(
+      checkedToken(entry.token, `the portal ${portal} in ${context.file}`)
+    )
     revoked = answer.ok || answer.refusal.status === 401
     refusal = answer.ok ? undefined : answer.refusal
   } catch (error) {

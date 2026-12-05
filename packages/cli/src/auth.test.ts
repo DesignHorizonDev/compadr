@@ -551,6 +551,55 @@ describe('compadr auth login', () => {
     expect(existsSync(file)).toBe(false)
   })
 
+  it('asks again after a network failure, a 429 and a 5xx', async () => {
+    const time = clock()
+    let polled = 0
+    const service = fakeService({
+      'POST /v1/cli/device': () => json(200, device),
+      'POST /v1/cli/token': () => {
+        polled += 1
+        if (polled === 1) throw new TypeError('fetch failed')
+        if (polled === 2) {
+          return json(
+            429,
+            { message: 'Too many requests.' },
+            { 'retry-after': '30' }
+          )
+        }
+        if (polled === 3) return json(503, { message: 'Unavailable.' })
+        return json(200, grant)
+      },
+    })
+    const file = configFile()
+    const { code, err } = await run(['auth', 'login'], {
+      fetch: service.fetch,
+      hostsFile: file,
+      ...time,
+    })
+    expect(code).toBe(0)
+    // The wait after the 429 follows Retry-After, then the interval again.
+    expect(time.waits).toEqual([5000, 5000, 30000, 5000])
+    expect(err).toContain(
+      'compadr auth login: Too many requests., asking again in 30 s'
+    )
+    expect(readHostsFile(file).hosts[DEFAULT_HOST]?.portals.acme).toBeDefined()
+  })
+
+  it('stops after answers outside the contract in a row', async () => {
+    const service = fakeService({
+      'POST /v1/cli/device': () => json(200, device),
+      'POST /v1/cli/token': () => json(404, { message: 'Unknown route.' }),
+    })
+    const { code, err } = await run(['auth', 'login'], {
+      fetch: service.fetch,
+      hostsFile: configFile(),
+      ...clock(),
+    })
+    expect(code).toBe(1)
+    expect(err.at(-1)).toBe('compadr auth: Unknown route.')
+    expect(service.sent).toHaveLength(4)
+  })
+
   it('stops polling when the code expires', async () => {
     const time = clock()
     const service = fakeService({
@@ -899,6 +948,68 @@ describe('compadr auth status', () => {
     expect(err[0]).toContain(`run chmod 600 ${file}`)
     expect(service.sent).toEqual([])
   })
+})
+
+describe('names of portals and tokens', () => {
+  it.each([
+    ['constructor', 'is not connected'],
+    ['toString', 'is not connected'],
+    ['__proto__', 'is not the name of a portal'],
+    ['../acme', 'is not the name of a portal'],
+  ])('finds no portal %s and sends no request', async (name, message) => {
+    const file = savedFile(oneHost(['acme'], 'acme'))
+    for (const command of ['status', 'logout', 'login']) {
+      const service = fakeService({})
+      const { code, err } = await run(['auth', command, '--portal', name], {
+        fetch: service.fetch,
+        hostsFile: file,
+        ...clock(),
+      })
+      if (command === 'login' && message === 'is not connected') {
+        // login asks for a new code: it never reads the entry of the name.
+        expect(service.sent[0]?.headers.authorization).toBeUndefined()
+        continue
+      }
+      expect(code, command).toBe(1)
+      expect(err[0]).toContain(name)
+      expect(err[0]).toContain(message)
+      expect(service.sent).toEqual([])
+    }
+    const { code } = await run(['portal', '--portal', name], {
+      hostsFile: file,
+    })
+    expect(code).toBe(1)
+  })
+
+  it('never finds an entry under a name of Object', () => {
+    const file = savedFile(oneHost(['acme'], 'acme'))
+    const content = readHostsFile(file)
+    expect(
+      resolveConnection({ env: {}, file, hosts: content, portal: 'valueOf' })
+    ).toBeUndefined()
+  })
+
+  it.each([
+    ['a line break', 'cmpd_u_abc\ndef'],
+    ['a space', 'cmpd_u_abc def'],
+    ['a character outside ASCII', 'cmpd_u_abcé'],
+  ])(
+    'refuses a COMPADR_TOKEN with %s before any request',
+    async (_case, token) => {
+      const service = fakeService({})
+      const { code, all } = await run(['auth', 'status'], {
+        env: { COMPADR_TOKEN: token },
+        fetch: service.fetch,
+        hostsFile: configFile(),
+      })
+      expect(code).toBe(1)
+      expect(all).toContain(
+        'the token of COMPADR_TOKEN holds a space, a line break or a character outside ASCII'
+      )
+      expect(all).not.toContain(token.trim())
+      expect(service.sent).toEqual([])
+    }
+  )
 })
 
 describe('compadr auth usage', () => {

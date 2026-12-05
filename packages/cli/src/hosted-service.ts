@@ -3,6 +3,8 @@
 // decide what to print. A network failure throws ServiceUnreachableError, so
 // that a command can say that nothing was checked.
 
+import { ConnectionError } from './connection.ts'
+
 type Fetch = typeof globalThis.fetch
 
 /** Prefix of the tokens that the service gives to a person. */
@@ -40,6 +42,8 @@ export type TokenPoll =
   | { state: 'slow_down' }
   | { state: 'expired_token' }
   | { state: 'access_denied' }
+  /** No answer, 429 or 5xx: ask again later, after retryAfter seconds if given. */
+  | { state: 'retry'; reason: string; retryAfter?: number }
   | { state: 'granted'; grant: TokenGrant }
 
 /** A refusal of the service: its status, its reason and its text. */
@@ -126,6 +130,12 @@ export function hostedService(options: {
     body?: unknown,
     token?: string
   ): Promise<Response> {
+    // A request that names a token never leaves without a valid one.
+    if (token !== undefined && !/^[\x21-\x7e]+$/.test(token)) {
+      throw new ConnectionError(
+        'the token holds a space, a line break or a character outside ASCII, or is empty'
+      )
+    }
     const headers: Record<string, string> = { accept: 'application/json' }
     if (body !== undefined) headers['content-type'] = 'application/json'
     if (token !== undefined) headers.authorization = `Bearer ${token}`
@@ -175,9 +185,25 @@ export function hostedService(options: {
     },
 
     async pollToken(deviceCode) {
-      const response = await request('POST', '/v1/cli/token', {
-        device_code: deviceCode,
-      })
+      let response: Response
+      try {
+        response = await request('POST', '/v1/cli/token', {
+          device_code: deviceCode,
+        })
+      } catch (error) {
+        if (!(error instanceof ServiceUnreachableError)) throw error
+        return { state: 'retry', reason: error.message }
+      }
+      if (response.status === 429 || response.status >= 500) {
+        const refused = await refusal(response)
+        return {
+          state: 'retry',
+          reason: refused.message,
+          ...(refused.retryAfter === undefined
+            ? {}
+            : { retryAfter: refused.retryAfter }),
+        }
+      }
       const body = await readJson(response)
       if (response.status === 400 && isObject(body)) {
         const error = body.error

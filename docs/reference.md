@@ -86,7 +86,7 @@ The command line sends nothing over the network for `compadr portal` or for the 
 
 Each command takes `--portal <slug>` to use another portal than the default one, and `--host <url>` to use another host than `https://app.compadr.io` or `COMPADR_HOST`. The address of a host starts with `https://`, or `http://` on `localhost`. A redirect is refused, so the token only reaches the host it was given for. No command sends a file, a path or a record of a repository.
 
-`compadr auth login` follows the device flow of RFC 8628. It prints the code and the address of the page, and opens the page in the browser under the same conditions as `compadr portal`. In CI, over SSH or without a display, it only prints them. It then asks the service for the token at the interval that the service gives, adds 5 seconds to the interval when the service answers `slow_down`, and stops when the code expires or the person refuses it. The command never prints the token. The person chooses the portal on the page. With `--portal`, the command expects that portal, and says so when the service gives the token for another one, which it then saves under the portal of the service. A new login on a portal replaces the token of that portal, and the last portal connected becomes the default one.
+`compadr auth login` follows the device flow of RFC 8628. It prints the code and the address of the page, and opens the page in the browser under the same conditions as `compadr portal`. In CI, over SSH or without a display, it only prints them. It then asks the service for the token at the interval that the service gives, adds 5 seconds to the interval when the service answers `slow_down`, and stops when the code expires or the person refuses it. When the service does not answer, or answers 429 or a 5xx status, the command asks again at the next interval, or after `Retry-After` when it is longer, until the code expires. It stops after three answers in a row that the contract does not allow. The command never prints the token. The person chooses the portal on the page. With `--portal`, the command expects that portal, and says so when the service gives the token for another one, which it then saves under the portal of the service. A new login on a portal replaces the token of that portal, and the last portal connected becomes the default one.
 
 `compadr auth status` exits with 0 when the service accepts the token, and with 1 otherwise. When a refusal carries a text, the command prints that text and infers nothing else. When the service does not answer, the command prints what `hosts.json` holds about the portal, says that nothing was checked, and exits with 1. `--json` writes the same result as JSON, without the token.
 
@@ -100,13 +100,13 @@ The file keeps, for each host and each portal, the token, the login, the address
 
 ### Read order of the address and the token
 
-The command line reads the address of the service and its token in this order:
+The order below defines where a command connected to a portal finds the address of the service and its token. Today only `compadr auth status` reads it. `compadr assist`, `compadr check --semantic`, the MCP server and the console still read `COMPADR_ASSIST_URL` and `COMPADR_ASSIST_TOKEN` only, and no command other than `compadr auth` reads `COMPADR_TOKEN` or `hosts.json` yet.
 
 1. `COMPADR_ASSIST_URL` and `COMPADR_ASSIST_TOKEN`, for the assist requests, as described in [Assist contract](#assist-contract). These variables serve a self-hosted portal and local tests, and come before everything else.
 2. `COMPADR_TOKEN`, a token of a person or of a CI, with the host `https://app.compadr.io`, or `COMPADR_HOST` for another host.
 3. `hosts.json`: the default portal of the host, or the portal of `--portal`.
 
-`compadr auth status` names the source it uses, and says when the assist variables are set. It checks the connection to a portal, so it reads the order from step 2.
+`compadr auth status` names the source it uses, and says when the assist variables are set. It checks the connection to a portal, so it reads the order from step 2. A token that holds a space, a line break or a character outside ASCII is refused before any request, and the message names its source without quoting it. A name given to `--portal` must be the name of a portal (letters, digits, `.`, `_` and `-`).
 
 ### Routes of the service
 

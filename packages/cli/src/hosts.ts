@@ -103,7 +103,7 @@ function parseHosts(text: string, file: string): HostsFile {
     const portals: Record<string, PortalEntry> = {}
     for (const [slug, entry] of Object.entries(value.portals)) {
       const read = readEntry(entry)
-      if (read === undefined) throw broken()
+      if (read === undefined || !isPortalSlug(slug)) throw broken()
       portals[slug] = read
     }
     const fallback = value.default_portal
@@ -187,6 +187,30 @@ export function writeHostsFile(file: string, content: HostsFile): void {
   }
 }
 
+/** A name of portal that can be a key of the file and a line of output. */
+export function isPortalSlug(portal: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(portal)
+}
+
+/** The portals of a host. Only the keys of the file count, never a name of Object. */
+export function hostEntryOf(
+  content: HostsFile,
+  host: string
+): HostEntry | undefined {
+  return Object.hasOwn(content.hosts, host) ? content.hosts[host] : undefined
+}
+
+/** The connection to a portal, read the same way. */
+export function portalEntryOf(
+  entry: HostEntry | undefined,
+  portal: string | undefined
+): PortalEntry | undefined {
+  if (entry === undefined || portal === undefined) return undefined
+  return Object.hasOwn(entry.portals, portal)
+    ? entry.portals[portal]
+    : undefined
+}
+
 /**
  * The portal of a host that a command uses: the one named, otherwise the
  * default portal, otherwise the only portal of the host.
@@ -197,10 +221,7 @@ export function selectPortal(
 ): string | undefined {
   if (entry === undefined) return undefined
   if (portal !== undefined) return portal
-  if (
-    entry.default_portal !== undefined &&
-    entry.portals[entry.default_portal] !== undefined
-  ) {
+  if (portalEntryOf(entry, entry.default_portal) !== undefined) {
     return entry.default_portal
   }
   const slugs = Object.keys(entry.portals)
@@ -214,7 +235,7 @@ export function withPortal(
   portal: string,
   entry: PortalEntry
 ): HostsFile {
-  const current = content.hosts[host] ?? { portals: {} }
+  const current = hostEntryOf(content, host) ?? { portals: {} }
   return {
     hosts: {
       ...content.hosts,
@@ -235,7 +256,7 @@ export function withoutPortal(
   host: string,
   portal: string
 ): HostsFile {
-  const current = content.hosts[host]
+  const current = hostEntryOf(content, host)
   if (current === undefined) return content
   const portals = { ...current.portals }
   delete portals[portal]

@@ -10,6 +10,9 @@
 // Reading the order sends nothing. Only the commands that ask the service
 // for something use its result.
 import {
+  hostEntryOf,
+  isPortalSlug,
+  portalEntryOf,
   readHostsFile,
   selectPortal,
   type HostsFile,
@@ -38,6 +41,30 @@ export function serviceAddress(address: string, name = 'service'): string {
     )
   }
   return url
+}
+
+/** The name of --portal, refused when it is not the name of a portal. */
+export function checkedPortal(portal: string | undefined): string | undefined {
+  if (portal !== undefined && !isPortalSlug(portal)) {
+    throw new ConnectionError(`${portal} is not the name of a portal`)
+  }
+  return portal
+}
+
+/**
+ * The token, checked before it goes into a header. fetch refuses a header
+ * value with a line break and quotes the whole value in its error: the
+ * message here names where the token comes from, and never quotes it.
+ */
+export function checkedToken(token: string, origin: string): string {
+  const value = token.trim()
+  if (value === '') throw new ConnectionError(`the token of ${origin} is empty`)
+  if (!/^[\x21-\x7e]+$/.test(value)) {
+    throw new ConnectionError(
+      `the token of ${origin} holds a space, a line break or a character outside ASCII: set it again, on one line`
+    )
+  }
+  return value
 }
 
 /** Whether an address can be opened in a browser: https, or http on localhost. */
@@ -126,26 +153,27 @@ export function resolveConnection(
     return {
       source: 'assist-variables',
       url: serviceAddress(env.COMPADR_ASSIST_URL, 'assist service'),
-      token: env.COMPADR_ASSIST_TOKEN.trim(),
+      token: checkedToken(env.COMPADR_ASSIST_TOKEN, 'COMPADR_ASSIST_TOKEN'),
     }
   }
   const host = selectedHost(env, options.host)
+  checkedPortal(options.portal)
   if (isSet(env.COMPADR_TOKEN)) {
     return {
       source: 'token-variable',
       url: host,
-      token: env.COMPADR_TOKEN.trim(),
+      token: checkedToken(env.COMPADR_TOKEN, 'COMPADR_TOKEN'),
     }
   }
   const hosts = options.hosts ?? readHostsFile(options.file, options.platform)
-  const hostEntry = hosts.hosts[host]
-  const portal = selectPortal(hostEntry, options.portal)
-  const entry = portal === undefined ? undefined : hostEntry?.portals[portal]
+  const hostEntry = hostEntryOf(hosts, host)
+  const portal = selectPortal(hostEntry, checkedPortal(options.portal))
+  const entry = portalEntryOf(hostEntry, portal)
   if (portal === undefined || entry === undefined) return undefined
   return {
     source: 'hosts-file',
     url: host,
-    token: entry.token,
+    token: checkedToken(entry.token, `the portal ${portal} in ${options.file}`),
     portal,
     entry,
     file: options.file,
