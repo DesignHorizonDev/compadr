@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
+import { formatDate } from '../drift/signals.ts'
 import type { CliConnection, CliConnectionsInfo, Me } from '../portal.ts'
 import { fakePortal } from '../testing/portal.ts'
 import {
@@ -13,13 +14,17 @@ afterEach(cleanup)
 const ADMIN: Me = { login: 'boss', name: 'Boss', role: 'admin', signsIn: true }
 const READER: Me = { login: 'ann', name: 'Ann', role: 'reader', signsIn: true }
 
+const DAY = 24 * 60 * 60 * 1000
+/** A date relative to the test run, so that no fixture expires with time. */
+const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString()
+
 const LAPTOP: CliConnection = {
   id: 'c1',
   login: 'ann',
   machine: 'ann-laptop',
   createdAt: '2026-11-02T09:00:00Z',
   lastUsedAt: '2026-11-20T09:00:00Z',
-  expiresAt: '2027-02-02T09:00:00Z',
+  expiresAt: inDays(90),
 }
 
 const CONNECTIONS: CliConnectionsInfo = {
@@ -31,7 +36,7 @@ const CONNECTIONS: CliConnectionsInfo = {
       machine: null,
       createdAt: '2026-11-03T09:00:00Z',
       lastUsedAt: null,
-      expiresAt: '2027-02-03T09:00:00Z',
+      expiresAt: inDays(91),
     },
   ],
 }
@@ -76,7 +81,7 @@ describe('CliConnectionsPanel', () => {
     expect(await screen.findByText('ann-laptop')).toBeTruthy()
     expect(screen.getByText('Connected Nov 2, 2026')).toBeTruthy()
     expect(screen.getByText('Nov 20, 2026')).toBeTruthy()
-    expect(screen.getByText('Feb 2, 2027')).toBeTruthy()
+    expect(screen.getByText(formatDate(LAPTOP.expiresAt!))).toBeTruthy()
     expect(screen.queryByRole('columnheader', { name: 'Person' })).toBeNull()
   })
 
@@ -130,6 +135,35 @@ describe('CliConnectionsPanel', () => {
     expect(revoked).toEqual(['c1'])
     expect(screen.queryByText('ann-laptop')).toBeNull()
     expect(screen.getByText('bob')).toBeTruthy()
+  })
+
+  it('offers no revocation for a connection that expired', async () => {
+    render(
+      <CliConnectionsPanel
+        portal={fakePortal({
+          cliConnections: () =>
+            Promise.resolve({
+              connections: [
+                LAPTOP,
+                {
+                  id: 'c3',
+                  login: 'ann',
+                  machine: 'old-desktop',
+                  createdAt: '2026-08-01T09:00:00Z',
+                  lastUsedAt: null,
+                  expiresAt: inDays(-1),
+                },
+              ],
+            }),
+        })}
+        me={READER}
+      />
+    )
+    const expired = (await screen.findByText('old-desktop')).closest('tr')!
+    expect(within(expired).queryByRole('button')).toBeNull()
+    expect(within(expired).getByText('Expired')).toBeTruthy()
+    const active = screen.getByText('ann-laptop').closest('tr')!
+    expect(within(active).getByRole('button', { name: 'Revoke' })).toBeTruthy()
   })
 
   it('keeps the connection and explains a refused revocation', async () => {

@@ -13,6 +13,7 @@ const github = 'ghp_' + 'A1b2C3d4'.repeat(5)
 const anthropic = 'sk-ant-' + 'api03-' + 'Zq9'.repeat(10)
 const stripe = 'sk_' + 'test_' + 'Q7w'.repeat(8)
 const aws = 'AKIA' + 'IOSFODNN7EXAMPLE'
+const compadr = (kind: string) => `cmpd_${kind}_` + 'k3Y9'.repeat(8)
 // The markers of a private key and a URL with a password, split for the same
 // reason and for the check of publication.
 const KEY = 'PRIVATE ' + 'KEY-----'
@@ -39,6 +40,24 @@ describe('maskSecretsInLine', () => {
     )
     expect(maskSecretsInLine(`id=${aws};`)).toBe('id=[masked:aws-access-key];')
     expect(maskSecretsInLine(`Bearer ${jwt}`)).toBe('Bearer [masked:jwt]')
+  })
+
+  it('masks the tokens of the hosted service: person, CI and OIDC', () => {
+    for (const kind of ['u', 'ci', 'oidc']) {
+      expect(maskSecretsInLine(`COMPADR_TOKEN=${compadr(kind)}`)).toBe(
+        'COMPADR_TOKEN=[masked:compadr-token]'
+      )
+      expect(maskSecretsInLine(`Bearer ${compadr(kind)};`)).toBe(
+        'Bearer [masked:compadr-token];'
+      )
+    }
+    // A prefix alone, or another prefix of the same form, stays.
+    expect(maskSecretsInLine('tokens start with cmpd_oidc_')).toBe(
+      'tokens start with cmpd_oidc_'
+    )
+    expect(maskSecretsInLine(`cmpd_x_${'k3Y9'.repeat(8)}`)).toBe(
+      `cmpd_x_${'k3Y9'.repeat(8)}`
+    )
   })
 
   it('masks the password of a URL and keeps the user and the host', () => {
