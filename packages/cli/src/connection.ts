@@ -239,7 +239,9 @@ export function resolveConnection(
     }
   }
   const host = selectedHost(env, options.host)
-  const named = namedPortal(env, options.portal)
+  // An invalid --portal is refused whatever the step. COMPADR_PORTAL is read
+  // only by the steps that use a portal, after COMPADR_TOKEN.
+  checkedPortal(options.portal)
   if (isSet(env.COMPADR_TOKEN)) {
     return {
       source: 'token-variable',
@@ -247,6 +249,7 @@ export function resolveConnection(
       token: checkedToken(env.COMPADR_TOKEN, 'COMPADR_TOKEN'),
     }
   }
+  const named = namedPortal(env, options.portal)
   // Without a named portal, the OIDC token of a job is never asked for.
   if (named !== undefined && hasOidcRequest(env)) {
     return {

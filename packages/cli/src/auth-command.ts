@@ -324,7 +324,9 @@ export async function authStatus(
   const host = selectedHost(env, options.host)
   const assistVariables =
     isSet(env.COMPADR_ASSIST_URL) && isSet(env.COMPADR_ASSIST_TOKEN)
-  const named = namedPortal(env, options.portal)
+  // Read once the order reached a step that uses the portal, so that an
+  // invalid COMPADR_PORTAL does not stop COMPADR_TOKEN.
+  const named = () => namedPortal(env, options.portal)
   const report = (value: Record<string, unknown>) =>
     out(
       JSON.stringify({ ...value, assist_variables: assistVariables }, null, 2)
@@ -348,7 +350,7 @@ export async function authStatus(
         host,
         connected: false,
         source: 'github-oidc',
-        portal: named,
+        portal: named(),
         checked: refusal !== undefined,
         accepted: false,
         error: error.message,
@@ -368,21 +370,22 @@ export async function authStatus(
     }
     out(`Host: ${host}`)
     out(`Source: ${sourceLabel('github-oidc')}`)
-    if (named !== undefined) out(`Portal: ${named}`)
+    out(`Portal: ${named()}`)
     err(`compadr auth status: ${error.message}`)
     return 1
   }
 
   if (connection === undefined) {
+    const portal = named()
     if (options.json) {
       report({ host, connected: false, checked: false, accepted: false })
     } else {
       err(
-        named === undefined
+        portal === undefined
           ? `compadr auth status: no portal of ${host} is connected: run compadr auth login`
           : env.GITHUB_ACTIONS === 'true'
-            ? `compadr auth status: ${notConnectedReason(env, named)}`
-            : `compadr auth status: the portal ${named} of ${host} is not connected: run compadr auth login --portal ${named}`
+            ? `compadr auth status: ${notConnectedReason(env, portal)}`
+            : `compadr auth status: the portal ${portal} of ${host} is not connected: run compadr auth login --portal ${portal}`
       )
       if (assistVariables) variableNotes(env, err)
     }

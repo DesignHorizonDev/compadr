@@ -111,7 +111,8 @@ function isTransient(refusal: Refusal): boolean {
 /** The connection of step 3, once the service gave its short token. */
 export async function exchangeOidc(
   exchange: OidcExchange,
-  fetch?: Fetch
+  fetch?: Fetch,
+  now: () => number = Date.now
 ): Promise<Connection> {
   const idToken = await requestIdToken(
     exchange.idTokenRequest,
@@ -154,6 +155,13 @@ export async function exchangeOidc(
     )
   }
   const { grant } = answer
+  // A short token that has already expired would be refused at once.
+  if (Date.parse(grant.expires_at) <= now()) {
+    throw new OidcExchangeError(
+      'the service gave a short token that has already expired: check the clock of the runner, then try again',
+      false
+    )
+  }
   return {
     source: 'github-oidc',
     url: exchange.url,

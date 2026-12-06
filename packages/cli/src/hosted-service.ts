@@ -314,7 +314,8 @@ export function hostedService(options: {
         !isPortalSlug(body.portal) ||
         typeof body.repository !== 'string' ||
         !isRepositoryName(body.repository) ||
-        typeof body.expires_at !== 'string'
+        typeof body.expires_at !== 'string' ||
+        Number.isNaN(Date.parse(body.expires_at))
       ) {
         throw new ServiceAnswerError(
           'the service gave no short token for the OIDC token, or one in an unknown format'

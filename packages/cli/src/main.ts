@@ -370,7 +370,7 @@ Example, with the semantic check in a pull request:
 In GitHub Actions, a job with the permission id-token: write and
 COMPADR_PORTAL set needs no secret: the command exchanges the OIDC token of
 the job for a short token of the portal. Without the permission, or in a
-pull request from a fork, the semantic check is skipped and says why."`
+pull request from a fork, the semantic check is skipped and says why.`
 
 const INDEX_USAGE = `Usage: compadr index <repository> [options]
 

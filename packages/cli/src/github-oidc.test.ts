@@ -25,6 +25,8 @@ const JWT = [
 ].join('.')
 const SHORT = 'cmpd_oidc_' + 'S7t'.repeat(12)
 const PERSON = 'cmpd_u_' + 'P5q'.repeat(12)
+/** The expiry of the short token: one hour after the start of the run. */
+const EXPIRES = new Date(Date.now() + 60 * 60 * 1000).toISOString()
 
 interface Received {
   method: string
@@ -122,7 +124,7 @@ const service = new FakeServer(async request => {
         portal: body.portal,
         portal_url: `https://app.compadr.io/${String(body.portal)}`,
         repository: 'acme/billing',
-        expires_at: '2026-12-06T11:00:00.000Z',
+        expires_at: EXPIRES,
       },
     }
   }
@@ -145,7 +147,7 @@ const service = new FakeServer(async request => {
           repositories: ['acme/billing'],
         },
         plan: 'pro',
-        expires_at: '2026-12-06T11:00:00.000Z',
+        expires_at: EXPIRES,
       },
     }
   }
@@ -343,13 +345,50 @@ describe('the read order with GitHub Actions OIDC', () => {
     ).toMatchObject({ source: 'assist-variables' })
   })
 
-  it('refuses a COMPADR_PORTAL that is not the name of a portal', () => {
+  it('refuses a COMPADR_PORTAL that is not the name of a portal, when a step reads it', () => {
     expect(() =>
       resolveConnection({
         env: actions({ COMPADR_PORTAL: 'acme/../x' }),
         file: noHostsFile(),
       })
     ).toThrow('COMPADR_PORTAL=acme/../x is not the name of a portal')
+    expect(() =>
+      resolveConnection({
+        env: { COMPADR_PORTAL: 'acme/../x' },
+        file: noHostsFile(),
+      })
+    ).toThrow('COMPADR_PORTAL=acme/../x is not the name of a portal')
+  })
+
+  it('reads no COMPADR_PORTAL before COMPADR_TOKEN and the assist variables', () => {
+    const env = actions({ COMPADR_PORTAL: 'acme/../x' })
+    expect(
+      resolveConnection({
+        env: { ...env, COMPADR_TOKEN: PERSON },
+        file: noHostsFile(),
+      })
+    ).toMatchObject({ source: 'token-variable' })
+    expect(
+      resolveConnection({
+        env: {
+          ...env,
+          COMPADR_ASSIST_URL: 'https://assist.example.com',
+          COMPADR_ASSIST_TOKEN: 'secret',
+        },
+        file: noHostsFile(),
+        assist: true,
+      })
+    ).toMatchObject({ source: 'assist-variables' })
+  })
+
+  it('still refuses an invalid --portal before COMPADR_TOKEN', () => {
+    expect(() =>
+      resolveConnection({
+        env: { COMPADR_TOKEN: PERSON },
+        file: noHostsFile(),
+        portal: '../acme',
+      })
+    ).toThrow('../acme is not the name of a portal')
   })
 
   it('asks GitHub for a token of the host, then exchanges it', async () => {
@@ -364,7 +403,7 @@ describe('the read order with GitHub Actions OIDC', () => {
       portal: 'acme',
       repository: 'acme/billing',
       portalUrl: 'https://app.compadr.io/acme',
-      expiresAt: '2026-12-06T11:00:00.000Z',
+      expiresAt: EXPIRES,
     })
     expect(github.received).toHaveLength(1)
     const asked = new URL(github.received[0]!.path, github.url)
@@ -508,7 +547,7 @@ describe('compadr check --semantic with GitHub Actions OIDC', () => {
               token: PERSON,
               portal: 'acme',
               repository: 'acme/billing',
-              expires_at: '2026-12-06T11:00:00.000Z',
+              expires_at: EXPIRES,
             },
           }
         : undefined
@@ -559,7 +598,7 @@ describe('compadr auth status with GitHub Actions OIDC', () => {
     expect(out).toContain('Portal: acme')
     expect(out).toContain('Role: ci')
     expect(out).toContain('Repository: acme/billing')
-    expect(out).toContain('Token expires: 2026-12-06T11:00:00.000Z')
+    expect(out).toContain(`Token expires: ${EXPIRES}`)
     expect(out).not.toContain('Login:')
     expect(service.received.map(r => r.path)).toEqual([
       '/v1/cli/oidc',
@@ -577,7 +616,7 @@ describe('compadr auth status with GitHub Actions OIDC', () => {
       source: 'github-oidc',
       portal: 'acme',
       repository: 'acme/billing',
-      expires_at: '2026-12-06T11:00:00.000Z',
+      expires_at: EXPIRES,
       accepted: true,
       identity: { role: 'ci' },
     })
@@ -648,6 +687,116 @@ describe('compadr credits with GitHub Actions OIDC', () => {
     expect(code).toBe(1)
     expect(err).toContain('compadr credits: GitHub Actions gave no OIDC token')
     expect(service.received).toHaveLength(0)
+  })
+})
+
+describe('an invalid COMPADR_PORTAL with COMPADR_TOKEN', () => {
+  const env = () => ({
+    COMPADR_HOST: service.url,
+    COMPADR_TOKEN: PERSON,
+    COMPADR_PORTAL: 'acme/../x',
+  })
+
+  beforeEach(() => {
+    service.respond = request => {
+      if (request.authorization !== `Bearer ${PERSON}`) return undefined
+      if (request.path === '/v1/usage') {
+        return {
+          status: 200,
+          body: {
+            month: '2026-12',
+            included: 20,
+            cap: 30,
+            capSet: false,
+            used: 1,
+            byKind: {},
+            byRepository: {},
+          },
+        }
+      }
+      if (request.path === '/v1/cli/whoami') {
+        return { status: 200, body: { portal: 'acme', login: 'octocat' } }
+      }
+      return undefined
+    }
+  })
+
+  it('stops neither compadr credits nor compadr auth status', async () => {
+    const credits = await run(['credits'], env())
+    expect(credits.code, credits.err).toBe(0)
+    expect(credits.out).toContain('Source: COMPADR_TOKEN')
+    const status = await run(['auth', 'status'], env())
+    expect(status.code, status.err).toBe(0)
+    expect(status.out).toContain('Login: octocat')
+    expect(github.received).toHaveLength(0)
+  })
+
+  it('does not stop the AI of check --semantic', async () => {
+    const { err } = await run(check(), env())
+    expect(err).not.toContain('COMPADR_PORTAL')
+    expect(service.received.map(r => r.path)).toEqual(['/v1/assist/check'])
+  })
+
+  it('skips the AI with the reason when the order reaches the portal', async () => {
+    const { code, err } = await run(
+      check(),
+      actions({ COMPADR_PORTAL: 'acme/../x' })
+    )
+    expect(code).toBe(0)
+    expect(err).toContain(
+      'Semantic check skipped: COMPADR_PORTAL=acme/../x is not the name of a portal'
+    )
+    expect(github.received).toHaveLength(0)
+    expect(service.received).toHaveLength(0)
+  })
+})
+
+describe('the expiry of the short token', () => {
+  it.each(['', 'soon'])(
+    'refuses an expiry that does not read (%j)',
+    async expiry => {
+      service.respond = request =>
+        request.path === '/v1/cli/oidc'
+          ? {
+              status: 200,
+              body: {
+                token: SHORT,
+                portal: 'acme',
+                repository: 'acme/billing',
+                expires_at: expiry,
+              },
+            }
+          : undefined
+      const { code, err } = await run(
+        check(),
+        actions({ COMPADR_PORTAL: 'acme' })
+      )
+      expect(code).toBe(0)
+      expect(err).toContain('unknown format')
+      expect(service.received.map(r => r.path)).toEqual(['/v1/cli/oidc'])
+    }
+  )
+
+  it('refuses a short token that has already expired', async () => {
+    service.respond = request =>
+      request.path === '/v1/cli/oidc'
+        ? {
+            status: 200,
+            body: {
+              token: SHORT,
+              portal: 'acme',
+              repository: 'acme/billing',
+              expires_at: new Date(Date.now() - 60_000).toISOString(),
+            },
+          }
+        : undefined
+    const { code, err } = await run(
+      check(),
+      actions({ COMPADR_PORTAL: 'acme' })
+    )
+    expect(code).toBe(0)
+    expect(err).toContain('a short token that has already expired')
+    expect(service.received.map(r => r.path)).toEqual(['/v1/cli/oidc'])
   })
 })
 

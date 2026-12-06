@@ -109,9 +109,7 @@ export async function assistAccess(
   options: AssistAccessOptions
 ): Promise<AssistAccess> {
   let connection
-  let portal
   try {
-    portal = namedPortal(options.env, options.portal)
     connection = await openConnection({
       env: options.env,
       file: options.file,
@@ -127,6 +125,8 @@ export async function assistAccess(
     throw error
   }
   if (connection === undefined) {
+    // The order reached hosts.json, so the named portal is already valid.
+    const portal = namedPortal(options.env, options.portal)
     return {
       ok: false,
       configured: portal !== undefined,

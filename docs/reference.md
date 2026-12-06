@@ -128,7 +128,7 @@ The order below defines where a command finds the address of the service and its
 | `COMPADR_HOST` | Host of the service (default: `https://app.compadr.io`) |
 | `COMPADR_PORTAL` | Portal of the commands when `--portal` is absent: the portal of the OIDC exchange, and the portal read in `hosts.json` |
 
-`compadr auth status` names the source it uses, and says when the assist variables are set. It checks the connection to a portal, so it reads the order from step 2. A token that holds a space, a line break or a character outside ASCII is refused before any request, and the message names its source without quoting it. A name given to `--portal` or `COMPADR_PORTAL` must be the name of a portal (letters, digits, `.`, `_` and `-`).
+`compadr auth status` names the source it uses, and says when the assist variables are set. It checks the connection to a portal, so it reads the order from step 2. A token that holds a space, a line break or a character outside ASCII is refused before any request, and the message names its source without quoting it. A name given to `--portal` or `COMPADR_PORTAL` must be the name of a portal (letters, digits, `.`, `_` and `-`). An invalid `--portal` stops the command before any step. `COMPADR_PORTAL` is read only by steps 3 and 4, so an invalid value does not stop the assist variables or `COMPADR_TOKEN`.
 
 ### The AI and the credits through the connection
 

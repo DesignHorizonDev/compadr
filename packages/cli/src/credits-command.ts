@@ -66,7 +66,6 @@ export async function creditsCommand(
   options: CreditsOptions
 ): Promise<number> {
   const { out, err } = context
-  const portal = namedPortal(context.env, options.portal)
   let connection
   try {
     connection = await openConnection({
@@ -83,6 +82,8 @@ export async function creditsCommand(
     return 1
   }
   if (connection === undefined) {
+    // The order reached hosts.json, so the named portal is already valid.
+    const portal = namedPortal(context.env, options.portal)
     err(
       portal === undefined
         ? `compadr credits: ${NO_ASSIST_SERVICE}`
