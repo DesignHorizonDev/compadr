@@ -214,7 +214,7 @@ export function createServer(options: ServerOptions): McpServer {
           .boolean()
           .optional()
           .describe(
-            'Also ask the assist service whether the change breaks a decision in force (default: false). Nothing is sent unless compadr.yml sets assist.semantic. The server finds the service as the command line does: COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN, then COMPADR_TOKEN, then the portal that compadr auth login connected'
+            'Also ask the assist service whether the change breaks a decision in force (default: false). Nothing is sent unless compadr.yml sets assist.semantic. The server finds the service as the command line does: COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN, then COMPADR_TOKEN, then the OIDC token of GitHub Actions for the portal of COMPADR_PORTAL, then the portal that compadr auth login connected'
           ),
       },
       // With `semantic`, the change goes to the assist service.
@@ -341,7 +341,7 @@ export function createServer(options: ServerOptions): McpServer {
           .boolean()
           .optional()
           .describe(
-            'Ask the assist service to draft the record from diff (default: false). Nothing is sent unless compadr.yml sets assist.semantic. The server finds the service as the command line does: COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN, then COMPADR_TOKEN, then the portal that compadr auth login connected'
+            'Ask the assist service to draft the record from diff (default: false). Nothing is sent unless compadr.yml sets assist.semantic. The server finds the service as the command line does: COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN, then COMPADR_TOKEN, then the OIDC token of GitHub Actions for the portal of COMPADR_PORTAL, then the portal that compadr auth login connected'
           ),
         diff: z
           .string()

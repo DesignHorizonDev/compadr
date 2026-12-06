@@ -8,7 +8,7 @@
  * Version of the patterns. A change of the patterns changes the requests, so
  * a suggestion kept in a repository names the version it was made with.
  */
-export const SECRET_MASK_VERSION = 1
+export const SECRET_MASK_VERSION = 2
 
 export type SecretKind =
   | 'private-key'
@@ -21,6 +21,7 @@ export type SecretKind =
   | 'openai-key'
   | 'google-api-key'
   | 'npm-token'
+  | 'compadr-token'
   | 'jwt'
   | 'url-password'
   | 'assigned-secret'
@@ -44,6 +45,9 @@ const PREFIXED: [SecretKind, RegExp][] = [
   ['stripe-key', /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g],
   ['google-api-key', /\bAIza[0-9A-Za-z_-]{35}\b/g],
   ['npm-token', /\bnpm_[A-Za-z0-9]{36}\b/g],
+  // The tokens of the hosted service: a person (cmpd_u_), a CI (cmpd_ci_),
+  // and the short token of an OIDC token of GitHub Actions (cmpd_oidc_).
+  ['compadr-token', /\bcmpd_(?:u|ci|oidc)_[A-Za-z0-9_-]{16,}/g],
   ['jwt', /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g],
 ]
 

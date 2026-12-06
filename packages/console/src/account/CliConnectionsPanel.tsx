@@ -17,6 +17,13 @@ const text = (value: unknown): string | null =>
 const date = (value: unknown): string | null =>
   typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null
 
+/** Whether a connection expired: its token no longer works, so nothing to revoke. */
+export function isExpired(connection: CliConnection, now: number): boolean {
+  return (
+    connection.expiresAt !== null && Date.parse(connection.expiresAt) <= now
+  )
+}
+
 /**
  * The connections that a portal gives, read with care: the console trusts
  * no shape. An entry without an identifier or a date of creation is left
@@ -65,16 +72,20 @@ export function CliConnectionsPanel({
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string>()
   const [revoked, setRevoked] = useState<string>()
+  // When the list was read: an expiry before it has nothing to revoke.
+  const [readAt, setReadAt] = useState(0)
 
   useEffect(() => {
     let active = true
     portal.cliConnections().then(
-      value =>
-        active &&
+      value => {
+        if (!active) return
+        setReadAt(Date.now())
         setConnections({
           state: 'ready',
           value: value === null ? null : readCliConnections(value),
-        }),
+        })
+      },
       (error: unknown) =>
         active &&
         setConnections({ state: 'error', message: errorMessage(error) })
@@ -194,7 +205,9 @@ export function CliConnectionsPanel({
                       : formatDate(connection.expiresAt)}
                   </td>
                   <td>
-                    {confirming === connection.id ? (
+                    {isExpired(connection, readAt) ? (
+                      <span className="muted">Expired</span>
+                    ) : confirming === connection.id ? (
                       <span className="row-actions">
                         <button
                           type="button"

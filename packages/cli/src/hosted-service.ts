@@ -3,12 +3,20 @@
 // decide what to print. A network failure throws ServiceUnreachableError, so
 // that a command can say that nothing was checked.
 
+import { isRepositoryName } from '@compadr/assist'
 import { ConnectionError } from './connection.ts'
+import { isPortalSlug } from './hosts.ts'
 
 type Fetch = typeof globalThis.fetch
 
 /** Prefix of the tokens that the service gives to a person. */
 export const PERSON_TOKEN_PREFIX = 'cmpd_u_'
+
+/** Prefix of the tokens of a CI that an administrator creates in the portal. */
+export const CI_TOKEN_PREFIX = 'cmpd_ci_'
+
+/** Prefix of the short tokens that the service gives for an OIDC token of GitHub Actions. */
+export const OIDC_TOKEN_PREFIX = 'cmpd_oidc_'
 
 const TIMEOUT_MS = 15_000
 
@@ -55,6 +63,16 @@ export interface Refusal {
   retryAfter?: number
 }
 
+/** What the service gives for an OIDC token of GitHub Actions. */
+export interface OidcGrant {
+  token: string
+  portal: string
+  portal_url: string | null
+  /** The only repository that the token serves, as owner/name. */
+  repository: string
+  expires_at: string
+}
+
 /** What `GET /v1/cli/whoami` gives: the known fields and any other one. */
 export type Identity = Record<string, unknown> & {
   portal?: string
@@ -70,6 +88,10 @@ export interface HostedService {
     token: string
   ): Promise<{ ok: true; identity: Identity } | { ok: false; refusal: Refusal }>
   revoke(token: string): Promise<{ ok: true } | { ok: false; refusal: Refusal }>
+  exchangeOidc(
+    idToken: string,
+    portal: string
+  ): Promise<{ ok: true; grant: OidcGrant } | { ok: false; refusal: Refusal }>
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -84,11 +106,19 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-/** The text of a refusal: the `message` of the body, or the status alone. */
+/**
+ * The text of a refusal: the `message` of the body, or the status alone. The
+ * reason is in `reason`, or in `error` on the routes that name it so.
+ */
 async function refusal(response: Response): Promise<Refusal> {
   const body = await readJson(response)
-  const reason =
-    isObject(body) && typeof body.reason === 'string' ? body.reason : undefined
+  const reason = !isObject(body)
+    ? undefined
+    : typeof body.reason === 'string'
+      ? body.reason
+      : typeof body.error === 'string'
+        ? body.error
+        : undefined
   const message =
     isObject(body) && typeof body.message === 'string' && body.message !== ''
       ? body.message
@@ -264,6 +294,44 @@ export function hostedService(options: {
       )
       if (response.ok) return { ok: true }
       return { ok: false, refusal: await refusal(response) }
+    },
+
+    async exchangeOidc(idToken, portal) {
+      // The OIDC token goes in the body only, never in an address or a
+      // message: a refusal carries the text of the service.
+      const response = await request('POST', '/v1/cli/oidc', {
+        token: idToken,
+        portal,
+      })
+      if (!response.ok) return { ok: false, refusal: await refusal(response) }
+      const body = await readJson(response)
+      if (
+        !isObject(body) ||
+        typeof body.token !== 'string' ||
+        !body.token.startsWith(OIDC_TOKEN_PREFIX) ||
+        !/^[\x21-\x7e]+$/.test(body.token) ||
+        typeof body.portal !== 'string' ||
+        !isPortalSlug(body.portal) ||
+        typeof body.repository !== 'string' ||
+        !isRepositoryName(body.repository) ||
+        typeof body.expires_at !== 'string' ||
+        Number.isNaN(Date.parse(body.expires_at))
+      ) {
+        throw new ServiceAnswerError(
+          'the service gave no short token for the OIDC token, or one in an unknown format'
+        )
+      }
+      return {
+        ok: true,
+        grant: {
+          token: body.token,
+          portal: body.portal,
+          portal_url:
+            typeof body.portal_url === 'string' ? body.portal_url : null,
+          repository: body.repository,
+          expires_at: body.expires_at,
+        },
+      }
     },
   }
 }

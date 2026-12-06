@@ -44,6 +44,16 @@ describe('main', () => {
   })
 })
 
+describe('the help of compadr check', () => {
+  it('ends on the sentence about GitHub Actions, without a stray quote', async () => {
+    const { code, out } = await run('check', '--help')
+    expect(code).toBe(0)
+    expect(out.join('\n')).toMatch(
+      /the semantic check is skipped and says why\.$/
+    )
+  })
+})
+
 describe('compadr mcp', () => {
   it('prints its usage and needs one repository', async () => {
     const help = await run('mcp', '--help')
