@@ -2,12 +2,14 @@ import { ASSIST_SCHEMA_VERSION, type PlainRequest } from '@compadr/format'
 import { describe, expect, it } from 'vitest'
 import { keepAccepted } from './assist.ts'
 import {
+  AssistAccessError,
   AssistCapReachedError,
   AssistRetryLaterError,
   AssistServiceError,
   httpAssistClient,
   httpAssistOutcomes,
   httpAssistUsage,
+  isRepositoryName,
   MAX_ANSWER_BYTES,
   oneLine,
   retryAfterOf,
@@ -547,5 +549,152 @@ describe('httpAssistOutcomes', () => {
     expect(() =>
       httpAssistOutcomes({ url: 'http://assist.test', token: 't' })
     ).toThrow(AssistServiceError)
+  })
+})
+
+describe('the clients, through the hosted service', () => {
+  const hosted = { repository: 'acme/billing' }
+
+  it('names the repository in a header, and only to the hosted service', async () => {
+    const suggestion = await fakeAssistClient().suggest(request)
+    const seen: Request[] = []
+    const answer = fetchAnswering(200, JSON.stringify(suggestion), seen)
+    await httpAssistClient({
+      url: 'https://app.test',
+      token: 't',
+      hosted,
+      fetch: answer,
+    }).suggest(request)
+    await httpAssistClient({
+      url: 'https://assist.test',
+      token: 't',
+      fetch: answer,
+    }).suggest(request)
+    expect(seen.map(r => r.headers.get('compadr-repository'))).toEqual([
+      'acme/billing',
+      null,
+    ])
+  })
+
+  it('sends nothing without a valid repository', async () => {
+    const seen: Request[] = []
+    for (const repository of [undefined, 'billing', 'acme/billing\nx']) {
+      const error = await httpAssistClient({
+        url: 'https://app.test',
+        token: 't',
+        hosted: repository === undefined ? {} : { repository },
+        fetch: fetchAnswering(200, '{}', seen),
+      })
+        .suggest(request)
+        .catch((caught: unknown) => caught)
+      expect(error).toBeInstanceOf(AssistAccessError)
+      expect((error as AssistAccessError).reason).toBe('repository')
+    }
+    expect(seen).toHaveLength(0)
+  })
+
+  it('reads a refusal as its reason and its text, never the raw body', async () => {
+    const refusal = (
+      status: number,
+      error: string
+    ): Promise<AssistServiceError> =>
+      httpAssistClient({
+        url: 'https://app.test',
+        token: 't',
+        hosted,
+        fetch: fetchAnswering(
+          status,
+          JSON.stringify({ error, message: 'No seat\u001b[31m here.' })
+        ),
+      })
+        .suggest(request)
+        .then(
+          () => {
+            throw new Error('the client accepted a refusal')
+          },
+          (caught: unknown) => caught as AssistServiceError
+        )
+    const seat = await refusal(403, 'seat')
+    expect(seat).toBeInstanceOf(AssistAccessError)
+    expect(seat.message).toBe('seat: No seat [31m here.')
+    expect(seat.status).toBe(403)
+    expect((await refusal(401, 'token')).message).toBe(
+      'token: No seat [31m here. Run compadr auth login'
+    )
+    const unavailable = await refusal(503, 'assist-unavailable')
+    expect(unavailable).not.toBeInstanceOf(AssistAccessError)
+    expect(unavailable.message).toBe('assist-unavailable: No seat [31m here.')
+  })
+
+  it('keeps the answers of a service named directly as they were', async () => {
+    const error = (await httpAssistClient({
+      url: 'https://assist.test',
+      token: 't',
+      fetch: fetchAnswering(
+        403,
+        JSON.stringify({ error: 'seat', message: 'No seat.' })
+      ),
+    })
+      .suggest(request)
+      .catch((caught: unknown) => caught)) as AssistServiceError
+    expect(error).not.toBeInstanceOf(AssistAccessError)
+    expect(error.message).toContain('the assist service answered 403')
+  })
+
+  it('reads the use of the month without a repository, and its refusals', async () => {
+    const seen: Request[] = []
+    const error = await httpAssistUsage({
+      url: 'https://app.test',
+      token: 't',
+      hosted: {},
+      fetch: fetchAnswering(
+        403,
+        JSON.stringify({ error: 'admin', message: 'Administrators only.' }),
+        seen
+      ),
+    })
+      .usage()
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(AssistAccessError)
+    expect((error as AssistAccessError).reason).toBe('admin')
+    expect(seen[0]!.headers.get('compadr-repository')).toBeNull()
+  })
+
+  it('names the repository with an outcome', async () => {
+    const seen: Request[] = []
+    await httpAssistOutcomes({
+      url: 'https://app.test',
+      token: 't',
+      hosted,
+      fetch: fetchAnswering(200, '{}', seen),
+    }).report({ inputHash: 'h', kind: 'plain', outcome: 'shown' })
+    expect(seen[0]!.headers.get('compadr-repository')).toBe('acme/billing')
+    const refused = await httpAssistOutcomes({
+      url: 'https://app.test',
+      token: 't',
+      hosted,
+      fetch: fetchAnswering(
+        403,
+        JSON.stringify({ error: 'repository', message: 'Not served here.' })
+      ),
+    })
+      .report({ inputHash: 'h', kind: 'plain', outcome: 'shown' })
+      .catch((caught: unknown) => caught as Error)
+    expect(refused).toBeInstanceOf(AssistAccessError)
+  })
+
+  it.each([
+    ['acme/billing', true],
+    ['a/b.c_d-e', true],
+    ['a'.repeat(39) + '/x', true],
+    ['a'.repeat(40) + '/x', false],
+    ['acme/' + 'x'.repeat(101), false],
+    ['-acme/billing', false],
+    ['acme/.', false],
+    ['acme', false],
+    ['acme/billing/x', false],
+    ['acme/bil ling', false],
+  ])('reads %s as a repository: %s', (value, expected) => {
+    expect(isRepositoryName(value)).toBe(expected)
   })
 })

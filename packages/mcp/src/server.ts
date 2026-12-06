@@ -22,7 +22,8 @@ import {
 import {
   draftFromChange,
   semanticCheck,
-  type AssistClient,
+  type AssistClientFactory,
+  type AssistTarget,
 } from '@compadr/assist'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
@@ -47,12 +48,18 @@ export interface ServerOptions extends ReportOptions {
   warm?: boolean
   /**
    * Environment that gives the assist service of the `semantic` and
-   * `assist` options: COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN. Defaults
-   * to the process.
+   * `assist` options when `assistTarget` is absent: COMPADR_ASSIST_URL and
+   * COMPADR_ASSIST_TOKEN. Defaults to the process.
    */
   env?: Record<string, string | undefined>
+  /**
+   * Finds the assist service of the `semantic` and `assist` options, when
+   * an agent asks for one and compadr.yml allows it. The command line gives
+   * the order of its connection here.
+   */
+  assistTarget?: () => Promise<AssistTarget>
   /** Builds the client of the assist service. Tests give a fake client. */
-  assistClient?: (url: string, token: string) => AssistClient
+  assistClient?: AssistClientFactory
 }
 
 type Result = {
@@ -97,6 +104,15 @@ export function createServer(options: ServerOptions): McpServer {
   if (options.warm) cache.get().catch(() => {})
   const today = options.today ?? (() => new Date().toISOString().slice(0, 10))
   const env = options.env ?? process.env
+  // The service is looked for only when compadr.yml allows a request: a
+  // repository that keeps the option off reads nothing more.
+  const assistTarget = async (report: {
+    assist?: { semantic: boolean }
+  }): Promise<AssistTarget> => {
+    if (report.assist?.semantic !== true) return {}
+    if (options.assistTarget !== undefined) return options.assistTarget()
+    return { url: env.COMPADR_ASSIST_URL, token: env.COMPADR_ASSIST_TOKEN }
+  }
   const server = new McpServer({
     name: 'compadr',
     version: options.generatorVersion,
@@ -198,7 +214,7 @@ export function createServer(options: ServerOptions): McpServer {
           .boolean()
           .optional()
           .describe(
-            'Also ask the assist service whether the change breaks a decision in force (default: false). Nothing is sent unless compadr.yml sets assist.semantic, and the server needs COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN'
+            'Also ask the assist service whether the change breaks a decision in force (default: false). Nothing is sent unless compadr.yml sets assist.semantic. The server finds the service as the command line does: COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN, then COMPADR_TOKEN, then the portal that compadr auth login connected'
           ),
       },
       // With `semantic`, the change goes to the assist service.
@@ -220,8 +236,7 @@ export function createServer(options: ServerOptions): McpServer {
         ...(semantic === true
           ? {
               semantic: await semanticCheck(report, diff, {
-                url: env.COMPADR_ASSIST_URL,
-                token: env.COMPADR_ASSIST_TOKEN,
+                ...(await assistTarget(report)),
                 client: options.assistClient,
               }),
             }
@@ -326,7 +341,7 @@ export function createServer(options: ServerOptions): McpServer {
           .boolean()
           .optional()
           .describe(
-            'Ask the assist service to draft the record from diff (default: false). Nothing is sent unless compadr.yml sets assist.semantic, and the server needs COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN'
+            'Ask the assist service to draft the record from diff (default: false). Nothing is sent unless compadr.yml sets assist.semantic. The server finds the service as the command line does: COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN, then COMPADR_TOKEN, then the portal that compadr auth login connected'
           ),
         diff: z
           .string()
@@ -385,8 +400,7 @@ export function createServer(options: ServerOptions): McpServer {
         )
       }
       const drafted = await draftFromChange(report, diff, {
-        url: env.COMPADR_ASSIST_URL,
-        token: env.COMPADR_ASSIST_TOKEN,
+        ...(await assistTarget(report)),
         client: options.assistClient,
       })
       if (drafted.status !== 'done') {

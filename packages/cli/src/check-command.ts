@@ -260,11 +260,11 @@ function fenced(text: string, language: string): string {
  */
 export function semanticComment(check: SemanticCheck): string | null {
   const heading = `${SEMANTIC_COMMENT_MARKER}\n### Compadr: semantic check`
-  // At the cap, or at a limit of the service, the team learns why the check
-  // did not run this time.
+  // At the cap, at a limit of the service, or when the hosted service
+  // refuses the access, the team learns why the check did not run this time.
   if (
     check.status === 'skipped' &&
-    (check.capped === true || check.limited === true)
+    (check.capped === true || check.limited === true || check.denied === true)
   ) {
     return `${heading}\n\nThe semantic check did not run: ${plain(check.reason).replace(/\.+$/, '')}. The result of \`compadr check\` stands.\n`
   }

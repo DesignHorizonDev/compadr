@@ -139,12 +139,25 @@ function isSet(value: string | undefined): value is string {
 /**
  * The connection that the order gives, or undefined when no step gives
  * one. A file of hosts.json that cannot be read, or whose mode is too
- * open, throws HostsFileError.
+ * open, throws HostsFileError. With `assist`, only one of
+ * COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN throws ConnectionError.
  */
 export function resolveConnection(
   options: ResolveOptions
 ): Connection | undefined {
   const { env } = options
+  if (options.assist === true) {
+    // A service named by half of its variables is not replaced by another
+    // one: every command of the AI stops here, and nothing is sent.
+    const url = isSet(env.COMPADR_ASSIST_URL)
+    if (url !== isSet(env.COMPADR_ASSIST_TOKEN)) {
+      throw new ConnectionError(
+        url
+          ? 'COMPADR_ASSIST_URL is set without COMPADR_ASSIST_TOKEN: set both, or neither. Nothing was sent'
+          : 'COMPADR_ASSIST_TOKEN is set without COMPADR_ASSIST_URL: set both, or neither. Nothing was sent'
+      )
+    }
+  }
   if (
     options.assist === true &&
     isSet(env.COMPADR_ASSIST_URL) &&

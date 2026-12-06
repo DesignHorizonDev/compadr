@@ -32,6 +32,23 @@ export class AssistServiceError extends Error {
 export class AssistCapReachedError extends AssistServiceError {}
 
 /**
+ * The hosted service refused the request of a person before it reached the
+ * assist service: the token, the plan, the seat, the membership or the
+ * repository. Nothing was sent to the model. The message gives the reason,
+ * then the text of the service.
+ */
+export class AssistAccessError extends AssistServiceError {
+  /** The reason that the service gives, such as `seat` or `repository`. */
+  readonly reason: string
+
+  constructor(message: string, reason: string, status: number | null) {
+    super(message, status)
+    this.name = 'AssistAccessError'
+    this.reason = reason
+  }
+}
+
+/**
  * Why the service answered 429:
  * - `requests`: more requests in a minute than the service takes;
  * - `failures`: the service refuses new requests until the next day;
@@ -67,6 +84,37 @@ export interface HttpAssistClientOptions {
   fetch?: typeof globalThis.fetch
   /** The clock that reads the instant of a 429; the tests give a fixed one. */
   now?: () => Date
+  /**
+   * Set when the requests go to the hosted service with the token of a
+   * person. The client then names the repository in the
+   * `Compadr-Repository` header, and reads the refusals of the service.
+   */
+  hosted?: HostedTarget
+}
+
+/** What a request to the hosted service carries besides the token. */
+export interface HostedTarget {
+  /**
+   * `owner/name` of the repository on GitHub. The assist requests and the
+   * outcomes need it; the routes of the use of the month do not read it.
+   */
+  repository?: string
+}
+
+/** The header that names the repository to the hosted service. */
+export const REPOSITORY_HEADER = 'Compadr-Repository'
+
+const REPOSITORY_NAME = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/
+
+/**
+ * Whether a value names a repository as GitHub does: an owner of 1 to 39
+ * letters, digits or hyphens that does not start with a hyphen, a slash,
+ * then a name of 1 to 100 letters, digits, dots, hyphens or underscores.
+ */
+export function isRepositoryName(value: string): boolean {
+  if (!REPOSITORY_NAME.test(value)) return false
+  const name = value.slice(value.indexOf('/') + 1)
+  return name !== '.' && name !== '..'
 }
 
 /** An address on this machine, the only one reached over plain HTTP. */
@@ -271,6 +319,73 @@ function serviceToken(token: string): string {
 }
 
 /**
+ * The headers of a request to the hosted service. A route that needs the
+ * repository never leaves without a valid one: the request is refused here,
+ * and nothing is sent.
+ */
+function hostedHeaders(
+  hosted: HostedTarget | undefined,
+  needsRepository: boolean
+): Record<string, string> {
+  if (hosted === undefined) return {}
+  const { repository } = hosted
+  if (repository === undefined) {
+    if (!needsRepository) return {}
+    throw new AssistAccessError(
+      'repository: the hosted service needs the repository as owner/name. Nothing was sent: add --repository owner/name',
+      'repository',
+      null
+    )
+  }
+  if (!isRepositoryName(repository)) {
+    throw new AssistAccessError(
+      `repository: ${oneLine(repository.slice(0, 200))} is not a repository as owner/name. Nothing was sent`,
+      'repository',
+      null
+    )
+  }
+  return { [REPOSITORY_HEADER]: repository }
+}
+
+/** Statuses of the refusals that concern the access of a person. */
+const ACCESS_STATUSES = new Set([400, 401, 403])
+
+/**
+ * The error of a refusal of the hosted service, or null when the body is not
+ * one. A refusal is JSON with a reason in `error` (or `reason`) and a text
+ * for the person in `message`: the error gives both, and nothing else from
+ * the body.
+ */
+function hostedRefusal(
+  status: number,
+  body: string
+): AssistServiceError | null {
+  let answer: unknown
+  try {
+    answer = JSON.parse(body)
+  } catch {
+    return null
+  }
+  if (typeof answer !== 'object' || answer === null) return null
+  const fields = answer as Record<string, unknown>
+  // The routes of the connection name the reason `reason`, the others `error`.
+  const error = typeof fields.error === 'string' ? fields.error : fields.reason
+  const { message } = fields
+  if (typeof error !== 'string' || typeof message !== 'string') return null
+  const reason = oneLine(error.slice(0, 100))
+  const text = oneLine(message.slice(0, QUOTED_BODY)).trim()
+  const said = `${reason}: ${text === '' ? `the hosted service answered ${status}` : text}`
+  if (!ACCESS_STATUSES.has(status)) return new AssistServiceError(said, status)
+  return new AssistAccessError(
+    reason === 'token'
+      ? `${said.replace(/\.+$/, '')}. Run compadr auth login`
+      : said,
+    reason,
+    status
+  )
+}
+
+/**
  * A client that posts each request to `<url>/v1/assist/<kind>` as JSON and
  * reads the suggestion against its schema. A suggestion of another kind than
  * the request is an error.
@@ -285,6 +400,7 @@ export function httpAssistClient(
   return {
     async suggest(request) {
       const token = serviceToken(options.token)
+      const extra = hostedHeaders(options.hosted, true)
       let response: Response
       try {
         response = await send(`${url}/v1/assist/${request.kind}`, {
@@ -293,6 +409,7 @@ export function httpAssistClient(
             'content-type': 'application/json',
             accept: 'application/json',
             authorization: `Bearer ${token}`,
+            ...extra,
           },
           body: JSON.stringify(request),
           // A redirect would carry the change and the decisions to another
@@ -329,6 +446,11 @@ export function httpAssistClient(
         throw retryLater(body, response.headers.get('retry-after'), now())
       }
       if (!response.ok) {
+        const refused =
+          options.hosted === undefined
+            ? null
+            : hostedRefusal(response.status, body)
+        if (refused !== null) throw refused
         throw new AssistServiceError(
           `the assist service answered ${response.status}: ${oneLine(body.slice(0, QUOTED_BODY))}`,
           response.status
@@ -451,6 +573,7 @@ export function httpAssistUsage(
   const timeoutMs = options.timeoutMs ?? 30_000
   async function call(path: string, init: RequestInit): Promise<AssistUsage> {
     const token = serviceToken(options.token)
+    const extra = hostedHeaders(options.hosted, false)
     let response: Response
     let body: string
     try {
@@ -463,6 +586,7 @@ export function httpAssistUsage(
           ...(init.body === undefined
             ? {}
             : { 'content-type': 'application/json' }),
+          ...extra,
         },
         signal: AbortSignal.timeout(timeoutMs),
       })
@@ -479,6 +603,11 @@ export function httpAssistUsage(
       // Read below as an answer outside the contract.
     }
     if (!response.ok) {
+      const refused =
+        options.hosted === undefined
+          ? null
+          : hostedRefusal(response.status, body)
+      if (refused !== null) throw refused
       const reason = (json as { error?: unknown } | null)?.error
       throw new AssistServiceError(
         `the assist service answered ${response.status}: ${oneLine(typeof reason === 'string' ? reason.slice(0, QUOTED_BODY) : body.slice(0, QUOTED_BODY))}`,
@@ -545,7 +674,9 @@ export function httpAssistOutcomes(
   return {
     async report(outcome) {
       const token = serviceToken(options.token)
+      const extra = hostedHeaders(options.hosted, true)
       let response: Response
+      let body: string
       try {
         response = await send(`${url}/v1/outcome`, {
           method: 'POST',
@@ -554,17 +685,23 @@ export function httpAssistOutcomes(
             'content-type': 'application/json',
             accept: 'application/json',
             authorization: `Bearer ${token}`,
+            ...extra,
           },
           body: JSON.stringify({ item: '', ...outcome }),
           signal: AbortSignal.timeout(timeoutMs),
         })
-        await readBody(response)
+        body = await readBody(response)
       } catch (error) {
         throw new AssistServiceError(
           `the assist service did not answer: ${oneLine((error as Error).message)}`
         )
       }
       if (response.ok || response.status === 404) return
+      const refused =
+        options.hosted === undefined
+          ? null
+          : hostedRefusal(response.status, body)
+      if (refused !== null) throw refused
       throw new AssistServiceError(
         `the assist service answered ${response.status} to an outcome`,
         response.status
