@@ -1,4 +1,5 @@
 import { LicenseNote } from '../license/LicenseNote.tsx'
+import { CliConnectionsPanel } from './CliConnectionsPanel.tsx'
 import { InvitationsPanel } from '../people/InvitationsPanel.tsx'
 import type { Me, PortalSource } from '../portal.ts'
 import { creditsLine, planDate, type AccountState } from './account.ts'
@@ -16,8 +17,8 @@ const numbers = new Intl.NumberFormat('en-US')
 
 /**
  * The account of the person in one place: the profile and the role, the
- * plan of the portal and its AI credits, and for an administrator the
- * pages that manage them.
+ * plan of the portal and its AI credits, the connections of the command
+ * line, and for an administrator the pages that manage them.
  */
 export function AccountView({
   portal,
@@ -134,6 +135,8 @@ export function AccountView({
           </p>
         )}
       </section>
+
+      <CliConnectionsPanel portal={portal} me={me} />
 
       {admin && <InvitationsPanel portal={portal} />}
     </div>

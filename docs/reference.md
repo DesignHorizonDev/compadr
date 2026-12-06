@@ -64,6 +64,20 @@ COMPADR_REPORTS_DIR=/tmp/reports yarn workspace @compadr/console dev
 
 When `compadr console` starts on a terminal, it prints one line on the standard error about the hosted portal: `Share these decisions with your team in a hosted portal: npx compadr portal`. No other command prints it. The line does not appear when the `CI` variable is set to a value other than empty, `0` or `false`, when the standard output or error is not a terminal, with `--json` or `--format json`, or with `--help` and `--version`. `COMPADR_NO_HINTS=1` turns it off.
 
+### Command line connections and CI tokens in the console
+
+The console shows two more panels when a portal that serves the routes below hosts it. The console alone, and a portal that answers 404 or a page on these routes, show neither panel. Each write carries the CSRF token of the session, as the other writes of the console do.
+
+| Route | Who | Answer |
+|---|---|---|
+| `GET /api/portal/cli-connections` | Any person signed in | `{ "connections": [{ "id", "machine", "createdAt", "lastUsedAt", "expiresAt", "login" }] }`: the connections of the person, or every connection of the portal for an administrator, with `login` |
+| `DELETE /api/portal/cli-connections/<id>` | The person of the connection, or an administrator | The connections, as `GET` gives them |
+| `GET /api/portal/ci-tokens` | An administrator | `{ "tokens": [{ "id", "name", "repositories", "createdBy", "createdAt", "expiresAt", "lastUsedAt", "revokedAt" }], "repositories": ["owner/name"] }`, where `repositories` lists the repositories that the portal serves |
+| `POST /api/portal/ci-tokens` | An administrator | Takes `{ "name", "repositories": ["owner/name"], "expiresInDays" }`, with 365 days at most, and gives the tokens as `GET` does, with the new token in `token` |
+| `DELETE /api/portal/ci-tokens/<id>` | An administrator | The tokens, as `GET` gives them |
+
+The Account view lists the command line connections: the machine, the last use and the expiry, with a Revoke button that asks for a confirmation. An administrator also sees the login and every connection of the portal. The Integrations view, for an administrator, lists the CI tokens and creates them for some of the repositories that the portal serves. It shows a new token once, as the line `COMPADR_TOKEN=…` to save as a secret of the CI, and never again. No answer of these routes carries a token, except the answer of its creation. The console leaves out an entry whose identifier or dates do not read.
+
 ## Hosted portal
 
 The hosted portal shares the decisions of a repository with its team. It is a commercial product of the hosted service, and its code is not in this repository.

@@ -47,4 +47,82 @@ describe('httpPortalSource', () => {
       await httpPortalSource(answer(404, 'application/json', '{}')).account()
     ).toBeNull()
   })
+
+  it('reads the connections and the CI tokens, or null when the portal does not serve them', async () => {
+    const connections = '{"connections":[]}'
+    expect(
+      await httpPortalSource(
+        answer(200, 'application/json', connections)
+      ).cliConnections()
+    ).toEqual({ connections: [] })
+    expect(
+      await httpPortalSource(
+        answer(404, 'application/json', '{}')
+      ).cliConnections()
+    ).toBeNull()
+    expect(
+      await httpPortalSource(
+        answer(200, 'text/html', '<!doctype html>')
+      ).ciTokens()
+    ).toBeNull()
+    await expect(
+      httpPortalSource(
+        answer(403, 'application/json', '{"error":"Administrators only."}')
+      ).ciTokens()
+    ).rejects.toThrow('Administrators only.')
+  })
+
+  it('repeats the token of the session on each write of the connections and the CI tokens', async () => {
+    document.cookie = 'compadr_csrf=session-token'
+    const requests: {
+      url: string
+      method: string
+      headers: Headers
+      body: unknown
+    }[] = []
+    const fetch = ((url: string, init: RequestInit = {}) => {
+      requests.push({
+        url,
+        method: init.method ?? 'GET',
+        headers: new Headers(init.headers),
+        body: init.body,
+      })
+      return Promise.resolve(
+        new Response('{"connections":[],"tokens":[],"repositories":[]}', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      )
+    }) as unknown as typeof globalThis.fetch
+    try {
+      const source = httpPortalSource(fetch)
+      await source.revokeCliConnection('a/b')
+      await source.createCiToken({
+        name: 'main',
+        repositories: ['acme/api'],
+        expiresInDays: 90,
+      })
+      await source.revokeCiToken('t1')
+      await source.ciTokens()
+    } finally {
+      document.cookie = 'compadr_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+    }
+    expect(requests.map(r => `${r.method} ${r.url}`)).toEqual([
+      'DELETE /api/portal/cli-connections/a%2Fb',
+      'POST /api/portal/ci-tokens',
+      'DELETE /api/portal/ci-tokens/t1',
+      'GET /api/portal/ci-tokens',
+    ])
+    expect(requests.map(r => r.headers.get('x-compadr-csrf'))).toEqual([
+      'session-token',
+      'session-token',
+      'session-token',
+      null,
+    ])
+    expect(JSON.parse(requests[1]?.body as string)).toEqual({
+      name: 'main',
+      repositories: ['acme/api'],
+      expiresInDays: 90,
+    })
+  })
 })
