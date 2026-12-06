@@ -10,7 +10,8 @@ import {
   type AssistUsageClient,
   type HostedTarget,
 } from '@compadr/assist'
-import { resolveConnection, sourceLabel } from './connection.ts'
+import { namedPortal, notConnectedReason, sourceLabel } from './connection.ts'
+import { OidcExchangeError, openConnection } from './github-oidc.ts'
 
 type Env = Record<string, string | undefined>
 
@@ -28,6 +29,7 @@ export interface CreditsContext {
   file: string
   platform?: NodeJS.Platform
   client?: UsageClientFactory
+  fetch?: typeof globalThis.fetch
   out: (line: string) => void
   err: (line: string) => void
 }
@@ -64,18 +66,27 @@ export async function creditsCommand(
   options: CreditsOptions
 ): Promise<number> {
   const { out, err } = context
-  const connection = resolveConnection({
-    env: context.env,
-    file: context.file,
-    platform: context.platform,
-    portal: options.portal,
-    assist: true,
-  })
+  const portal = namedPortal(context.env, options.portal)
+  let connection
+  try {
+    connection = await openConnection({
+      env: context.env,
+      file: context.file,
+      platform: context.platform,
+      portal: options.portal,
+      assist: true,
+      ...(context.fetch === undefined ? {} : { fetch: context.fetch }),
+    })
+  } catch (error) {
+    if (!(error instanceof OidcExchangeError)) throw error
+    err(`compadr credits: ${error.message}`)
+    return 1
+  }
   if (connection === undefined) {
     err(
-      options.portal === undefined
+      portal === undefined
         ? `compadr credits: ${NO_ASSIST_SERVICE}`
-        : `compadr credits: the portal ${options.portal} is not connected: run compadr auth login --portal ${options.portal}`
+        : `compadr credits: ${notConnectedReason(context.env, portal)}`
     )
     return 1
   }

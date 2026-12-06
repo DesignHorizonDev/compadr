@@ -2,14 +2,15 @@
 // line to a hosted portal. These are the only commands that contact the
 // routes /v1/cli of the service, and only when a person runs them.
 import {
-  checkedPortal,
   checkedToken,
   isBrowsableAddress,
-  resolveConnection,
+  namedPortal,
+  notConnectedReason,
   selectedHost,
   sourceLabel,
   type Connection,
 } from './connection.ts'
+import { OidcExchangeError, openConnection } from './github-oidc.ts'
 import {
   PERSON_TOKEN_PREFIX,
   ServiceAnswerError,
@@ -84,7 +85,7 @@ export async function authLogin(
   options: AuthOptions
 ): Promise<number> {
   const { out, err } = context
-  checkedPortal(options.portal)
+  const named = namedPortal(context.env, options.portal)
   const host = selectedHost(context.env, options.host)
   // A file that cannot be read stops the command before any request.
   const hosts = readHostsFile(context.file, context.platform)
@@ -171,9 +172,9 @@ export async function authLogin(
     }
     // The person chooses the portal in the browser: the token belongs to the
     // portal that the service names, whatever --portal said.
-    if (options.portal !== undefined && options.portal !== grant.portal) {
+    if (named !== undefined && named !== grant.portal) {
       err(
-        `compadr auth login: the token is for the portal ${grant.portal}, not ${options.portal}: it is saved for ${grant.portal}`
+        `compadr auth login: the token is for the portal ${grant.portal}, not ${named}: it is saved for ${grant.portal}`
       )
     }
     writeHostsFile(context.file, withPortal(hosts, host, grant.portal, entry))
@@ -202,13 +203,14 @@ export async function authLogout(
   const host = selectedHost(context.env, options.host)
   const hosts = readHostsFile(context.file, context.platform)
   const hostEntry = hostEntryOf(hosts, host)
-  const portal = selectPortal(hostEntry, checkedPortal(options.portal))
+  const named = namedPortal(context.env, options.portal)
+  const portal = selectPortal(hostEntry, named)
   const entry = portalEntryOf(hostEntry, portal)
   if (portal === undefined || entry === undefined) {
     err(
-      options.portal === undefined
+      named === undefined
         ? `compadr auth logout: no portal of ${host} is connected`
-        : `compadr auth logout: the portal ${options.portal} of ${host} is not connected`
+        : `compadr auth logout: the portal ${named} of ${host} is not connected`
     )
     return 1
   }
@@ -254,6 +256,8 @@ const IDENTITY_LABELS: [string, string][] = [
   ['portal', 'Portal'],
   ['portal_url', 'Portal address'],
   ['login', 'Login'],
+  ['role', 'Role'],
+  ['repository', 'Repository'],
   ['plan', 'Plan'],
   ['seat', 'Seat'],
   ['expires_at', 'Token expires'],
@@ -286,6 +290,24 @@ function savedFields(entry: PortalEntry): Omit<PortalEntry, 'token'> {
   }
 }
 
+/**
+ * What the connection knows of a field of whoami: the saved fields of
+ * hosts.json, or what the service gave for an OIDC token.
+ */
+function knownField(connection: Connection, key: string): unknown {
+  if (key === 'portal') return connection.portal
+  if (key === 'portal_url' && connection.portalUrl !== undefined) {
+    return connection.portalUrl
+  }
+  if (key === 'repository') return connection.repository
+  if (key === 'expires_at' && connection.expiresAt !== undefined) {
+    return connection.expiresAt
+  }
+  return connection.entry === undefined
+    ? undefined
+    : (savedFields(connection.entry) as Record<string, unknown>)[key]
+}
+
 function connectionLines(
   connection: Connection,
   out: (line: string) => void
@@ -302,26 +324,65 @@ export async function authStatus(
   const host = selectedHost(env, options.host)
   const assistVariables =
     isSet(env.COMPADR_ASSIST_URL) && isSet(env.COMPADR_ASSIST_TOKEN)
-  const connection = resolveConnection({
-    env,
-    file: context.file,
-    platform: context.platform,
-    portal: options.portal,
-    host: options.host,
-  })
+  const named = namedPortal(env, options.portal)
   const report = (value: Record<string, unknown>) =>
     out(
       JSON.stringify({ ...value, assist_variables: assistVariables }, null, 2)
     )
+  let connection
+  try {
+    // With GitHub Actions OIDC, the exchange itself proves the setup.
+    connection = await openConnection({
+      env,
+      file: context.file,
+      platform: context.platform,
+      portal: options.portal,
+      host: options.host,
+      ...(context.fetch === undefined ? {} : { fetch: context.fetch }),
+    })
+  } catch (error) {
+    if (!(error instanceof OidcExchangeError)) throw error
+    const { refusal } = error
+    if (options.json) {
+      report({
+        host,
+        connected: false,
+        source: 'github-oidc',
+        portal: named,
+        checked: refusal !== undefined,
+        accepted: false,
+        error: error.message,
+        ...(refusal === undefined
+          ? {}
+          : {
+              refusal: {
+                status: refusal.status,
+                ...(refusal.reason === undefined
+                  ? {}
+                  : { reason: refusal.reason }),
+                message: refusal.message,
+              },
+            }),
+      })
+      return 1
+    }
+    out(`Host: ${host}`)
+    out(`Source: ${sourceLabel('github-oidc')}`)
+    if (named !== undefined) out(`Portal: ${named}`)
+    err(`compadr auth status: ${error.message}`)
+    return 1
+  }
 
   if (connection === undefined) {
     if (options.json) {
       report({ host, connected: false, checked: false, accepted: false })
     } else {
       err(
-        options.portal === undefined
+        named === undefined
           ? `compadr auth status: no portal of ${host} is connected: run compadr auth login`
-          : `compadr auth status: the portal ${options.portal} of ${host} is not connected: run compadr auth login --portal ${options.portal}`
+          : env.GITHUB_ACTIONS === 'true'
+            ? `compadr auth status: ${notConnectedReason(env, named)}`
+            : `compadr auth status: the portal ${named} of ${host} is not connected: run compadr auth login --portal ${named}`
       )
       if (assistVariables) variableNotes(env, err)
     }
@@ -334,6 +395,12 @@ export async function authStatus(
     source: connection.source,
     ...(connection.file === undefined ? {} : { file: connection.file }),
     ...(connection.portal === undefined ? {} : { portal: connection.portal }),
+    ...(connection.repository === undefined
+      ? {}
+      : { repository: connection.repository }),
+    ...(connection.expiresAt === undefined
+      ? {}
+      : { expires_at: connection.expiresAt }),
     ...(connection.entry === undefined
       ? {}
       : { saved: savedFields(connection.entry) }),
@@ -412,12 +479,7 @@ export async function authStatus(
   connectionLines(connection, out)
   const known = new Set(IDENTITY_LABELS.map(([key]) => key))
   for (const [key, label] of IDENTITY_LABELS) {
-    const value =
-      identity[key] ??
-      (key === 'portal' ? connection.portal : undefined) ??
-      (connection.entry === undefined
-        ? undefined
-        : (savedFields(connection.entry) as Record<string, unknown>)[key])
+    const value = identity[key] ?? knownField(connection, key)
     if (value !== undefined && value !== null) {
       out(`${label}: ${display(value)}`)
     }

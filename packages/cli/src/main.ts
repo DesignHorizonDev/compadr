@@ -119,6 +119,7 @@ import {
 import { creditsCommand, type UsageClientFactory } from './credits-command.ts'
 import {
   checkedPortal,
+  namedPortal,
   ConnectionError,
   isBrowsableAddress,
   selectedHost,
@@ -189,7 +190,10 @@ export interface MainOptions {
   fetchLatest?: LatestVersionFetcher
   /** Current time in milliseconds, for `compadr update` and `compadr auth`. Tests replace it. */
   now?: () => number
-  /** Sends the requests of `compadr auth`. Tests give a fake service. */
+  /**
+   * Sends the requests of `compadr auth` and of the OIDC exchange in GitHub
+   * Actions. Tests give a fake service.
+   */
   fetch?: typeof globalThis.fetch
   /** Path of hosts.json, for `compadr auth`, `portal` and the AI. Tests replace it. */
   hostsFile?: string
@@ -321,10 +325,11 @@ With --semantic, the command also asks the assist service whether the change
 (--diff, or the commits since --base) breaks a decision in force. It sends
 nothing unless assist.semantic is true in compadr.yml, and never the paths
 of assist.exclude. The service and its token come from $COMPADR_ASSIST_URL
-with $COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the portal that
-\`compadr auth login\` connected (see compadr auth --help). Through the hosted
-service, the request also names the repository as owner/name, from
---repository or the origin remote. Each finding is a notice that cites the
+with $COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the OIDC token of
+GitHub Actions for the portal of --portal or $COMPADR_PORTAL, then the
+portal that \`compadr auth login\` connected (see compadr auth --help).
+Through the hosted service, the request also names the repository as
+owner/name, from --repository or the origin remote. Each finding is a notice that cites the
 rule: it never fails the check, and the exit code stays that of the
 deterministic check, also when the service refuses the request. With
 --comment, the command also writes the findings as the Markdown of a pull
@@ -342,8 +347,8 @@ Options:
                      outside the repository
   --findings <file>  With --semantic: write the findings as JSON there, for
                      the console, outside the repository
-  --portal <slug>    With --semantic: connected portal to use instead of the
-                     default one
+  --portal <slug>    With --semantic: portal to use instead of the default one
+                     (default: $COMPADR_PORTAL)
   --repository <owner/name>
                      With --semantic: repository that the hosted service
                      reads (default: from the origin remote on github.com)
@@ -360,7 +365,12 @@ Example, on the changes of the working tree:
 
 Example, with the semantic check in a pull request:
   npx compadr check . --base origin/\${{ github.base_ref }} --format github \\
-    --semantic --comment "$RUNNER_TEMP/compadr-comment.md"`
+    --semantic --comment "$RUNNER_TEMP/compadr-comment.md"
+
+In GitHub Actions, a job with the permission id-token: write and
+COMPADR_PORTAL set needs no secret: the command exchanges the OIDC token of
+the job for a short token of the portal. Without the permission, or in a
+pull request from a fork, the semantic check is skipped and says why."`
 
 const INDEX_USAGE = `Usage: compadr index <repository> [options]
 
@@ -584,7 +594,8 @@ that a new server answers at once on a commit already analysed.
 The semantic option of check_change_against_decisions and the assist option
 of propose_decision send the change to the assist service, when compadr.yml
 allows it. The service and its token come from $COMPADR_ASSIST_URL with
-$COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the portal that
+$COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the OIDC token of GitHub
+Actions for the portal of --portal or $COMPADR_PORTAL, then the portal that
 \`compadr auth login\` connected. Through the hosted service, the request
 also names the repository as owner/name.
 
@@ -594,8 +605,8 @@ Options:
   --cache-dir <dir>  Folder of the reports on disk, outside the repository
                      (default: $XDG_CACHE_HOME/compadr or ~/.cache/compadr)
   --no-cache         Keep the reports in memory only
-  --portal <slug>    Connected portal of the assist requests, instead of the
-                     default one
+  --portal <slug>    Portal of the assist requests, instead of the default
+                     one (default: $COMPADR_PORTAL)
   --repository <owner/name>
                      Repository that the hosted service reads (default:
                      from the origin remote on github.com)
@@ -654,7 +665,8 @@ Options:
   --request            Write the request as JSON and send nothing
   --url <url>          Address of the assist service, with the token of
                        $COMPADR_ASSIST_TOKEN (default: the order below)
-  --portal <slug>      Connected portal to use instead of the default one
+  --portal <slug>      Portal to use instead of the default one (default:
+                       $COMPADR_PORTAL)
   --repository <owner/name>
                        Repository that the hosted service reads (default:
                        from the origin remote on github.com)
@@ -663,7 +675,8 @@ Options:
   -h, --help           Show this help
 
 Without --url, the service and its token come from $COMPADR_ASSIST_URL with
-$COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the portal that
+$COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the OIDC token of GitHub
+Actions for the portal of --portal or $COMPADR_PORTAL, then the portal that
 \`compadr auth login\` connected. Through the hosted service, the request also
 names the repository as owner/name. Without any service, the command says
 that nothing was sent and exits with 0.
@@ -686,6 +699,7 @@ the address in hosts.json, then asks the operating system to open it.
 
 Options:
   --portal <slug>  Open this connected portal instead of the default one
+                   (default: $COMPADR_PORTAL)
   --trial          Open the page that starts the 30-day trial of Pro instead
   -h, --help       Show this help`
 
@@ -701,7 +715,8 @@ Commands:
            the login, the plan, the seat and the expiry
 
 Options:
-  --portal <slug>  Portal to use instead of the default one
+  --portal <slug>  Portal to use instead of the default one (default:
+                   $COMPADR_PORTAL)
   --host <url>     Address of the service (default: $COMPADR_HOST or
                    https://app.compadr.io)
   --json           status: write the result as JSON
@@ -709,15 +724,26 @@ Options:
 
 What each command sends:
   login    the short name of this machine, then the code of the device
-  status   the token, in the Authorization header
+  status   the token, in the Authorization header; with GitHub Actions
+           OIDC, first the OIDC token of the job and the name of the portal
   logout   the token, in the Authorization header
 
 The token is saved in $XDG_CONFIG_HOME/compadr/hosts.json
 (~/.config/compadr/hosts.json, %APPDATA%\\compadr\\hosts.json on Windows), with
 mode 600. The address and the token are read in this order:
 COMPADR_ASSIST_URL with COMPADR_ASSIST_TOKEN (for the assist requests),
-then COMPADR_TOKEN with COMPADR_HOST or https://app.compadr.io, then
-hosts.json. \`compadr auth status\` names the source it uses.
+then COMPADR_TOKEN with COMPADR_HOST or https://app.compadr.io, then the
+OIDC token of GitHub Actions, then hosts.json. \`compadr auth status\` names
+the source it uses.
+
+In GitHub Actions, when --portal or COMPADR_PORTAL names a portal and the job
+has the permission id-token: write, the commands ask GitHub for an OIDC
+token whose audience is the host, and exchange it with the service for a
+short token of that portal and of the repository of the workflow. The short
+token stays in memory for the command: it is never saved or printed.
+status then makes the exchange and shows the portal, the repository and the
+expiry. Without a named portal, the command line never asks for the OIDC
+token.
 
 status exits with 0 when the service accepts the token, and with 1
 otherwise, offline included.`
@@ -730,13 +756,16 @@ month to <n> credits, or removes the cap that an administrator set with
 none. The command sends the token only, and no data of a repository.
 
 The service and its token come from $COMPADR_ASSIST_URL with
-$COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the portal that
+$COMPADR_ASSIST_TOKEN, then $COMPADR_TOKEN, then the OIDC token of GitHub
+Actions for the portal of --portal or $COMPADR_PORTAL, then the portal that
 \`compadr auth login\` connected. Through the hosted service, only the
 administrators of the portal read and set the credits of the portal: the
-other members see the credits left with \`compadr auth status\`.
+other members see the credits left with \`compadr auth status\`. A token of
+a CI, OIDC included, is not an administrator: the service refuses it.
 
 Options:
-  --portal <slug>  Connected portal to use instead of the default one
+  --portal <slug>  Portal to use instead of the default one (default:
+                   $COMPADR_PORTAL)
   --json           Write the answer of the service as JSON
   -h, --help       Show this help
 
@@ -1947,7 +1976,7 @@ async function portal(
  * The address of the portal that hosts.json keeps, or the page that finds
  * the portal of a team. Only the file is read: nothing goes over the
  * network. A file that cannot be read gives the page, with a warning,
- * unless --portal named a portal.
+ * unless --portal or COMPADR_PORTAL named a portal.
  */
 function knownPortalUrl(
   env: Record<string, string | undefined>,
@@ -1957,15 +1986,16 @@ function knownPortalUrl(
   options: MainOptions
 ): string {
   const file = options.hostsFile ?? hostsFilePath(env, platform)
+  const named = namedPortal(env, portal)
   let address: string | undefined
   try {
     const host = selectedHost(env)
     const entry = hostEntryOf(readHostsFile(file, platform), host)
-    const slug = selectPortal(entry, checkedPortal(portal))
+    const slug = selectPortal(entry, named)
     address = portalEntryOf(entry, slug)?.portal_url
   } catch (error) {
     if (
-      portal !== undefined ||
+      named !== undefined ||
       !(error instanceof HostsFileError || error instanceof ConnectionError)
     ) {
       throw error
@@ -1973,9 +2003,9 @@ function knownPortalUrl(
     output.err(`compadr portal: ${error.message}`)
     return PORTAL_URL
   }
-  if (portal !== undefined && address === undefined) {
+  if (named !== undefined && address === undefined) {
     throw new ConnectionError(
-      `the portal ${portal} is not connected: run compadr auth login --portal ${portal}`
+      `the portal ${named} is not connected: run compadr auth login --portal ${named}`
     )
   }
   if (address === undefined) return PORTAL_URL
@@ -2588,6 +2618,7 @@ function assistAccessOf(
     ...connection,
     analysed: repository,
     run: options.run ?? runCommand,
+    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
   })
 }
 
@@ -2638,6 +2669,7 @@ async function credits(
       ...(options.usageClient === undefined
         ? {}
         : { client: options.usageClient }),
+      ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
       out: output.out,
       err: output.err,
     },

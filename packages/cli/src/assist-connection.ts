@@ -1,8 +1,9 @@
 // Where the commands that ask the assist service send their requests. They
 // follow the order of connection.ts: COMPADR_ASSIST_URL and
 // COMPADR_ASSIST_TOKEN name a service directly, and the requests go there as
-// before. COMPADR_TOKEN and hosts.json name the hosted service: the requests
-// then carry the token of the person and the repository as owner/name.
+// before. COMPADR_TOKEN, the OIDC token of GitHub Actions and hosts.json name
+// the hosted service: the requests then carry the token and the repository
+// as owner/name.
 //
 // Finding the service sends nothing. A command asks it only when a person or
 // an agent asks for the AI, and compadr.yml allows it.
@@ -13,9 +14,11 @@ import {
 } from '@compadr/assist'
 import {
   ConnectionError,
-  resolveConnection,
+  namedPortal,
+  notConnectedReason,
   type ConnectionSource,
 } from './connection.ts'
+import { openConnection } from './github-oidc.ts'
 import { HostsFileError } from './hosts.ts'
 import type { CommandRunner } from './publish.ts'
 
@@ -80,6 +83,7 @@ export interface AssistAccessOptions {
   /** Folder of the analysed repository, whose origin names the repository. */
   analysed: string
   run: CommandRunner
+  fetch?: typeof globalThis.fetch
 }
 
 export type AssistAccess =
@@ -97,20 +101,24 @@ export type AssistAccess =
 
 /**
  * The service of the assist requests, from the order of the connection. A
- * hosts.json that cannot be read, a --portal that is not connected and a
- * repository that cannot be named give a reason, and nothing is sent.
+ * hosts.json that cannot be read, a named portal that is not connected, an
+ * OIDC exchange that fails and a repository that cannot be named give a
+ * reason, and nothing is sent to the assist service.
  */
 export async function assistAccess(
   options: AssistAccessOptions
 ): Promise<AssistAccess> {
   let connection
+  let portal
   try {
-    connection = resolveConnection({
+    portal = namedPortal(options.env, options.portal)
+    connection = await openConnection({
       env: options.env,
       file: options.file,
       platform: options.platform,
       portal: options.portal,
       assist: true,
+      ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     })
   } catch (error) {
     if (error instanceof ConnectionError || error instanceof HostsFileError) {
@@ -121,16 +129,35 @@ export async function assistAccess(
   if (connection === undefined) {
     return {
       ok: false,
-      configured: options.portal !== undefined,
+      configured: portal !== undefined,
       reason:
-        options.portal === undefined
+        portal === undefined
           ? NO_ASSIST_SERVICE
-          : `the portal ${options.portal} is not connected: run compadr auth login --portal ${options.portal}`,
+          : notConnectedReason(options.env, portal),
     }
   }
   const { source, url, token } = connection
   if (source === 'assist-variables') {
     return { ok: true, source, target: { url, token } }
+  }
+  if (connection.repository !== undefined) {
+    // The short token of an OIDC token serves one repository only. GitHub
+    // reads the names without case.
+    if (
+      options.repository !== undefined &&
+      options.repository.toLowerCase() !== connection.repository.toLowerCase()
+    ) {
+      return {
+        ok: false,
+        configured: true,
+        reason: `the OIDC token of the workflow serves ${connection.repository}, not ${options.repository}`,
+      }
+    }
+    return {
+      ok: true,
+      source,
+      target: { url, token, hosted: { repository: connection.repository } },
+    }
   }
   let repository = options.repository
   if (repository === undefined) {
