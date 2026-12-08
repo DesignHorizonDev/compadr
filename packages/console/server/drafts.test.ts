@@ -560,6 +560,19 @@ describe('the drafts of the console server', () => {
     expect((await fetch(`${url}/api/drafts/${id}/checks`)).status).toBe(405)
     expect((await fetch(`${url}/api/drafts/unknown`)).status).toBe(404)
   })
+
+  it('refuses a first record in a folder that holds one, and an unknown kind', async () => {
+    const held = await post(`/api/drafts/${id}/init`, { kind: 'template' })
+    expect(held.status).toBe(400)
+    expect(((await held.json()) as { error: string }).error).toMatch(
+      /already holds 1 decision record/
+    )
+    const unknown = await post(`/api/drafts/${id}/init`, { kind: 'other' })
+    expect(unknown.status).toBe(400)
+    expect(await unknown.json()).toEqual({
+      error: 'kind must be template or classic',
+    })
+  })
 })
 
 describe('compadr-console --no-draft', () => {
