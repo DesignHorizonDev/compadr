@@ -20,6 +20,8 @@ export const NEXT_STEP_KINDS = {
   reportPending: 'report-pending',
   /** The last computation of the report failed. */
   reportFailed: 'report-failed',
+  /** The server does not read the repository, for the reason in `data.reason`. */
+  repositoryUnserved: 'repository-unserved',
   /** Reserved: documents of the repository look like decision records. */
   candidateDocuments: 'candidate-documents',
   /** The folder of the decision records holds no record. */

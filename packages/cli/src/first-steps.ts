@@ -75,7 +75,7 @@ export function stepLine(step: NextStep, list: NextStepList): string | null {
     case NEXT_STEP_KINDS.acceptProposed:
       return `${name} has ${plural(count('proposed'), 'proposed decision')} that wait${count('proposed') === 1 ? 's' : ''} for acceptance, from ${decision}.`
     case NEXT_STEP_KINDS.readCoverage:
-      return `${count('covered')} of ${plural(count('zones'), 'zone')} of ${name} are covered. compadr coverage lists the zones without a decision.`
+      return `${count('covered')} of ${plural(count('zones'), 'zone')} of ${name} ${count('zones') === 1 ? 'is' : 'are'} covered. compadr coverage lists the zones without a decision.`
     case NEXT_STEP_KINDS.addCheckToCi:
       return `Run compadr check in the CI of ${name}, so that a pull request fails when it breaks a decision.`
     default:

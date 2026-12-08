@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { NextStepList } from '@compadr/format'
 import type { PortalOverview, PortalSource, QueueRow } from '../portal.ts'
 import { OverviewView } from './OverviewView.tsx'
 import { fakePortal } from '../testing/portal.ts'
@@ -67,12 +68,48 @@ const QUEUE: QueueRow[] = [
   }),
 ]
 
+function stepList(name: string, steps: NextStepList['steps']): NextStepList {
+  return {
+    schemaVersion: 1,
+    repository: {
+      name,
+      ref: 'main',
+      commit: '4f1c2a9e0000000000000000000000000000000',
+      decisionsDir: 'docs/adr',
+    },
+    steps,
+  }
+}
+
+const STEPS: Record<string, NextStepList> = {
+  api: stepList('billing-api', [
+    {
+      kind: 'fix-broken',
+      target: { kind: 'repository' },
+      method: 'automatic',
+      verification: 'no-broken-signal',
+      data: { broken: 3 },
+    },
+    {
+      kind: 'accept-proposed',
+      target: { kind: 'decision', number: 11 },
+      method: 'automatic',
+      verification: 'no-proposed-decision',
+      data: { proposed: 2 },
+    },
+  ]),
+  web: stepList('billing-web', []),
+}
+
 function renderView(
   portal: PortalSource = fakePortal({
     overview: () => Promise.resolve(OVERVIEW),
     queue: () => Promise.resolve({ rows: QUEUE }),
   }),
-  overview: PortalOverview = OVERVIEW
+  overview: PortalOverview = OVERVIEW,
+  loadSteps: (reportId: string) => Promise<NextStepList | null> = id =>
+    Promise.resolve(STEPS[id] ?? null),
+  onOpenStep?: (reportId: string, action: unknown) => void
 ) {
   const onOpenRepository = vi.fn()
   const onOpenDecision = vi.fn()
@@ -82,6 +119,8 @@ function renderView(
       portal={portal}
       onOpenRepository={onOpenRepository}
       onOpenDecision={onOpenDecision}
+      onOpenStep={onOpenStep}
+      loadSteps={loadSteps}
     />
   )
   return { user: userEvent.setup(), onOpenRepository, onOpenDecision }
@@ -207,5 +246,152 @@ describe('OverviewView reload', () => {
     await screen.findByText('src/gone.ts')
     rerender(<OverviewView overview={{ ...OVERVIEW }} {...props} />)
     await vi.waitFor(() => expect(queue).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('OverviewView next steps', () => {
+  const section = () => screen.getByRole('region', { name: 'Next steps' })
+
+  it('gives each repository its card of steps, and a card to a report that cannot be read', async () => {
+    renderView()
+    const card = (name: string) =>
+      within(section()).getByRole('region', { name })
+    expect(
+      await within(card('billing-api')).findByText(
+        /billing-api has 3 broken signals\./
+      )
+    ).toBeTruthy()
+    expect(
+      within(card('billing-api'))
+        .getAllByRole('listitem')
+        .map(item => item.textContent)
+    ).toEqual([
+      'billing-api has 3 broken signals. Each one marks a decision that no longer matches the code. Open Drift',
+      'billing-api has 2 proposed decisions that wait for acceptance. Open ADR 0011',
+    ])
+    expect(
+      await within(card('billing-web')).findByText(
+        'billing-web has no broken signal and no signal to review.'
+      )
+    ).toBeTruthy()
+    expect(card('docs').textContent).toContain(
+      'The report of docs cannot be read, so Compadr cannot give its steps: no report'
+    )
+  })
+
+  it('opens the decision or the view that a step names', async () => {
+    const { user, onOpenDecision, onOpenRepository } = renderView()
+    await user.click(
+      await within(section()).findByRole('button', { name: 'Open ADR 0011' })
+    )
+    expect(onOpenDecision).toHaveBeenCalledWith('api', 11)
+    await user.click(
+      within(section()).getByRole('button', { name: 'Open Drift' })
+    )
+    expect(onOpenRepository).toHaveBeenCalledWith('api')
+  })
+
+  it('gives the view to the console when it opens any view', async () => {
+    const onOpenStep = vi.fn()
+    const { user } = renderView(undefined, undefined, undefined, onOpenStep)
+    await user.click(
+      await within(section()).findByRole('button', { name: 'Open Drift' })
+    )
+    expect(onOpenStep).toHaveBeenCalledWith('api', {
+      view: 'drift',
+      label: 'Open Drift',
+    })
+  })
+
+  it('shows a report in computation alone, as a status', async () => {
+    renderView(undefined, undefined, id =>
+      Promise.resolve(
+        id === 'api'
+          ? stepList('billing-api', [
+              {
+                kind: 'report-pending',
+                target: { kind: 'repository' },
+                method: 'automatic',
+                verification: 'report-ready',
+                data: {},
+              },
+              ...STEPS.api!.steps,
+            ])
+          : STEPS[id]!
+      )
+    )
+    const pending = await within(section()).findByRole('status')
+    // The live region sits inside a list item of the list of steps.
+    expect(pending.parentElement?.tagName).toBe('LI')
+    expect(pending.textContent).toBe(
+      'Computing Compadr is computing the report of billing-api. The steps appear once the report is ready.'
+    )
+    expect(within(section()).queryByText(/broken signals/)).toBeNull()
+  })
+
+  it('says when the steps cannot be loaded, or when the server gives none', async () => {
+    renderView(undefined, undefined, id =>
+      id === 'api' ? Promise.reject(new Error('down')) : Promise.resolve(null)
+    )
+    expect(
+      await within(section()).findByText(
+        'The steps of billing-api cannot be loaded: down'
+      )
+    ).toBeTruthy()
+    expect(
+      await within(section()).findByText(
+        'The server does not give the steps of billing-web.'
+      )
+    ).toBeTruthy()
+  })
+
+  it('reads the steps that the overview carries, without asking the route', async () => {
+    const loadSteps = vi.fn(() => Promise.resolve(null))
+    renderView(
+      undefined,
+      {
+        ...OVERVIEW,
+        repositories: [
+          {
+            ...OVERVIEW.repositories[0]!,
+            steps: [
+              {
+                kind: 'repository-unserved',
+                target: { kind: 'repository' },
+                method: 'automatic',
+                verification: 'repository-served',
+                data: { reason: 'size', message: 'Ask an administrator.' },
+              },
+            ],
+          },
+          OVERVIEW.repositories[1]!,
+        ],
+      },
+      loadSteps
+    )
+    const unserved = await within(section()).findByRole('status')
+    expect(unserved.textContent).toBe(
+      'Not read The server does not read billing-api, so Compadr gives no step for it.Ask an administrator.'
+    )
+    expect(loadSteps).toHaveBeenCalledTimes(1)
+    expect(loadSteps).toHaveBeenCalledWith('web')
+  })
+})
+
+describe('OverviewView decisions in force', () => {
+  it('counts the accepted decisions when the server gives them', () => {
+    renderView(undefined, {
+      ...OVERVIEW,
+      repositories: [
+        {
+          ...OVERVIEW.repositories[0]!,
+          decisions: { total: 12, inForce: 10, proposed: 2, accepted: 8 },
+        },
+      ],
+    })
+    const line = screen
+      .getByRole('button', { name: 'billing-api' })
+      .closest('tr')!
+    expect(line.textContent).toContain('8 in force · 2 proposed')
   })
 })
