@@ -22,7 +22,7 @@ import {
   findingsInFolder,
   recommendationInFolder,
 } from '../dev/reports-api.ts'
-import { consoleDraftDecision } from './draft-decision.ts'
+import { consoleDraftDecision, keptDrafts } from './draft-decision.ts'
 import { consolePlain } from './plain.ts'
 import { repositoryReports } from './repository-reports.ts'
 
@@ -377,6 +377,15 @@ export async function runConsole(
           async draft(id, actor) {
             const source = await reports.branchSource(id)
             return source && drafting.draft(source, actor)
+          },
+          async keptAll(id) {
+            const branches = await reports.keptDraftSources(id)
+            return (
+              branches &&
+              keptDrafts(drafting, branches, message =>
+                output.err(`compadr-console: ${message}`)
+              )
+            )
           },
         }
         output.err(

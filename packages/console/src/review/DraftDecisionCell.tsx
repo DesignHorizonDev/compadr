@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { DraftDecisionOutcome, DraftDecisionSource } from '../assist.ts'
+import {
+  keptOutcome,
+  type DraftDecisionOutcome,
+  type DraftDecisionSource,
+  type KeptDraft,
+  type KeptOutcome,
+} from '../assist.ts'
 import { decisionLabel, formatDate } from '../drift/signals.ts'
 
 type State =
@@ -14,37 +20,54 @@ type State =
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
 
+/** The state that the page shows for what the server keeps. */
+function shownOf(value: KeptOutcome): State {
+  return value === null
+    ? { state: 'none' }
+    : value === 'excluded'
+      ? { state: 'excluded' }
+      : 'waiting' in value
+        ? { state: 'waiting', reason: value.waiting }
+        : { state: 'ready', value }
+}
+
+/** The state of a branch from the list of the page, before any request. */
+function initialOf(kept: KeptDraft | undefined): State {
+  if (kept === undefined) return { state: 'loading' }
+  try {
+    return shownOf(keptOutcome(kept))
+  } catch (error) {
+    return { state: 'error', message: message(error), kept: true }
+  }
+}
+
 /**
  * The record that the assist service drafts from the change of a branch. An
  * outcome already kept for the commit of the branch shows at once. Otherwise
  * a person asks for one: each draft costs. A person reviews the record in the
  * local draft before publishing it.
+ *
+ * With `kept`, the page read what the server keeps for every branch at once,
+ * and the cell asks nothing. Without it, the cell asks for its branch.
  */
 export function DraftDecisionCell({
   source,
   reportId,
   branch,
+  kept,
 }: {
   source: DraftDecisionSource
   reportId: string
   branch: string
+  kept?: KeptDraft
 }) {
-  const [shown, setShown] = useState<State>({ state: 'loading' })
+  const [shown, setShown] = useState<State>(() => initialOf(kept))
 
   useEffect(() => {
+    if (kept !== undefined) return
     let active = true
     source.cached(reportId).then(
-      value =>
-        active &&
-        setShown(
-          value === null
-            ? { state: 'none' }
-            : value === 'excluded'
-              ? { state: 'excluded' }
-              : 'waiting' in value
-                ? { state: 'waiting', reason: value.waiting }
-                : { state: 'ready', value }
-        ),
+      value => active && setShown(shownOf(value)),
       (error: unknown) =>
         active &&
         setShown({ state: 'error', message: message(error), kept: true })
@@ -52,7 +75,7 @@ export function DraftDecisionCell({
     return () => {
       active = false
     }
-  }, [source, reportId])
+  }, [source, reportId, kept])
 
   const ask = () => {
     setShown({ state: 'asking' })

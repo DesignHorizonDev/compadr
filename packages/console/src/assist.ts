@@ -15,6 +15,11 @@
 // - `POST /api/assist/:id/draft` gives that outcome, and otherwise sends the
 //   change to the service, which drafts a record. The record goes into a new
 //   local draft that starts at the tip of the branch. Each draft costs.
+// - `GET /api/assist/drafts?report=:id` gives what `GET /api/assist/:id/draft`
+//   gives, for every branch of repository report `:id` that changes the code
+//   without proposing a record, in one answer. It reads no report of a
+//   branch. A server older than this route answers 404, and the page then
+//   asks once per branch.
 //
 // `GET /api/assist` says which of the two the server offers. A server
 // without the service answers 404 on every route, and the pages show no
@@ -23,6 +28,7 @@ import { AssistSuggestionSchema, type PlainSuggestion } from '@compadr/format'
 import { csrfHeaders } from './csrf.ts'
 
 export const ASSIST_API = '/api/assist'
+export const KEPT_DRAFTS_API = `${ASSIST_API}/drafts`
 
 /** What the server offers, as `GET /api/assist` says it. */
 export interface AssistAvailability {
@@ -75,6 +81,39 @@ export interface DraftDecisionOutcome {
       }
 }
 
+/**
+ * What `GET /api/assist/drafts` gives for one branch: the outcome kept,
+ * nothing kept, a change whose files never leave, a draft that waits for
+ * review, or the error of its read.
+ */
+export type KeptDraft = { reportId: string } & (
+  | { state: 'kept'; outcome: DraftDecisionOutcome }
+  | { state: 'none' }
+  | { state: 'excluded' }
+  | { state: 'waiting'; reason: string }
+  | { state: 'error'; error: string }
+)
+
+/** What the page shows for a branch before a person asks for a draft. */
+export type KeptOutcome =
+  DraftDecisionOutcome | null | 'excluded' | { waiting: string }
+
+/** The value that `cached` gives for a state of the list. */
+export function keptOutcome(kept: KeptDraft): KeptOutcome {
+  switch (kept.state) {
+    case 'kept':
+      return kept.outcome
+    case 'none':
+      return null
+    case 'excluded':
+      return 'excluded'
+    case 'waiting':
+      return { waiting: kept.reason }
+    case 'error':
+      throw new Error(kept.error)
+  }
+}
+
 export interface DraftDecisionSource {
   /** Whether the server drafts records from the change of a branch. */
   available(): Promise<boolean>
@@ -83,9 +122,13 @@ export interface DraftDecisionSource {
    * every file of the change stays in the repository, or `waiting` with the
    * reason when the draft of the branch waits for review.
    */
-  cached(
-    reportId: string
-  ): Promise<DraftDecisionOutcome | null | 'excluded' | { waiting: string }>
+  cached(reportId: string): Promise<KeptOutcome>
+  /**
+   * What `cached` gives for every branch of repository report
+   * `baseReportId`, in one read, by branch report. Null when the server
+   * does not offer the list: the page then asks `cached` for each branch.
+   */
+  keptAll?(baseReportId: string): Promise<Map<string, KeptDraft> | null>
   /** The outcome kept, or a new draft. Each new draft costs. */
   draft(reportId: string): Promise<DraftDecisionOutcome>
 }
@@ -159,6 +202,17 @@ export function httpDraftDecisionSource(
       }
       if (!response.ok) throw await failure(response, url)
       return (await response.json()) as DraftDecisionOutcome
+    },
+    async keptAll(baseReportId) {
+      const url = `${KEPT_DRAFTS_API}?report=${encodeURIComponent(baseReportId)}`
+      const response = await fetch(url, {
+        headers: { accept: 'application/json' },
+      })
+      // A server older than the list.
+      if (response.status === 404) return null
+      if (!response.ok) throw await failure(response, url)
+      const { branches } = (await response.json()) as { branches: KeptDraft[] }
+      return new Map(branches.map(kept => [kept.reportId, kept]))
     },
     async draft(id) {
       const url = route(id)

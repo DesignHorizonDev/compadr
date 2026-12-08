@@ -40,9 +40,9 @@ import {
   type ProposedRecord,
 } from '@compadr/engine'
 import { ASSIST_SCHEMA_VERSION } from '@compadr/format'
-import type { DraftDecisionOutcome } from '../src/assist.ts'
+import type { DraftDecisionOutcome, KeptDraft } from '../src/assist.ts'
 import type { ConsoleDrafts, DraftActor } from './drafts.ts'
-import type { BranchSource } from './repository-reports.ts'
+import type { BranchSource, KeptDraftSource } from './repository-reports.ts'
 
 /** A change that cannot be drafted, such as a branch without change. */
 export class DraftDecisionRequestError extends Error {}
@@ -86,8 +86,11 @@ export interface DraftDecisionOptions {
 }
 
 export interface ConsoleDraftDecision {
-  /** The outcome kept for the branch at its commit, or undefined. */
-  cached(source: BranchSource): Promise<DraftDecisionOutcome | undefined>
+  /**
+   * The outcome kept for the branch at its commit, or undefined. It needs
+   * the settings of the branch, not its report.
+   */
+  cached(source: KeptDraftSource): Promise<DraftDecisionOutcome | undefined>
   /** The outcome kept, or a new draft from the service. */
   draft(source: BranchSource, actor?: DraftActor): Promise<DraftDecisionOutcome>
   /**
@@ -123,7 +126,7 @@ function localDay(date: Date): string {
  * The key of an outcome: the service, the repository and the change. A new
  * commit on the branch, or on the reference it leaves, asks again.
  */
-function keyOf(service: string, source: BranchSource): string {
+function keyOf(service: string, source: KeptDraftSource): string {
   const { name, adrDir } = source.report.repository
   return createHash('sha256')
     .update(
@@ -245,7 +248,7 @@ export function consoleDraftDecision(
    */
   async function known(
     key: string,
-    source: BranchSource
+    source: KeptDraftSource
   ): Promise<DraftDecisionOutcome | undefined> {
     const found = kept.get(key) ?? fromDisk(key)
     if (found === undefined) return undefined
@@ -270,7 +273,7 @@ export function consoleDraftDecision(
 
   /** The change of the branch that may leave the machine. */
   async function changeOf(
-    source: BranchSource
+    source: KeptDraftSource
   ): Promise<{ diff: string; excluded: string[] }> {
     const { report } = source
     // Without the settings, nothing says what may leave: nothing leaves.
@@ -299,7 +302,7 @@ export function consoleDraftDecision(
   }
 
   /** Refuses a branch whose draft exists already, before anything costs. */
-  async function checkNoDraft(source: BranchSource): Promise<void> {
+  async function checkNoDraft(source: KeptDraftSource): Promise<void> {
     const name = draftNameOf(source.branch)
     const state = await options.drafts.state(source.repositoryId, name)
     if (state?.reportId != null) {
@@ -448,4 +451,49 @@ export function consoleDraftDecision(
       }
     },
   }
+}
+
+/** Branches read at once by `keptDrafts`. */
+const KEPT_AT_ONCE = 4
+
+/**
+ * What the page shows for each branch without a proposed decision, before a
+ * person asks for a draft: the outcome kept, nothing, a change that never
+ * leaves, or a draft that waits for review. It reads no report of a branch.
+ * A branch that cannot be read gets its error, and the others their state.
+ */
+export async function keptDrafts(
+  drafting: Pick<ConsoleDraftDecision, 'cached'>,
+  branches: readonly { reportId: string; source: KeptDraftSource }[],
+  warn: (message: string) => void = () => {}
+): Promise<KeptDraft[]> {
+  const states: KeptDraft[] = []
+  let next = 0
+  async function work() {
+    while (next < branches.length) {
+      const index = next++
+      const { reportId, source } = branches[index]!
+      try {
+        const outcome = await drafting.cached(source)
+        states[index] =
+          outcome === undefined
+            ? { reportId, state: 'none' }
+            : { reportId, state: 'kept', outcome }
+      } catch (error) {
+        const message = (error as Error).message
+        if (error instanceof DraftDecisionExcludedError) {
+          states[index] = { reportId, state: 'excluded' }
+        } else if (error instanceof DraftDecisionExistsError) {
+          states[index] = { reportId, state: 'waiting', reason: message }
+        } else {
+          warn(message)
+          states[index] = { reportId, state: 'error', error: message }
+        }
+      }
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(KEPT_AT_ONCE, branches.length) }, work)
+  )
+  return states
 }

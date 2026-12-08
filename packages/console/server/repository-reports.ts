@@ -5,7 +5,11 @@
 // on disk replaces the computation. The branches that propose decisions get
 // a report of their own, computed when the console asks for it.
 import { runGit } from '@compadr/engine'
-import type { DriftReport } from '@compadr/format'
+import {
+  COMPADR_CONFIG,
+  parseCompadrConfig,
+  type DriftReport,
+} from '@compadr/format'
 import { ReportCache, type ReportOptions } from '@compadr/mcp'
 import type { ReportFolder } from '../dev/reports-api.ts'
 import { summarize, type ReportList } from '../src/reports.ts'
@@ -59,6 +63,16 @@ export interface BranchSource {
   report: DriftReport
 }
 
+/**
+ * A branch under review without its report: what the outcome kept for its
+ * change needs. The name and the ADR folder come from the report of the
+ * repository, and the settings of the assist service from `compadr.yml` at
+ * the commit of the branch, as its report would give them.
+ */
+export type KeptDraftSource = Omit<BranchSource, 'report'> & {
+  report: Pick<DriftReport, 'repository' | 'assist'>
+}
+
 export interface RepositoryReports extends ReportFolder {
   /**
    * Starts every computation, with the lookup of the pull requests, so that
@@ -75,6 +89,14 @@ export interface RepositoryReports extends ReportFolder {
    * still ahead of it. Undefined for another report.
    */
   branchSource(id: string): Promise<BranchSource | undefined>
+  /**
+   * The branches of the repository of report `id` that change the code
+   * without proposing a record, as the last list of reviews found them,
+   * without their reports. Undefined for a report that is not a repository.
+   */
+  keptDraftSources(
+    id: string
+  ): Promise<{ reportId: string; source: KeptDraftSource }[] | undefined>
   /** The local drafts of the repositories, unless the server has none. */
   drafts: ConsoleDrafts | null
   /**
@@ -170,6 +192,8 @@ export function repositoryReports(
       name: string
       commit: string
       from: string
+      /** Whether the branch proposes a record. */
+      proposes: boolean
     }
   >()
 
@@ -235,6 +259,7 @@ export function repositoryReports(
             name: branch.name,
             commit: branch.commit,
             from,
+            proposes: proposed.length > 0,
           })
           const summary = {
             reportId,
@@ -312,6 +337,47 @@ export function repositoryReports(
         from: now.from,
         report,
       }
+    },
+    async keptDraftSources(id) {
+      const repository = repositories.find(r => r.id === id)
+      if (repository === undefined) return undefined
+      // The report of the repository, as a page reads it: a portal that
+      // computes its reports outside the event loop replaces `get`.
+      const report = await this.get(id)
+      if (report === undefined) return undefined
+      const ofRepository = () =>
+        [...branchFound].filter(([, b]) => b.repository === repository)
+      // A page asks the list of reviews first; a server that restarted
+      // since looks the branches up once.
+      if (ofRepository().length === 0) await reviews(repository)
+      const { adrDir } = report.repository
+      const path = repository.options.repository
+      return Promise.all(
+        ofRepository()
+          .filter(([, b]) => !b.proposes)
+          .map(async ([reportId, b]) => {
+            // A branch without compadr.yml has the default settings, as its
+            // report would. A read that fails gives them too: the page then
+            // shows the button, and the draft itself reads the report of the
+            // branch before anything leaves the machine.
+            const config = await runGit(path, 'show', [
+              `${b.commit}:${adrDir}/${COMPADR_CONFIG}`,
+            ]).catch(() => '')
+            const source: KeptDraftSource = {
+              repositoryId: repository.id,
+              repository: path,
+              adrDir: repository.options.adrDir,
+              branch: b.name,
+              commit: b.commit,
+              from: b.from,
+              report: {
+                repository: { ...report.repository, commit: b.commit },
+                assist: parseCompadrConfig(config).assist,
+              },
+            }
+            return { reportId, source }
+          })
+      )
     },
     async recordSource(id) {
       if (drafts?.isDraftReport(id)) return undefined

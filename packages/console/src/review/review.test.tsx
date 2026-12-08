@@ -2,7 +2,11 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { CodeReference, Decision, DriftReport } from '@compadr/format'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { DraftDecisionOutcome, DraftDecisionSource } from '../assist.ts'
+import type {
+  DraftDecisionOutcome,
+  DraftDecisionSource,
+  KeptDraft,
+} from '../assist.ts'
 import type { ReportSource } from '../reports.ts'
 import type { BranchChange, ReviewSource, ReviewSummary } from '../reviews.ts'
 import { makeDecision, makeReport } from '../testing/report.ts'
@@ -166,6 +170,44 @@ describe('ReviewsView', () => {
     ).toBeTruthy()
   })
 
+  it('links the decisions proposed on the reference to the page Decisions', async () => {
+    const base = makeReport(
+      { ref: 'main' },
+      {
+        decisions: [
+          makeDecision(35, { title: 'Exports', status: 'proposed' }),
+          makeDecision(38, { title: 'Imports', status: 'proposed' }),
+          makeDecision(40, { title: 'Accounts' }),
+        ],
+      }
+    )
+    render(
+      <ReviewsView
+        reviews={{
+          list: () => Promise.resolve({ reviews: [], changes: [] }),
+        }}
+        reports={{
+          list: () => Promise.resolve([]),
+          get: id =>
+            id === 'app'
+              ? Promise.resolve(base)
+              : Promise.reject(new Error('unknown')),
+        }}
+        baseReportId="app"
+      />
+    )
+    const link = await screen.findByRole('link', {
+      name: 'See them on the page Decisions',
+    })
+    expect(link.getAttribute('href')).toMatch(/^\/decisions(\?|$)/)
+    expect(link.parentElement?.textContent).toContain(
+      '2 decisions of main have the status “proposed”.'
+    )
+    expect(
+      screen.getByText(/No branch adds or changes a decision/)
+    ).toBeTruthy()
+  })
+
   it('explains where the reviews come from without the console server', async () => {
     render(
       <ReviewsView
@@ -285,6 +327,105 @@ describe('ReviewsView', () => {
       expect(
         screen.queryByRole('button', { name: /Draft a decision/ })
       ).toBeNull()
+    })
+
+    const never = (): never => {
+      throw new Error('the page asked a branch')
+    }
+
+    it('reads what is kept for every branch at once, and asks no branch', async () => {
+      const lists: string[] = []
+      const drafting: DraftDecisionSource = {
+        available: () => Promise.resolve(true),
+        cached: never,
+        keptAll: base => {
+          lists.push(base)
+          return Promise.resolve(
+            new Map<string, KeptDraft>([
+              [
+                'app--feat-receipts',
+                { reportId: 'app--feat-receipts', state: 'kept', outcome },
+              ],
+              [
+                'app--fix-secret',
+                { reportId: 'app--fix-secret', state: 'excluded' },
+              ],
+            ])
+          )
+        },
+        draft: never,
+      }
+      render(
+        <ReviewsView
+          reviews={withChanges}
+          reports={reports}
+          baseReportId="app"
+          drafting={drafting}
+        />
+      )
+      const section = await screen.findByRole('region', {
+        name: 'Branches without a proposed decision',
+      })
+      expect(
+        await within(section).findByText(/is proposed in the local draft/)
+      ).toBeTruthy()
+      expect(
+        within(section).getByText(/Every file of the change stays/)
+      ).toBeTruthy()
+      expect(
+        within(section).queryByRole('button', { name: /Draft a decision/ })
+      ).toBeNull()
+      expect(lists).toEqual(['app'])
+    })
+
+    it('asks each branch when the server has no list', async () => {
+      const asked: string[] = []
+      const drafting: DraftDecisionSource = {
+        available: () => Promise.resolve(true),
+        cached: id => {
+          asked.push(id)
+          return Promise.resolve(null)
+        },
+        keptAll: () => Promise.resolve(null),
+        draft: never,
+      }
+      render(
+        <ReviewsView
+          reviews={withChanges}
+          reports={reports}
+          baseReportId="app"
+          drafting={drafting}
+        />
+      )
+      expect(
+        await screen.findAllByRole('button', { name: /Draft a decision/ })
+      ).toHaveLength(2)
+      expect(asked.sort()).toEqual(['app--feat-receipts', 'app--fix-secret'])
+    })
+
+    it('shows the failure of the list in each branch, without asking each one', async () => {
+      const drafting: DraftDecisionSource = {
+        available: () => Promise.resolve(true),
+        cached: never,
+        keptAll: () => Promise.reject(new Error('git failed')),
+        draft: never,
+      }
+      render(
+        <ReviewsView
+          reviews={withChanges}
+          reports={reports}
+          baseReportId="app"
+          drafting={drafting}
+        />
+      )
+      expect(
+        await screen.findAllByText(
+          'The outcome kept cannot be read: git failed'
+        )
+      ).toHaveLength(2)
+      expect(
+        screen.getAllByRole('button', { name: /Draft a decision/ })
+      ).toHaveLength(2)
     })
 
     it('shows no section without the drafting of the server', async () => {
