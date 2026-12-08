@@ -85,6 +85,35 @@ export interface ValidateRulesRequest {
   draft?: string
 }
 
+/**
+ * Who adds a correction to a draft: a person, in a page or on the command
+ * line; the assist service; or an agent, through the MCP server.
+ */
+export type DraftOrigin = 'person' | 'service' | 'agent'
+
+/** The request of each action of correction, by the route that takes it. */
+export interface DraftActionRequests {
+  checks: CheckRequest
+  anchors: AnchorRequest
+  accepts: AcceptDecisionRequest
+  rules: ValidateRulesRequest
+}
+
+export type DraftActionName = keyof DraftActionRequests
+
+/**
+ * The actions of correction that the pages offer, by route. A new action
+ * adds its entry here, and its handler to the server.
+ */
+export const DRAFT_ACTIONS: Readonly<
+  Record<DraftActionName, { origin: DraftOrigin }>
+> = {
+  checks: { origin: 'person' },
+  anchors: { origin: 'person' },
+  accepts: { origin: 'person' },
+  rules: { origin: 'person' },
+}
+
 export interface DraftSource {
   /**
    * A draft of the repository of a report, or null without drafts: the
@@ -118,8 +147,12 @@ async function answer<T>(response: Response, route: string): Promise<T> {
 export function httpDraftSource(
   fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
 ): DraftSource {
-  const route = (id: string, action = '') =>
-    `${DRAFTS_API}/${encodeURIComponent(id)}${action}`
+  const route = (id: string) => `${DRAFTS_API}/${encodeURIComponent(id)}`
+  const act = <A extends DraftActionName>(
+    reportId: string,
+    action: A,
+    request: DraftActionRequests[A]
+  ) => post<DraftState>(`${route(reportId)}/${action}`, request)
   const post = <T>(path: string, body: unknown) =>
     fetch(path, {
       method: 'POST',
@@ -142,14 +175,10 @@ export function httpDraftSource(
       if (response.status === 404) return null
       return answer<DraftState>(response, path)
     },
-    check: (reportId, request) =>
-      post<DraftState>(route(reportId, '/checks'), request),
-    anchor: (reportId, request) =>
-      post<DraftState>(route(reportId, '/anchors'), request),
-    accept: (reportId, request) =>
-      post<DraftState>(route(reportId, '/accepts'), request),
-    validateRules: (reportId, request) =>
-      post<DraftState>(route(reportId, '/rules'), request),
+    check: (reportId, request) => act(reportId, 'checks', request),
+    anchor: (reportId, request) => act(reportId, 'anchors', request),
+    accept: (reportId, request) => act(reportId, 'accepts', request),
+    validateRules: (reportId, request) => act(reportId, 'rules', request),
   }
 }
 
