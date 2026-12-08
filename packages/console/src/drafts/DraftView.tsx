@@ -8,6 +8,7 @@ import {
 import type { Me, PortalSource } from '../portal.ts'
 import { useDraft } from './draft-context.tsx'
 import { DraftReview } from './DraftReview.tsx'
+import './drafts.css'
 
 /** The local draft of the repository: its commits, and how to publish it. */
 export function DraftView({

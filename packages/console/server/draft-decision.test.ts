@@ -13,7 +13,7 @@ import {
 import { DraftStore } from '@compadr/cli/drafts'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import type { AssistRequest } from '@compadr/format'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { DraftDecisionOutcome, KeptDraft } from '../src/assist.ts'
 import type { DraftState } from '../src/drafts.ts'
 import type { ReviewList } from '../src/reviews.ts'
@@ -53,6 +53,10 @@ function commitOn(branch: string, files: Record<string, string>) {
   fixture.git('checkout', '-q', 'main')
   return commit
 }
+
+// Each test runs git several times on a fixture repository. Under the load of
+// the whole suite, a test can take more than the default 5 seconds.
+vi.setConfig({ testTimeout: 20_000 })
 
 beforeAll(() => {
   fixture = createFixtureRepo([

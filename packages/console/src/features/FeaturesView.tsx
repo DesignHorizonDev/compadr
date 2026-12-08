@@ -13,6 +13,7 @@ import {
   type FeatureCard,
 } from './features.ts'
 import { Markdown } from './markdown.tsx'
+import './features.css'
 
 const STATE_LABELS: Record<DecisionState, string> = {
   'in-sync': 'In sync',

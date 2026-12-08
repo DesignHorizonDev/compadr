@@ -9,6 +9,7 @@ import {
   offersLines,
   symbolLength,
 } from './proposals.ts'
+import './anchor.css'
 
 type PathReference = Extract<CodeReference, { kind: 'path' }>
 
