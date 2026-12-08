@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CAPABILITIES_API,
   capabilitiesOf,
+  draftActionsOf,
   httpCapabilitySource,
 } from './capabilities.ts'
 
@@ -80,5 +81,20 @@ describe('httpCapabilitySource', () => {
       )
     )
     expect(await page.read()).toBeNull()
+  })
+})
+
+describe('draftActionsOf', () => {
+  it('names the actions of correction by their route, without the publication', () => {
+    expect([
+      ...draftActionsOf({
+        actions: [
+          'draft:checks',
+          'draft:init',
+          'draft:publish',
+          'assist:plain',
+        ],
+      }),
+    ]).toEqual(['checks', 'init'])
   })
 })

@@ -23,7 +23,8 @@ export function localCapabilities(
       'draft:checks',
       'draft:anchors',
       'draft:accepts',
-      'draft:rules'
+      'draft:rules',
+      'draft:init'
     )
   }
   if (reports.plain !== undefined) actions.push('assist:plain')

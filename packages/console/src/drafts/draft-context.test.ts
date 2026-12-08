@@ -67,6 +67,16 @@ describe('repositoryDraftActions', () => {
     expect(actions.actions.has('init')).toBe(true)
   })
 
+  it('gives the actions that the server accepts, when it says so', () => {
+    const actions = repositoryDraftActions(
+      source([], () => Promise.resolve(null)),
+      undefined,
+      () => draft => draft,
+      new Set(['checks'])
+    )
+    expect([...actions.actions]).toEqual(['checks'])
+  })
+
   it('refuses the first record without drafts', async () => {
     const actions = repositoryDraftActions(undefined, undefined, () => d => d)
     await expect(actions.init('a', { kind: 'classic' })).rejects.toThrow(

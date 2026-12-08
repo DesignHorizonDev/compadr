@@ -3,6 +3,8 @@
 // and so does a portal in front of the console. A server without the route
 // gets the defaults: every kind of local command shows, as before the route.
 
+import { DRAFT_ACTIONS, type DraftActionName } from './drafts.ts'
+
 export const CAPABILITIES_API = '/api/capabilities'
 
 /** The actions that the pages offer, by name. */
@@ -11,6 +13,7 @@ export const ACTIONS = [
   'draft:anchors',
   'draft:accepts',
   'draft:rules',
+  'draft:init',
   'draft:publish',
   'assist:plain',
   'assist:draft',
@@ -50,6 +53,24 @@ export interface Capabilities {
   commands: CommandKind[]
   /** The highest cost of a call of each kind, in credits, when billed. */
   maxCost: Partial<Record<AssistKind, number>>
+}
+
+/**
+ * The actions of correction that the capabilities offer, by the name of
+ * their route: `draft:checks` gives `checks`. `draft:publish` is no action
+ * of correction.
+ */
+export function draftActionsOf(
+  capabilities: Pick<Capabilities, 'actions'>
+): Set<DraftActionName> {
+  const names = new Set<DraftActionName>()
+  for (const action of capabilities.actions) {
+    const name = action.slice('draft:'.length)
+    if (action.startsWith('draft:') && Object.hasOwn(DRAFT_ACTIONS, name)) {
+      names.add(name as DraftActionName)
+    }
+  }
+  return names
 }
 
 export interface CapabilitySource {

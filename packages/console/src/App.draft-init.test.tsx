@@ -84,6 +84,34 @@ describe('the first record from the draft context', () => {
     expect(screen.getByTestId('draft').textContent).toBe('api-main:0')
   })
 
+  it('offers the actions of correction that the capabilities name', async () => {
+    render(
+      <App
+        source={source}
+        drafts={drafts}
+        capabilities={{
+          read: () =>
+            Promise.resolve({
+              version: 1,
+              mode: 'portal',
+              role: 'editor',
+              actions: ['draft:checks', 'draft:publish'],
+              commands: [],
+              maxCost: {},
+            }),
+        }}
+      />
+    )
+    await screen.findByText('api-main:0')
+    await vi.waitFor(() => expect([...context!.actions]).toEqual(['checks']))
+  })
+
+  it('offers every action of correction without capabilities', async () => {
+    render(<App source={source} drafts={drafts} />)
+    await screen.findByText('api-main:0')
+    expect(context!.actions.has('init')).toBe(true)
+  })
+
   it('shows the new state when it writes into the repository on screen', async () => {
     render(<App source={source} drafts={drafts} />)
     await screen.findByText('api-main:0')

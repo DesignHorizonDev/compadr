@@ -14,10 +14,11 @@ import type { ReportSource, ReportSummary } from './reports.ts'
 import type { ReviewSource } from './reviews.ts'
 import {
   COMMAND_KINDS,
+  draftActionsOf,
   type CapabilitySource,
   type CommandKind,
 } from './capabilities.ts'
-import type { DraftSource, DraftState } from './drafts.ts'
+import type { DraftActionName, DraftSource, DraftState } from './drafts.ts'
 import {
   DraftContext,
   repositoryDraftActions,
@@ -95,14 +96,19 @@ export function App({
 }: AppProps) {
   // Every kind of local command shows until the server says otherwise, and
   // on a server older than the capabilities.
+  // The actions of correction follow the capabilities in the same way.
   const [commands, setCommands] = useState<ReadonlySet<CommandKind>>(
     () => new Set(COMMAND_KINDS)
   )
+  const [acceptedActions, setAcceptedActions] =
+    useState<ReadonlySet<DraftActionName>>()
   useEffect(() => {
     let active = true
     capabilities?.read().then(
       read => {
-        if (active && read !== null) setCommands(new Set(read.commands))
+        if (!active || read === null) return
+        setCommands(new Set(read.commands))
+        setAcceptedActions(draftActionsOf(read))
       },
       () => {}
     )
@@ -377,7 +383,7 @@ export function App({
         : drafts
             .validateRules(selectedId, { ...request, draft: draftName })
             .then(changed(selectedId)),
-    ...repositoryDraftActions(drafts, draftName, changed),
+    ...repositoryDraftActions(drafts, draftName, changed, acceptedActions),
     showReport: id => {
       setReportId(id)
       setOpenDecision(undefined)

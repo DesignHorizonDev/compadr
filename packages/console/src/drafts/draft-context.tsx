@@ -26,9 +26,9 @@ export interface DraftContextValue {
    */
   init: (reportId: string, request: InitDraftRequest) => Promise<DraftState>
   /**
-   * The actions of correction that the pages offer: every action when the
-   * console has a draft source, none otherwise. The capabilities of the
-   * server will fill it.
+   * The actions of correction that the pages offer: the `draft:*` actions of
+   * the capabilities of the server, or every action on a server without
+   * them. None when the console has no draft source.
    */
   actions: ReadonlySet<DraftActionName>
   /** Shows a report, such as the report of the draft. */
@@ -62,7 +62,9 @@ const EVERY_ACTION: ReadonlySet<DraftActionName> = new Set(
 export function repositoryDraftActions(
   drafts: DraftSource | undefined,
   draftName: string | undefined,
-  changed: (reportId: string) => (state: DraftState) => DraftState
+  changed: (reportId: string) => (state: DraftState) => DraftState,
+  /** The actions that the server accepts, when it says so. */
+  accepted: ReadonlySet<DraftActionName> = EVERY_ACTION
 ): Pick<DraftContextValue, 'init' | 'actions'> {
   if (drafts === undefined) {
     return { init: NO_DRAFT.init, actions: NO_DRAFT.actions }
@@ -72,7 +74,7 @@ export function repositoryDraftActions(
       drafts
         .init(reportId, { ...request, draft: draftName })
         .then(changed(reportId)),
-    actions: EVERY_ACTION,
+    actions: accepted,
   }
 }
 

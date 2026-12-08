@@ -113,11 +113,11 @@ The server writes only in its clone of the drafts, never in the repositories, an
 | `version` | `1`. A page ignores a field that it does not know. |
 | `mode` | `"local"` for `compadr-console`, `"portal"` for a server in front of the console |
 | `role` | The role of the person (`"reader"`, `"editor"` or `"admin"`), or `null` on a local console |
-| `actions` | The actions that the pages offer as buttons: `draft:checks`, `draft:anchors`, `draft:accepts`, `draft:rules`, `draft:publish`, `assist:plain`, `assist:draft`, `assist:recommend` |
+| `actions` | The actions that the pages offer as buttons: `draft:checks`, `draft:anchors`, `draft:accepts`, `draft:rules`, `draft:init`, `draft:publish`, `assist:plain`, `assist:draft`, `assist:recommend` |
 | `commands` | The kinds of commands of the command line that the pages show: `draft`, `anchor`, `mark-checked`, `assist`, `pull-request`, `drift` |
 | `maxCost` | The highest cost of a call of each kind of assist request, when the server gives one; empty otherwise |
 
-`compadr-console` answers `mode: "local"` and `role: null`. Its `actions` hold the four `draft:*` corrections when it keeps drafts (never `draft:publish`: the draft is published by a command), `assist:plain` and `assist:draft` when it asks the assist service. Its `commands` hold every kind, and `maxCost` is empty. A page hides a command whose kind is absent, with the text that introduces it. A server without the route keeps every command.
+`compadr-console` answers `mode: "local"` and `role: null`. Its `actions` hold the `draft:*` corrections, `draft:init` included, when it keeps drafts (never `draft:publish`: the draft is published by a command), `assist:plain` and `assist:draft` when it asks the assist service. Its `commands` hold every kind, and `maxCost` is empty. A page hides a command whose kind is absent, with the text that introduces it. A server without the route keeps every command.
 
 The console reads its reports on `GET /api/reports` (the list) and `GET /api/reports/<id>`. For development, the Vite server serves the same routes from a folder of saved reports:
 
