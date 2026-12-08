@@ -178,6 +178,42 @@ describe('UsageView', () => {
     ).toBeTruthy()
   })
 
+  it('shows the credits by person only when the service gives them', async () => {
+    render(
+      <UsageView
+        portal={fakePortal({
+          usage: () =>
+            Promise.resolve({
+              ...USAGE,
+              byLogin: [
+                { login: null, credits: 9 },
+                { login: 'ann', credits: 2 },
+                { login: 'bob', credits: 'many' },
+                { login: '', credits: 4 },
+                null,
+                { login: 'cid', credits: 7 },
+              ] as never,
+            }),
+        })}
+      />
+    )
+    const table = await screen.findByRole('table', { name: 'By person' })
+    const cells = [...table.querySelectorAll('tbody tr')].map(row =>
+      [...row.querySelectorAll('td')].map(cell => cell.textContent)
+    )
+    expect(cells).toEqual([
+      ['cid', '7'],
+      ['ann', '2'],
+      ['CI and calls without a person', '9'],
+    ])
+    cleanup()
+    render(
+      <UsageView portal={fakePortal({ usage: () => Promise.resolve(USAGE) })} />
+    )
+    await screen.findByText(/November 2026/)
+    expect(screen.queryByRole('table', { name: 'By person' })).toBeNull()
+  })
+
   it('says when the portal asks no service, and when the service fails', async () => {
     render(<UsageView portal={fakePortal()} />)
     expect(

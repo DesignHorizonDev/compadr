@@ -220,6 +220,19 @@ export interface UsageInfo {
    * assist service counts no packs.
    */
   packBalance?: number
+  /**
+   * The credits of the month by GitHub login, the largest first, for the
+   * administrators. The line with `login: null` holds the calls that named
+   * no person, such as those of a CI token. Absent when the service does not
+   * count by login. The console reads it with `readByLogin`.
+   */
+  byLogin?: LoginCredits[]
+}
+
+/** The credits that the calls of one person used, or of no person. */
+export interface LoginCredits {
+  login: string | null
+  credits: number
 }
 
 /** The invitations of a customer of the hosted service, for its administrators. */

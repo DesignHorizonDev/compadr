@@ -424,7 +424,9 @@ describe('person signed in to a portal', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Account' })
     ).toBeTruthy()
-    expect(await screen.findByText('12 of 100 included')).toBeTruthy()
+    expect(
+      await screen.findByText(/The license includes 100 credits each month/)
+    ).toBeTruthy()
     expect(
       screen.getByRole('link', { name: 'Billing' }).getAttribute('href')
     ).toBe('/billing')

@@ -2,7 +2,7 @@ import { LicenseNote } from '../license/LicenseNote.tsx'
 import { CliConnectionsPanel } from './CliConnectionsPanel.tsx'
 import { InvitationsPanel } from '../people/InvitationsPanel.tsx'
 import type { Me, PortalSource } from '../portal.ts'
-import { creditsLine, planDate, type AccountState } from './account.ts'
+import { capNote, creditsLine, planDate, type AccountState } from './account.ts'
 import { CreditsBar, initialOf, ROLE_LABELS } from './AccountSummary.tsx'
 
 const RIGHTS = {
@@ -12,8 +12,6 @@ const RIGHTS = {
   admin:
     'You read and edit like an editor. You also give the editor seats, and you manage the AI credits, the integrations and the plan of the portal.',
 } as const
-
-const numbers = new Intl.NumberFormat('en-US')
 
 /**
  * The account of the person in one place: the profile and the role, the
@@ -105,14 +103,10 @@ export function AccountView({
           <div className="account-credits large">
             <p>
               <span>AI credits this month</span>
-              <span>{creditsLine(usage)} included</span>
+              <span>{creditsLine(usage)}</span>
             </p>
             <CreditsBar usage={usage} />
-            <p className="hint">
-              {usage.capSet && usage.cap !== usage.included
-                ? `An administrator set the cap at ${numbers.format(usage.cap)} credits.`
-                : 'The cap equals the included volume.'}
-            </p>
+            <p className="hint">{capNote(usage)}</p>
           </div>
         )}
         {((plan?.links.length ?? 0) > 0 || usage !== null) && (

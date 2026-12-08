@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { LicenseInfo, UsageInfo } from '../portal.ts'
 import {
+  capNote,
   creditsLevel,
+  creditsLine,
   isPortalPath,
   planDate,
   planOf,
@@ -98,20 +100,54 @@ describe('isPortalPath', () => {
   })
 })
 
+describe('creditsLine', () => {
+  it('counts the credits against the cap in force, packs included', () => {
+    expect(creditsLine(usage(12, 100))).toBe('12 of 100')
+    // 50 credits included and a pack of 100: the cap of the service is 150.
+    expect(
+      creditsLine({ ...usage(0, 50, 150), capSet: false, packBalance: 100 })
+    ).toBe('0 of 150')
+    expect(creditsLine(usage(1200, 1000, 2500))).toBe('1,200 of 2,500')
+  })
+})
+
+describe('capNote', () => {
+  it('names where the cap comes from', () => {
+    expect(capNote(usage(0, 100))).toBe(
+      'The license includes 100 credits each month. The cap equals the included volume.'
+    )
+    expect(
+      capNote({ ...usage(0, 50, 150), capSet: false, packBalance: 100 })
+    ).toBe(
+      'The license includes 50 credits each month. The cap adds the 100 credits of the prepaid packs.'
+    )
+    expect(capNote({ ...usage(0, 100), packBalance: 0 })).toBe(
+      'The license includes 100 credits each month. The cap equals the included volume.'
+    )
+    expect(capNote({ ...usage(0, 100, 1), packBalance: 40 })).toBe(
+      'The license includes 100 credits each month. An administrator set the cap at 1 credit.'
+    )
+  })
+})
+
 describe('creditsLevel', () => {
-  it('measures the credits against the included volume and the cap', () => {
+  it('measures the credits against the cap', () => {
     expect(creditsLevel(usage(12, 100))).toEqual({ percent: 12, level: 'ok' })
     expect(creditsLevel(usage(85, 100, 150))).toEqual({
-      percent: 85,
+      percent: 57,
+      level: 'ok',
+    })
+    expect(creditsLevel(usage(125, 100, 150))).toEqual({
+      percent: 83,
       level: 'high',
     })
     expect(creditsLevel(usage(100, 100))).toEqual({
       percent: 100,
       level: 'capped',
     })
-    expect(creditsLevel(usage(120, 100, 150))).toEqual({
+    expect(creditsLevel(usage(160, 100, 150))).toEqual({
       percent: 100,
-      level: 'high',
+      level: 'capped',
     })
     expect(creditsLevel(usage(0, 0))).toEqual({
       percent: 100,

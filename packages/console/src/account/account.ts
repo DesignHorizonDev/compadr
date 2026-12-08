@@ -100,22 +100,44 @@ export function planDate(summary: PlanSummary): string | null {
 
 const numbers = new Intl.NumberFormat('en-US')
 
-/** The credits used against the included volume, such as "12 of 100". */
+/**
+ * The credits used against the cap in force, such as "12 of 150". The cap
+ * that the service gives already counts the prepaid packs, so the line
+ * agrees with the page of the AI credits.
+ */
 export function creditsLine(usage: UsageInfo): string {
-  return `${numbers.format(usage.used)} of ${numbers.format(usage.included)}`
+  return `${numbers.format(usage.used)} of ${numbers.format(usage.cap)}`
+}
+
+/** A count of credits, such as "1 credit" or "150 credits". */
+function credits(count: number): string {
+  return `${numbers.format(count)} ${count === 1 ? 'credit' : 'credits'}`
+}
+
+/** Where the cap in force comes from: the license, the packs or a person. */
+export function capNote(usage: UsageInfo): string {
+  const included = `The license includes ${credits(usage.included)} each month.`
+  if (usage.capSet) {
+    return `${included} An administrator set the cap at ${credits(usage.cap)}.`
+  }
+  const packs = usage.packBalance ?? 0
+  return packs > 0
+    ? `${included} The cap adds the ${credits(packs)} of the prepaid packs.`
+    : `${included} The cap equals the included volume.`
 }
 
 /**
- * The share of the included credits that the month used, from 0 to 100,
- * and how close it is to the cap.
+ * The share of the cap that the month used, from 0 to 100, and how close
+ * it is to the cap.
  */
 export function creditsLevel(usage: UsageInfo): {
   percent: number
   level: 'ok' | 'high' | 'capped'
 } {
-  const base = usage.included > 0 ? usage.included : usage.cap
   const percent =
-    base > 0 ? Math.min(100, Math.round((usage.used / base) * 100)) : 100
+    usage.cap > 0
+      ? Math.min(100, Math.round((usage.used / usage.cap) * 100))
+      : 100
   const level =
     usage.used >= usage.cap ? 'capped' : percent >= 80 ? 'high' : 'ok'
   return { percent, level }
