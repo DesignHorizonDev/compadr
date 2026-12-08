@@ -512,6 +512,12 @@ export interface AssistUsage {
    * service counts no packs.
    */
   packBalance?: number
+  /**
+   * The credits of the month by GitHub login, the largest first, for the
+   * administrators. The line with `login: null` holds the calls that named
+   * no person. Absent when the service does not count by login.
+   */
+  byLogin?: { login: string | null; credits: number }[]
 }
 
 /** The use of the month and the cap of a customer, on the assist service. */
@@ -535,6 +541,27 @@ const isCounts = (value: unknown): value is Record<string, number> =>
   !Array.isArray(value) &&
   Object.values(value).every(isCount)
 
+/** A GitHub login: letters, digits and single hyphens, 39 characters at most. */
+const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
+
+/**
+ * The credits by login, without the entries outside the contract: a login
+ * that is not a GitHub login or null, or a count that is not a count. An
+ * answer without the list gives no field.
+ */
+function byLoginOf(value: unknown): Pick<AssistUsage, 'byLogin'> {
+  if (!Array.isArray(value)) return {}
+  const byLogin = (value as unknown[]).flatMap(entry => {
+    const { login, credits } = (entry ?? {}) as Record<string, unknown>
+    return (login === null ||
+      (typeof login === 'string' && GITHUB_LOGIN.test(login))) &&
+      isCount(credits)
+      ? [{ login, credits }]
+      : []
+  })
+  return { byLogin }
+}
+
 function usageOf(value: unknown): AssistUsage | null {
   const u = value as Partial<AssistUsage> | null
   return typeof u === 'object' &&
@@ -557,6 +584,7 @@ function usageOf(value: unknown): AssistUsage | null {
         byRepository: u.byRepository,
         ...(typeof u.outcomes === 'boolean' ? { outcomes: u.outcomes } : {}),
         ...(isCount(u.packBalance) ? { packBalance: u.packBalance } : {}),
+        ...byLoginOf(u.byLogin),
       }
     : null
 }

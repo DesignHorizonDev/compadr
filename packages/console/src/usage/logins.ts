@@ -3,7 +3,7 @@
 import type { LoginCredits } from '../portal.ts'
 
 /** The name of the line that holds the calls that named no person. */
-export const NO_PERSON = 'CI and calls without a person'
+export const NO_PERSON = 'No GitHub account (CI tokens and portal pages)'
 
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0

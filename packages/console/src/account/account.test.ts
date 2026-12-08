@@ -114,15 +114,15 @@ describe('creditsLine', () => {
 describe('capNote', () => {
   it('names where the cap comes from', () => {
     expect(capNote(usage(0, 100))).toBe(
-      'The license includes 100 credits each month. The cap equals the included volume.'
+      'The license includes 100 credits each month. The cap equals this included volume.'
     )
     expect(
       capNote({ ...usage(0, 50, 150), capSet: false, packBalance: 100 })
     ).toBe(
-      'The license includes 50 credits each month. The cap adds the 100 credits of the prepaid packs.'
+      'The cap equals the 50 credits included each month plus the 100 credits of the prepaid packs.'
     )
     expect(capNote({ ...usage(0, 100), packBalance: 0 })).toBe(
-      'The license includes 100 credits each month. The cap equals the included volume.'
+      'The license includes 100 credits each month. The cap equals this included volume.'
     )
     expect(capNote({ ...usage(0, 100, 1), packBalance: 40 })).toBe(
       'The license includes 100 credits each month. An administrator set the cap at 1 credit.'

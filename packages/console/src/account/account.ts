@@ -122,8 +122,8 @@ export function capNote(usage: UsageInfo): string {
   }
   const packs = usage.packBalance ?? 0
   return packs > 0
-    ? `${included} The cap adds the ${credits(packs)} of the prepaid packs.`
-    : `${included} The cap equals the included volume.`
+    ? `The cap equals the ${credits(usage.included)} included each month plus the ${credits(packs)} of the prepaid packs.`
+    : `${included} The cap equals this included volume.`
 }
 
 /**

@@ -204,7 +204,7 @@ describe('UsageView', () => {
     expect(cells).toEqual([
       ['cid', '7'],
       ['ann', '2'],
-      ['CI and calls without a person', '9'],
+      ['No GitHub account (CI tokens and portal pages)', '9'],
     ])
     cleanup()
     render(
