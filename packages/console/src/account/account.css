@@ -203,3 +203,13 @@
 .account-section .table-wrap {
   margin-top: 12px;
 }
+
+@media (max-width: 720px) {
+  .sidebar-account {
+    margin-top: 16px;
+  }
+
+  .account-section {
+    padding: 16px;
+  }
+}

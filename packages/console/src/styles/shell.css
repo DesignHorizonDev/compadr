@@ -825,10 +825,6 @@ body {
     margin-top: 12px;
   }
 
-  .sidebar-account {
-    margin-top: 16px;
-  }
-
   .topbar {
     gap: 12px;
     padding: 0 16px;
@@ -843,7 +839,6 @@ body {
     padding: 20px 16px;
   }
 
-  .account-section,
   .account .invitations {
     padding: 16px;
   }
