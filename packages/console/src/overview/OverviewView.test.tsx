@@ -3,6 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NextStepList } from '@compadr/format'
 import type { PortalOverview, PortalSource, QueueRow } from '../portal.ts'
+import {
+  DraftContext,
+  type DraftContextValue,
+} from '../drafts/draft-context.tsx'
+import type { DraftState } from '../drafts.ts'
 import { OverviewView } from './OverviewView.tsx'
 import { fakePortal } from '../testing/portal.ts'
 
@@ -393,5 +398,69 @@ describe('OverviewView decisions in force', () => {
       .getByRole('button', { name: 'billing-api' })
       .closest('tr')!
     expect(line.textContent).toContain('8 in force · 2 proposed')
+  })
+})
+
+describe('OverviewView first record', () => {
+  const EMPTY = stepList('billing-api', [
+    {
+      kind: 'write-first-decision',
+      target: { kind: 'repository' },
+      method: 'automatic',
+      verification: 'has-decision',
+      data: { decisionsDir: 'docs/adr' },
+    },
+  ])
+
+  function renderWithDrafts(drafts: Partial<DraftContextValue> | null) {
+    const view = (
+      <OverviewView
+        overview={{ ...OVERVIEW, repositories: [OVERVIEW.repositories[0]!] }}
+        portal={fakePortal({ queue: () => Promise.resolve({ rows: [] }) })}
+        onOpenRepository={() => {}}
+        onOpenDecision={() => {}}
+        loadSteps={() => Promise.resolve(EMPTY)}
+      />
+    )
+    render(
+      drafts === null ? (
+        view
+      ) : (
+        <DraftContext.Provider
+          value={{
+            draft: null,
+            check: vi.fn(),
+            anchor: vi.fn(),
+            accept: vi.fn(),
+            validateRules: vi.fn(),
+            init: vi.fn(),
+            actions: new Set(),
+            showReport: vi.fn(),
+            selectDraft: vi.fn(),
+            ...drafts,
+          }}
+        >
+          {view}
+        </DraftContext.Provider>
+      )
+    )
+    return userEvent.setup()
+  }
+
+  it('offers the template when the server accepts the action, for the repository of the step', async () => {
+    const init = vi.fn(() => Promise.resolve({} as DraftState))
+    const user = renderWithDrafts({ init, actions: new Set(['init'] as const) })
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Write a first record from a template',
+      })
+    )
+    expect(init).toHaveBeenCalledWith('api', { kind: 'template' })
+  })
+
+  it('offers no template without the action', async () => {
+    renderWithDrafts(null)
+    expect(await screen.findByText(/has no decision record/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /first record/ })).toBeNull()
   })
 })
