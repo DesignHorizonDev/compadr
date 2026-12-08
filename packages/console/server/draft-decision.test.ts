@@ -550,6 +550,71 @@ describe('the drafting of a decision from the change of a branch', () => {
     expectRepositoryUnchanged()
   })
 
+  it('estimates the request of a draft without sending it, and refuses a draft in the way', async () => {
+    const cacheDir = mkdtempSync(join(tmpdir(), 'compadr-cache-'))
+    folders.push(cacheDir)
+    const reports = repositoryReports(
+      [
+        {
+          repository: fixture.path,
+          ref: 'main',
+          generatorVersion: '0.0.0',
+          cacheDir,
+        },
+      ],
+      { drafts: { name: 'review', cacheDir } }
+    )
+    const sent: AssistRequest[] = []
+    const estimated: AssistRequest[] = []
+    const drafting = consoleDraftDecision({
+      url: 'https://assist.test',
+      token: 't',
+      drafts: reports.drafts!,
+      cacheDir,
+      client: () => {
+        const fake = fakeAssistClient({
+          answer: receipt,
+          now: () => new Date('2026-11-19T10:00:00Z'),
+        })
+        return {
+          suggest(request) {
+            sent.push(request)
+            return fake.suggest(request)
+          },
+        }
+      },
+      now: () => new Date(2026, 10, 19, 10),
+      estimate: request => {
+        estimated.push(request)
+        return Promise.resolve({
+          kind: request.kind,
+          credits: 7,
+          replay: false,
+          remaining: 40,
+        })
+      },
+    })
+    const sourceOf = async () => {
+      const { changes } = await reports.reviews()
+      const change = changes.find(c => c.branch === 'feat/receipts')!
+      return (await reports.branchSource(change.reportId))!
+    }
+    expect(await drafting.estimate!(await sourceOf())).toEqual({
+      kind: 'draft',
+      credits: 7,
+      replay: false,
+      remaining: 40,
+    })
+    expect(sent).toEqual([])
+    // The request estimated is the request that the draft sends.
+    await drafting.draft(await sourceOf())
+    expect(sent).toEqual(estimated)
+    await expect(drafting.estimate!(await sourceOf())).rejects.toThrow(
+      DraftDecisionExistsError
+    )
+    expectRepositoryUnchanged()
+  })
+
   it('never sends a change whose files stay in the repository', async () => {
     const console = await start()
     try {

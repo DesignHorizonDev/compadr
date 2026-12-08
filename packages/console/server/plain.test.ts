@@ -17,7 +17,8 @@ import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import type { AssistRequest } from '@compadr/format'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { runConsole } from './main.ts'
-import { repositoryIds } from './repository-reports.ts'
+import { consolePlain, PlainExcludedError } from './plain.ts'
+import { repositoryIds, repositoryReports } from './repository-reports.ts'
 
 let fixture: FixtureRepo
 let pages: string
@@ -248,6 +249,47 @@ describe('the plain language of the console server', () => {
     } finally {
       await console.close()
     }
+  })
+})
+
+describe('the estimate of a plain version', () => {
+  it('estimates the request that a new version would send, without sending it', async () => {
+    const reports = repositoryReports([
+      { repository: fixture.path, ref: 'HEAD', generatorVersion: '0.0.0' },
+    ])
+    const estimated: AssistRequest[] = []
+    const plain = consolePlain({
+      url: 'https://assist.test',
+      token: 't',
+      client: () => ({
+        suggest: () => Promise.reject(new Error('nothing is sent')),
+      }),
+      estimate: request => {
+        estimated.push(request)
+        return Promise.resolve({
+          kind: request.kind,
+          credits: 3,
+          replay: false,
+          remaining: null,
+        })
+      },
+    })
+    const source = (await reports.recordSource(id))!
+    expect(await plain.estimate!(source, 1)).toEqual({
+      kind: 'plain',
+      credits: 3,
+      replay: false,
+      remaining: null,
+    })
+    expect(estimated.map(r => r.kind)).toEqual(['plain'])
+    // A record that never leaves has no estimate either.
+    await expect(plain.estimate!(source, 2)).rejects.toThrow(PlainExcludedError)
+    expect(estimated).toHaveLength(1)
+  })
+
+  it('gives no estimate without an estimator', () => {
+    const plain = consolePlain({ url: 'https://assist.test', token: 't' })
+    expect('estimate' in plain).toBe(false)
   })
 })
 

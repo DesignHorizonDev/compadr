@@ -15,6 +15,7 @@ import {
   type AssistOutcomeClient,
 } from '@compadr/assist'
 import { buildPlainRequest, type ReadRecord } from '@compadr/engine'
+import type { AssistEstimate, AssistEstimator } from '../src/assist.ts'
 import {
   ASSIST_SCHEMA_VERSION,
   AssistSuggestionSchema,
@@ -50,6 +51,8 @@ export interface PlainOptions {
     client: AssistOutcomeClient
     warn?: (message: string) => void
   }
+  /** Tells what a new version would cost; no estimate without it. */
+  estimate?: AssistEstimator
 }
 
 /** Where a report reads its records. */
@@ -66,6 +69,11 @@ export interface ConsolePlain {
   ): Promise<PlainSuggestion | undefined>
   /** The version kept, or a new one from the service. */
   read(source: RecordSource, decision: number): Promise<PlainSuggestion>
+  /**
+   * What `read` would cost for the request that it would send, when the
+   * options give an estimator. It sends nothing to the service.
+   */
+  estimate?(source: RecordSource, decision: number): Promise<AssistEstimate>
 }
 
 /**
@@ -153,10 +161,19 @@ export function consolePlain(options: PlainOptions): ConsolePlain {
     return found
   }
 
+  const estimator = options.estimate
   return {
     async cached(source, decision) {
       return known((await requestOf(source, decision)).key)
     },
+
+    ...(estimator === undefined
+      ? {}
+      : {
+          async estimate(source: RecordSource, decision: number) {
+            return estimator((await requestOf(source, decision)).request)
+          },
+        }),
 
     async read(source, decision) {
       const { request, key } = await requestOf(source, decision)

@@ -2,7 +2,12 @@
 // decisions, and the records that the assist service drafts from a branch.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { ProposeCommandError } from '@compadr/cli/drafts'
-import { ASSIST_API, KEPT_DRAFTS_API } from '../../src/assist.ts'
+import {
+  ASSIST_API,
+  ESTIMATE_API,
+  KEPT_DRAFTS_API,
+  type AssistEstimate,
+} from '../../src/assist.ts'
 import { PlainExcludedError, PlainRequestError } from '../plain.ts'
 import {
   DraftDecisionExcludedError,
@@ -11,7 +16,7 @@ import {
 } from '../draft-decision.ts'
 import type { DraftActor } from '../drafts.ts'
 import { sameOrigin } from '../guards.ts'
-import { refused } from './drafts.ts'
+import { readBody, refused, TooLargeError } from './drafts.ts'
 import type { ConsoleReports, ConsoleRoute } from './route.ts'
 
 /** Answers the routes of src/assist.ts. */
@@ -44,6 +49,17 @@ async function serveAssist(
         draft: draftDecision !== undefined,
       })
     }
+    return
+  }
+  if (path.startsWith(`${ESTIMATE_API}/`)) {
+    await serveEstimate(
+      reports,
+      path.slice(ESTIMATE_API.length + 1),
+      request,
+      response,
+      send,
+      warn
+    )
     return
   }
   if (path === KEPT_DRAFTS_API) {
@@ -112,6 +128,103 @@ async function serveAssist(
       send(502, { error: message })
     }
   }
+}
+
+/**
+ * Answers what a call of kind `plain` or `draft` would cost. The console
+ * builds the request as the call would, then asks the estimator that the
+ * server in front of it gives. Nothing goes to the assist service.
+ */
+async function serveEstimate(
+  reports: ConsoleReports,
+  kind: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+  send: (status: number, body: unknown) => void,
+  warn: (message: string) => void
+): Promise<void> {
+  const estimate =
+    kind === 'plain'
+      ? reports.plain?.estimate
+      : kind === 'draft'
+        ? reports.draftDecision?.estimate
+        : undefined
+  if (estimate === undefined) {
+    send(404, { error: 'The console gives no estimate for this kind' })
+    return
+  }
+  if (request.method !== 'POST') {
+    response.setHeader('allow', 'POST')
+    send(405, { error: 'Method not allowed' })
+    return
+  }
+  if (!sameOrigin(request)) {
+    send(403, { error: 'The request does not come from the console' })
+    return
+  }
+  let body: unknown
+  try {
+    body = await readBody(request)
+  } catch (error) {
+    send(error instanceof TooLargeError ? 413 : 400, {
+      error: (error as Error).message,
+    })
+    return
+  }
+  const fields =
+    typeof body === 'object' && body !== null
+      ? (body as Record<string, unknown>)
+      : {}
+  const report = fields.report
+  const decision = fields.decision
+  if (typeof report !== 'string' || report === '') {
+    send(400, { error: 'report must name a report' })
+    return
+  }
+  if (
+    kind === 'plain' &&
+    !(
+      typeof decision === 'number' &&
+      Number.isInteger(decision) &&
+      decision > 0
+    )
+  ) {
+    send(400, { error: 'decision must be the number of a decision' })
+    return
+  }
+  let estimated: AssistEstimate | undefined
+  try {
+    // The estimate of a draft takes the report only.
+    estimated = await estimate(report, decision as number)
+  } catch (error) {
+    const message = (error as Error).message
+    if (
+      error instanceof PlainExcludedError ||
+      error instanceof DraftDecisionExcludedError
+    ) {
+      send(403, { error: message, excluded: true })
+    } else if (error instanceof DraftDecisionExistsError) {
+      send(409, { error: message })
+    } else if (
+      error instanceof PlainRequestError ||
+      error instanceof DraftDecisionRequestError
+    ) {
+      send(400, { error: message })
+    } else {
+      // The page shows no cost, and keeps its button.
+      warn(message)
+      send(503, { error: 'The estimate cannot be read' })
+    }
+    return
+  }
+  if (estimated === undefined) {
+    send(404, {
+      error:
+        kind === 'plain'
+          ? `No report ${report} of a repository`
+          : `No branch ahead of the reference for the report ${report}`,
+    })
+  } else send(200, estimated)
 }
 
 /** Answers what is kept for every branch of a repository, at once. */

@@ -21,14 +21,52 @@
 //   branch. A server older than this route answers 404, and the page then
 //   asks once per branch.
 //
+// - `POST /api/assist/estimate/:kind` gives what a call of kind `plain` or
+//   `draft` would cost, without calling the service, when the server in
+//   front of the console can tell. The body names the report, and the
+//   decision for `plain`: `{ "report": "<id>", "decision": n }` or
+//   `{ "report": "<id>" }`. The answer is an `AssistEstimate`. A server
+//   that cannot tell answers 404, and the page shows no cost.
+//
 // `GET /api/assist` says which of the two the server offers. A server
 // without the service answers 404 on every route, and the pages show no
 // button.
-import { AssistSuggestionSchema, type PlainSuggestion } from '@compadr/format'
+import {
+  AssistSuggestionSchema,
+  type AssistRequest,
+  type PlainSuggestion,
+} from '@compadr/format'
 import { csrfHeaders } from './csrf.ts'
 
 export const ASSIST_API = '/api/assist'
 export const KEPT_DRAFTS_API = `${ASSIST_API}/drafts`
+export const ESTIMATE_API = `${ASSIST_API}/estimate`
+
+/** The kinds of calls that a page can ask an estimate for. */
+export const ESTIMATED_KINDS = ['plain', 'draft'] as const
+export type EstimatedKind = (typeof ESTIMATED_KINDS)[number]
+
+/**
+ * What a call would cost, as the server in front of the console tells it.
+ * The console shows these values; it never computes nor compares them.
+ */
+export interface AssistEstimate {
+  kind: string
+  /** The credits that the call would cost, a whole number of zero or more. */
+  credits: number
+  /** Whether the answer would come from a result already kept. */
+  replay: boolean
+  /** The credits left for the month, or null without a cap. */
+  remaining: number | null
+}
+
+/**
+ * Tells what the request that the console built would cost. The server in
+ * front of the console gives it; `compadr-console` has none.
+ */
+export type AssistEstimator = (
+  request: AssistRequest
+) => Promise<AssistEstimate>
 
 /** What the server offers, as `GET /api/assist` says it. */
 export interface AssistAvailability {
