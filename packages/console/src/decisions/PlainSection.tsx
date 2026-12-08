@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import type { PlainSuggestion } from '@compadr/format'
 import type { PlainSource } from '../assist.ts'
 import { formatDate } from '../drift/signals.ts'
+import { EstimateCost, EstimateRemaining, useEstimate } from '../estimate.tsx'
 
 type State =
   | { state: 'loading' }
@@ -27,6 +28,12 @@ export function PlainSection({
 }) {
   const [shown, setShown] = useState<State>({ state: 'loading' })
   const headingId = useId()
+  // A cost only matters while a person can still ask for a version.
+  const asks = shown.state === 'none' || shown.state === 'error'
+  const estimate = useEstimate(
+    `${id}:${decision}`,
+    asks && source.estimate ? () => source.estimate!(id, decision) : undefined
+  )
 
   useEffect(() => {
     let active = true
@@ -115,10 +122,16 @@ export function PlainSection({
             disabled={shown.state === 'asking'}
             onClick={ask}
           >
-            {shown.state === 'asking'
-              ? 'Asking the assist service…'
-              : 'Read in plain language'}
+            {shown.state === 'asking' ? (
+              'Asking the assist service…'
+            ) : (
+              <>
+                Read in plain language
+                <EstimateCost estimate={estimate} />
+              </>
+            )}
           </button>
+          <EstimateRemaining estimate={estimate} />
         </>
       )}
     </section>
