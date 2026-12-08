@@ -4,7 +4,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { PlainSuggestion } from '@compadr/format'
 import type { ReportFolder } from '../../dev/reports-api.ts'
 import type { ReviewList } from '../../src/reviews.ts'
-import type { DraftDecisionOutcome, KeptDraft } from '../../src/assist.ts'
+import type {
+  AssistEstimate,
+  DraftDecisionOutcome,
+  KeptDraft,
+} from '../../src/assist.ts'
 import type { ConsoleDrafts, DraftActor } from '../drafts.ts'
 
 /** The reports that the console serves, with the branches under review. */
@@ -17,6 +21,14 @@ export type ConsoleReports = ReportFolder & {
   plain?: {
     cached(id: string, decision: number): Promise<PlainSuggestion | undefined>
     read(id: string, decision: number): Promise<PlainSuggestion | undefined>
+    /**
+     * What `read` would cost, when the server can tell. Undefined for an
+     * unknown report.
+     */
+    estimate?: (
+      id: string,
+      decision: number
+    ) => Promise<AssistEstimate | undefined>
   }
   /**
    * The record that the service drafts from the change of a branch report,
@@ -36,6 +48,11 @@ export type ConsoleReports = ReportFolder & {
       id: string,
       actor?: DraftActor
     ): Promise<DraftDecisionOutcome | undefined>
+    /**
+     * What `draft` would cost, when the server can tell. Undefined for a
+     * report that is not a branch ahead of the reference.
+     */
+    estimate?: (id: string) => Promise<AssistEstimate | undefined>
   }
 }
 

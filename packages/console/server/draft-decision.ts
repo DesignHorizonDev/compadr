@@ -40,7 +40,12 @@ import {
   type ProposedRecord,
 } from '@compadr/engine'
 import { ASSIST_SCHEMA_VERSION } from '@compadr/format'
-import type { DraftDecisionOutcome, KeptDraft } from '../src/assist.ts'
+import type {
+  AssistEstimate,
+  AssistEstimator,
+  DraftDecisionOutcome,
+  KeptDraft,
+} from '../src/assist.ts'
 import type { ConsoleDrafts, DraftActor } from './drafts.ts'
 import type { BranchSource, KeptDraftSource } from './repository-reports.ts'
 
@@ -83,6 +88,8 @@ export interface DraftDecisionOptions {
     /** Receives a failure to send an outcome; the draft goes on. */
     warn?: (message: string) => void
   }
+  /** Tells what a new draft would cost; no estimate without it. */
+  estimate?: AssistEstimator
 }
 
 export interface ConsoleDraftDecision {
@@ -93,6 +100,12 @@ export interface ConsoleDraftDecision {
   cached(source: KeptDraftSource): Promise<DraftDecisionOutcome | undefined>
   /** The outcome kept, or a new draft from the service. */
   draft(source: BranchSource, actor?: DraftActor): Promise<DraftDecisionOutcome>
+  /**
+   * What `draft` would cost for the request that it would send, when the
+   * options give an estimator. It sends nothing to the service, and refuses
+   * the branches that `draft` refuses.
+   */
+  estimate?(source: BranchSource): Promise<AssistEstimate>
   /**
    * A person published a draft: when the service drafted its record, the
    * outcome `followed` goes to the service. `draftReportId` is the report of
@@ -401,7 +414,18 @@ export function consoleDraftDecision(
     }
   }
 
+  const estimator = options.estimate
   return {
+    ...(estimator === undefined
+      ? {}
+      : {
+          async estimate(source: BranchSource) {
+            const change = await changeOf(source)
+            await checkNoDraft(source)
+            return estimator(buildDraftRequest(source.report, change.diff))
+          },
+        }),
+
     async cached(source) {
       const found = await known(keyOf(service, source), source)
       if (found !== undefined) return found

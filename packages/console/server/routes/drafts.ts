@@ -32,9 +32,9 @@ import type { ConsoleRoute } from './route.ts'
 const MAX_BODY = 64 * 1024
 
 /** A body larger than MAX_BODY: the answer is 413. */
-class TooLargeError extends DraftRequestError {}
+export class TooLargeError extends DraftRequestError {}
 
-function readBody(request: IncomingMessage): Promise<unknown> {
+export function readBody(request: IncomingMessage): Promise<unknown> {
   return new Promise((done, fail) => {
     const chunks: Buffer[] = []
     let size = 0

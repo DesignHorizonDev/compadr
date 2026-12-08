@@ -26,8 +26,13 @@ export {
   openPullRequests,
   type PullRequestListing,
 } from './pull-requests.ts'
-export { consolePlain } from './plain.ts'
-export { consoleDraftDecision, keptDrafts } from './draft-decision.ts'
+export { consolePlain, type PlainOptions } from './plain.ts'
+export type { AssistEstimate, AssistEstimator } from '../src/assist.ts'
+export {
+  consoleDraftDecision,
+  keptDrafts,
+  type DraftDecisionOptions,
+} from './draft-decision.ts'
 export {
   DRIFT_LEVELS,
   driftRows,
