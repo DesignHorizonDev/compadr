@@ -22,7 +22,12 @@ import {
   type SemanticFindings,
 } from '@compadr/format'
 import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
-import { REPORTS_API, summarize, type ReportList } from '../src/reports.ts'
+import {
+  REPORTS_API,
+  summarize,
+  type DecisionFile,
+  type ReportList,
+} from '../src/reports.ts'
 
 const REPORT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const SUGGESTION_FILE = /\.(?:accept|consolidate)-\d{1,4}\.json$/
@@ -57,6 +62,15 @@ export interface ReportFolder {
     id: string,
     decision: number
   ): AcceptSuggestion | undefined | Promise<AcceptSuggestion | undefined>
+  /**
+   * The whole file of a decision at the commit of the report, when the
+   * server reads the repository. Undefined for an unknown report or
+   * decision.
+   */
+  decisionFile?(
+    id: string,
+    decision: number
+  ): DecisionFile | undefined | Promise<DecisionFile | undefined>
   /** The rules that the service consolidated along the chain of a decision, when a file holds them. */
   consolidation?(
     id: string,
@@ -281,6 +295,18 @@ export async function handleReportRequest(
       if (recommendation === undefined) {
         send(response, 404, { error: 'No recommendation for this decision' })
       } else send(response, 200, recommendation)
+      return
+    }
+    const fileOf = /^\/(.+)\/decision-files\/(\d{1,4})$/.exec(path)
+    if (fileOf !== null) {
+      const id = decodeId(fileOf[1]!)
+      const file =
+        id === undefined || folder.decisionFile === undefined
+          ? undefined
+          : await folder.decisionFile(id, Number(fileOf[2]))
+      if (file === undefined) {
+        send(response, 404, { error: 'No file for this decision' })
+      } else send(response, 200, file)
       return
     }
     const consolidationOf = /^\/(.+)\/consolidations\/(\d{1,4})$/.exec(path)
