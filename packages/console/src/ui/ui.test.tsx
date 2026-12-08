@@ -6,6 +6,8 @@ import {
   Card,
   DecisionStatus,
   EmptyState,
+  LocalCommand,
+  LocalCommandsContext,
   PageHeader,
   StatusPill,
 } from './index.ts'
@@ -119,5 +121,30 @@ describe('EmptyState', () => {
     expect(screen.getByText('No decision')).toBeTruthy()
     expect(screen.getByText('The folder holds no record.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Create one' })).toBeTruthy()
+  })
+})
+
+describe('LocalCommand', () => {
+  it('shows its command and what introduces it, by default', () => {
+    const { container } = render(
+      <LocalCommand kind="anchor" command="compadr anchor a.ts">
+        <p>Run</p>
+      </LocalCommand>
+    )
+    expect(screen.getByText('Run')).toBeTruthy()
+    expect(container.querySelector('pre.code-block')?.textContent).toBe(
+      'compadr anchor a.ts'
+    )
+  })
+
+  it('shows nothing when the server leaves out its kind', () => {
+    const { container } = render(
+      <LocalCommandsContext.Provider value={new Set(['anchor'])}>
+        <LocalCommand kind="draft" command="compadr draft discard r d">
+          <p>Run</p>
+        </LocalCommand>
+      </LocalCommandsContext.Provider>
+    )
+    expect(container.innerHTML).toBe('')
   })
 })

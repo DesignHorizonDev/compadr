@@ -16,6 +16,7 @@ import { openPullRequestCommand, reviewCommands } from './commands.ts'
 import { reviewPage, type OverlapReason } from './overlaps.ts'
 import { safeHref } from '../links.ts'
 import { placeAddress, readPlace } from '../place.ts'
+import { LocalCommand, useLocalCommand } from '../ui/index.ts'
 import './review.css'
 
 type Loadable<T> =
@@ -427,6 +428,7 @@ function ReviewDetail({
   const page = useMemo(() => reviewPage(report, number), [report, number])
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [reason, setReason] = useState('')
+  const opensPullRequest = useLocalCommand('pull-request')
   const reasonId = useId()
   if (page === undefined) {
     return (
@@ -591,11 +593,16 @@ function ReviewDetail({
           <>
             <p className="hint">
               A decision is accepted, changed or rejected on its pull request.
-              This branch has none yet: open one as a draft.
+              This branch has none yet
+              {opensPullRequest ? ': open one as a draft.' : '.'}
             </p>
-            <pre className="code-block">
-              {openPullRequestCommand(review, `docs(adr): ${decision.title}`)}
-            </pre>
+            <LocalCommand
+              kind="pull-request"
+              command={openPullRequestCommand(
+                review,
+                `docs(adr): ${decision.title}`
+              )}
+            />
           </>
         ) : (
           <>

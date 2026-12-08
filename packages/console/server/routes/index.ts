@@ -1,6 +1,7 @@
 // The routes of the console server, before its pages. A new group of routes
 // adds its module to this list. The paths of the groups do not overlap.
 import { assistRoute } from './assist.ts'
+import { capabilitiesRoute } from './capabilities.ts'
 import { draftsRoute } from './drafts.ts'
 import { nextStepsRoute } from './next-steps.ts'
 import { reportsRoute } from './reports.ts'
@@ -13,4 +14,5 @@ export const CONSOLE_ROUTES: readonly ConsoleRoute[] = [
   assistRoute,
   reviewsRoute,
   nextStepsRoute,
+  capabilitiesRoute,
 ]

@@ -9,6 +9,7 @@ import {
   offersLines,
   symbolLength,
 } from './proposals.ts'
+import { LocalCommand, useLocalCommand } from '../ui/index.ts'
 import './anchor.css'
 
 type PathReference = Extract<CodeReference, { kind: 'path' }>
@@ -23,6 +24,7 @@ export function AnchorProposal({
 }) {
   const [withLines, setWithLines] = useState(false)
   const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const anchors = useLocalCommand('anchor')
   const checkboxId = useId()
   const proposal = reference.proposal ?? null
   const { draft, anchor } = useDraft()
@@ -98,16 +100,19 @@ export function AnchorProposal({
           />
         </>
       )}
-      <p className="proposal-label">
-        {draft
-          ? 'Or open a pull request of its own with the command line'
-          : 'Open a pull request with the command line'}
-      </p>
-      <pre className="code-block">{command}</pre>
-      <button type="button" className="close" onClick={copyCommand}>
-        {copy === 'copied' ? 'Copied' : 'Copy the command'}
-      </button>
-      {copy === 'failed' && (
+      <LocalCommand kind="anchor" command={command}>
+        <p className="proposal-label">
+          {draft
+            ? 'Or open a pull request of its own with the command line'
+            : 'Open a pull request with the command line'}
+        </p>
+      </LocalCommand>
+      {anchors && (
+        <button type="button" className="close" onClick={copyCommand}>
+          {copy === 'copied' ? 'Copied' : 'Copy the command'}
+        </button>
+      )}
+      {anchors && copy === 'failed' && (
         <p className="hint" role="alert">
           The browser refused the copy: select the command above instead.
         </p>

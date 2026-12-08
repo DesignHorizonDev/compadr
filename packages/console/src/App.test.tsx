@@ -193,6 +193,41 @@ describe('reports', () => {
     expect(container.querySelector('.breadcrumb')?.textContent).toBe('Drift')
   })
 
+  it('leaves out the local commands that the server does not offer', async () => {
+    const { container } = render(
+      <App
+        source={memorySource({})}
+        capabilities={{
+          read: () =>
+            Promise.resolve({
+              version: 1,
+              mode: 'portal',
+              role: 'reader',
+              actions: [],
+              commands: ['anchor'],
+              maxCost: {},
+            }),
+        }}
+      />
+    )
+    expect(await screen.findByText(/No drift report yet/)).toBeTruthy()
+    await vi.waitFor(() =>
+      expect(container.querySelector('.code-block')).toBeNull()
+    )
+    expect(screen.queryByText(/COMPADR_REPORTS_DIR/)).toBeNull()
+  })
+
+  it('shows every local command when the server has no capabilities', async () => {
+    const { container } = render(
+      <App
+        source={memorySource({})}
+        capabilities={{ read: () => Promise.resolve(null) }}
+      />
+    )
+    expect(await screen.findByText(/No drift report yet/)).toBeTruthy()
+    expect(container.querySelector('.code-block')).not.toBeNull()
+  })
+
   it('reports a list that cannot be loaded', async () => {
     renderApp({
       list: () => Promise.reject(new Error('/api/reports answered 500')),

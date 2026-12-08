@@ -11,6 +11,7 @@ import { httpReviewSource } from './reviews.ts'
 import { httpDraftSource } from './drafts.ts'
 import { httpPortalSource } from './portal.ts'
 import { httpDraftDecisionSource, httpPlainSource } from './assist.ts'
+import { httpCapabilitySource } from './capabilities.ts'
 
 addFavicon(document)
 
@@ -26,6 +27,7 @@ createRoot(root).render(
       portal={httpPortalSource()}
       plain={httpPlainSource()}
       drafting={httpDraftDecisionSource()}
+      capabilities={httpCapabilitySource()}
     />
   </StrictMode>
 )

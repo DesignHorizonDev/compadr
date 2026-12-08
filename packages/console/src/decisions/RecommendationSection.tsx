@@ -3,6 +3,7 @@ import type { AcceptRecommendation, AcceptSuggestion } from '@compadr/format'
 import { formatDate } from '../drift/signals.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
 import type { ReportSource } from '../reports.ts'
+import { LocalCommand } from '../ui/index.ts'
 
 type Loaded =
   | { state: 'loading' }
@@ -70,15 +71,12 @@ export function RecommendationSection({
           The recommendation cannot be read: {loaded.message}
         </p>
       ) : loaded.value === null ? (
-        <>
+        <LocalCommand kind="assist" command={<code>{command}</code>}>
           <p className="hint">
             No recommendation yet. The assist service can read the decision and
             the code that cites it, and recommend what to do:
           </p>
-          <pre className="code-block">
-            <code>{command}</code>
-          </pre>
-        </>
+        </LocalCommand>
       ) : (
         <RecommendationBody
           decision={decision}

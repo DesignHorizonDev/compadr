@@ -12,13 +12,24 @@ import type { DraftDecisionSource, PlainSource } from './assist.ts'
 import { count, shortCommit } from './format.ts'
 import type { ReportSource, ReportSummary } from './reports.ts'
 import type { ReviewSource } from './reviews.ts'
+import {
+  COMMAND_KINDS,
+  type CapabilitySource,
+  type CommandKind,
+} from './capabilities.ts'
 import type { DraftSource, DraftState } from './drafts.ts'
 import {
   DraftContext,
   type DraftContextValue,
 } from './drafts/draft-context.tsx'
 import { useAccount } from './account/account.ts'
-import { EmptyState, PageHeader } from './ui/index.ts'
+import {
+  EmptyState,
+  LocalCommand,
+  LocalCommandsContext,
+  PageHeader,
+  useLocalCommand,
+} from './ui/index.ts'
 import {
   viewContent,
   type Loadable,
@@ -47,6 +58,8 @@ export interface AppProps {
   plain?: PlainSource
   /** The drafting of records from the change of a branch. */
   drafting?: DraftDecisionSource
+  /** What the person can do on the pages, as the server describes it. */
+  capabilities?: CapabilitySource
 }
 
 const NOT_FOUND = 'Page not found'
@@ -77,7 +90,25 @@ export function App({
   portal,
   plain,
   drafting,
+  capabilities,
 }: AppProps) {
+  // Every kind of local command shows until the server says otherwise, and
+  // on a server older than the capabilities.
+  const [commands, setCommands] = useState<ReadonlySet<CommandKind>>(
+    () => new Set(COMMAND_KINDS)
+  )
+  useEffect(() => {
+    let active = true
+    capabilities?.read().then(
+      read => {
+        if (active && read !== null) setCommands(new Set(read.commands))
+      },
+      () => {}
+    )
+    return () => {
+      active = false
+    }
+  }, [capabilities])
   // The button "Read in plain language" shows once the server says it can
   // ask the assist service.
   const [plainReady, setPlainReady] = useState(false)
@@ -413,124 +444,126 @@ export function App({
   }
 
   return (
-    <DraftContext.Provider value={draftContext}>
-      <div className="shell">
-        <aside className="sidebar">
-          <img className="sidebar-logo" src={logoUrl} alt="Compadr" />
-          <label className="visually-hidden" htmlFor={repositoryLabel}>
-            Repository
-          </label>
-          <select
-            id={repositoryLabel}
-            className="select repository-select"
-            value={repository ?? ''}
-            disabled={repositories.length === 0}
-            onChange={event => selectRepository(event.target.value)}
-          >
-            {repositories.map(name => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <nav aria-label="Main">
-            {NAVIGATION.map(({ group, views }) => (
-              <div key={group} className="nav-group">
-                <h2 className="nav-group-title">{group}</h2>
-                <ul>
-                  {views.map(item => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        className="nav-item"
-                        aria-current={
-                          unknown === undefined && item.id === view
-                            ? 'page'
-                            : undefined
-                        }
-                        onClick={() => selectView(item.id)}
-                      >
-                        {item.label}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
-          {me && (
-            <AccountSummary
-              me={me}
-              account={account}
-              current={view === 'account'}
-              onOpen={() => selectView('account')}
-            />
-          )}
-        </aside>
-        <div className="main">
-          <header className="topbar">
-            <p className="breadcrumb">
-              {repository && (
-                <>
-                  <span>{repository}</span>
-                  <span aria-hidden="true">/</span>
-                </>
-              )}
-              <span className="breadcrumb-current">
-                {unknown === undefined ? viewLabel(view) : NOT_FOUND}
-              </span>
-            </p>
-            <label className="visually-hidden" htmlFor={refLabel}>
-              Git reference
+    <LocalCommandsContext.Provider value={commands}>
+      <DraftContext.Provider value={draftContext}>
+        <div className="shell">
+          <aside className="sidebar">
+            <img className="sidebar-logo" src={logoUrl} alt="Compadr" />
+            <label className="visually-hidden" htmlFor={repositoryLabel}>
+              Repository
             </label>
             <select
-              id={refLabel}
-              className="select ref-select"
-              value={selectedId ?? ''}
-              disabled={refs.length === 0}
-              onChange={event => {
-                setReportId(event.target.value)
-                setOpenDecision(undefined)
-                setOpenFile(undefined)
-              }}
+              id={repositoryLabel}
+              className="select repository-select"
+              value={repository ?? ''}
+              disabled={repositories.length === 0}
+              onChange={event => selectRepository(event.target.value)}
             >
-              {refs.map(candidate => (
-                <option key={candidate.id} value={candidate.id}>
-                  {candidate.repository.ref} ·{' '}
-                  {shortCommit(candidate.repository.commit)}
+              {repositories.map(name => (
+                <option key={name} value={name}>
+                  {name}
                 </option>
               ))}
             </select>
-          </header>
-          <main className="content">
-            <PageHeader
-              title={unknown === undefined ? viewLabel(view) : NOT_FOUND}
-            />
-            {unknown !== undefined ? (
-              <div className="content-note" role="alert">
-                <p>
-                  The address <code>{unknown}</code> names no page of the
-                  console.
-                </p>
-                <p>
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={() => selectView(view)}
-                  >
-                    Open {viewLabel(view)}
-                  </button>
-                </p>
-              </div>
-            ) : (
-              (viewContent(view, context) ?? (
-                <Status list={list} report={report} />
-              ))
+            <nav aria-label="Main">
+              {NAVIGATION.map(({ group, views }) => (
+                <div key={group} className="nav-group">
+                  <h2 className="nav-group-title">{group}</h2>
+                  <ul>
+                    {views.map(item => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className="nav-item"
+                          aria-current={
+                            unknown === undefined && item.id === view
+                              ? 'page'
+                              : undefined
+                          }
+                          onClick={() => selectView(item.id)}
+                        >
+                          {item.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+            {me && (
+              <AccountSummary
+                me={me}
+                account={account}
+                current={view === 'account'}
+                onOpen={() => selectView('account')}
+              />
             )}
-          </main>
+          </aside>
+          <div className="main">
+            <header className="topbar">
+              <p className="breadcrumb">
+                {repository && (
+                  <>
+                    <span>{repository}</span>
+                    <span aria-hidden="true">/</span>
+                  </>
+                )}
+                <span className="breadcrumb-current">
+                  {unknown === undefined ? viewLabel(view) : NOT_FOUND}
+                </span>
+              </p>
+              <label className="visually-hidden" htmlFor={refLabel}>
+                Git reference
+              </label>
+              <select
+                id={refLabel}
+                className="select ref-select"
+                value={selectedId ?? ''}
+                disabled={refs.length === 0}
+                onChange={event => {
+                  setReportId(event.target.value)
+                  setOpenDecision(undefined)
+                  setOpenFile(undefined)
+                }}
+              >
+                {refs.map(candidate => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.repository.ref} ·{' '}
+                    {shortCommit(candidate.repository.commit)}
+                  </option>
+                ))}
+              </select>
+            </header>
+            <main className="content">
+              <PageHeader
+                title={unknown === undefined ? viewLabel(view) : NOT_FOUND}
+              />
+              {unknown !== undefined ? (
+                <div className="content-note" role="alert">
+                  <p>
+                    The address <code>{unknown}</code> names no page of the
+                    console.
+                  </p>
+                  <p>
+                    <button
+                      type="button"
+                      className="link-button"
+                      onClick={() => selectView(view)}
+                    >
+                      Open {viewLabel(view)}
+                    </button>
+                  </p>
+                </div>
+              ) : (
+                (viewContent(view, context) ?? (
+                  <Status list={list} report={report} />
+                ))
+              )}
+            </main>
+          </div>
         </div>
-      </div>
-    </DraftContext.Provider>
+      </DraftContext.Provider>
+    </LocalCommandsContext.Provider>
   )
 }
 
@@ -541,6 +574,7 @@ function Status({
   list: Loadable<ReportSummary[]>
   report: Loadable<DriftReport> | undefined
 }) {
+  const driftCommand = useLocalCommand('drift')
   if (list.state === 'loading') {
     return (
       <p className="content-note" role="status">
@@ -559,15 +593,23 @@ function Status({
   if (!report) {
     return (
       <EmptyState title="No drift report yet">
-        <p>Write one with the command line:</p>
-        <pre className="code-block">
-          compadr drift &lt;repository&gt; --out
-          &lt;folder&gt;/&lt;name&gt;.json
-        </pre>
-        <p>
-          Then start the console with <code>COMPADR_REPORTS_DIR</code> set to
-          that folder.
-        </p>
+        <LocalCommand
+          kind="drift"
+          command={
+            <>
+              compadr drift &lt;repository&gt; --out
+              &lt;folder&gt;/&lt;name&gt;.json
+            </>
+          }
+        >
+          <p>Write one with the command line:</p>
+        </LocalCommand>
+        {driftCommand && (
+          <p>
+            Then start the console with <code>COMPADR_REPORTS_DIR</code> set to
+            that folder.
+          </p>
+        )}
       </EmptyState>
     )
   }

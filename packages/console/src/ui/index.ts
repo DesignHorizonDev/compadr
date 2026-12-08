@@ -11,3 +11,8 @@ export {
   type DataColumn,
   type DataTableProps,
 } from './DataTable.tsx'
+export {
+  LocalCommand,
+  LocalCommandsContext,
+  useLocalCommand,
+} from './LocalCommand.tsx'
