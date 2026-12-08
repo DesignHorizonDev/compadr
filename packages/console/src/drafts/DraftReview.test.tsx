@@ -72,6 +72,33 @@ describe('splitPatch', () => {
 })
 
 describe('DraftReview', () => {
+  it('leaves out the own approval when the repository requires no approval', async () => {
+    render(
+      <DraftReview
+        portal={fakePortal({
+          draftReview: () =>
+            Promise.resolve(
+              makeReview({
+                rule: {
+                  required: 0,
+                  approvedBy: [],
+                  changesRequestedBy: ['bo'],
+                  publishable: false,
+                  reason: 'bo asked for changes',
+                },
+              })
+            ),
+        })}
+        me={ANN}
+        repository="app"
+        draft="portal"
+      />
+    )
+    expect(
+      (await screen.findByText(/You cannot publish the draft yet/)).textContent
+    ).toBe('You cannot publish the draft yet: bo asked for changes.')
+  })
+
   it('shows the patch and why the draft cannot be published yet', async () => {
     render(
       <DraftReview
