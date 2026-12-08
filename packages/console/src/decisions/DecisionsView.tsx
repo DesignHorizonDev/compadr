@@ -84,6 +84,14 @@ const TALLY_LABELS: Record<Tally, string> = {
   drift: 'With drift',
 }
 
+/** What the table says when a card selects no decision. */
+const TALLY_EMPTY: Record<Tally, string> = {
+  all: 'No decision.',
+  'in-force': 'No decision is accepted.',
+  proposed: 'No decision is proposed.',
+  drift: 'No decision has a link that drifted.',
+}
+
 /** The text that the search covers, beyond the columns that the table shows. */
 function searchText(row: DecisionRow): string {
   const text = row.decision.text
@@ -280,7 +288,11 @@ function DecisionList({
             query={query}
             onQuery={onQuery}
             initialSort={{ id: 'decision' }}
-            empty="No decision matches the search."
+            empty={
+              query.trim() !== ''
+                ? 'No decision matches the search.'
+                : TALLY_EMPTY[tally]
+            }
           />
         )}
       </Card>

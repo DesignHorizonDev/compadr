@@ -724,6 +724,20 @@ describe('DecisionsView', () => {
     expect(await screen.findByText('Added to the draft console')).toBeTruthy()
     // The broken link still needs a repair: its banner stays.
     expect(screen.getByText('1 link no longer matches the code')).toBeTruthy()
+  })
+
+  it('says when a card selects no decision, apart from a search that finds none', async () => {
+    const user = userEvent.setup()
+    // No decision of this report is proposed.
+    render(<Controlled report={makeCitedReport()} />)
+    const cards = within(screen.getByRole('group', { name: 'Show' }))
+    await user.click(cards.getByRole('button', { name: /Proposed/ }))
+    expect(screen.getByText('No decision is proposed.')).toBeTruthy()
+    await user.click(cards.getByRole('button', { name: /All decisions/ }))
+    await user.type(screen.getByLabelText('Search the decisions'), 'zzz')
+    expect(screen.getByText('No decision matches the search.')).toBeTruthy()
+  })
+
   it('filters the list from its cards and searches the text of the decisions', async () => {
     const user = userEvent.setup()
     const cited = makeCitedReport()
