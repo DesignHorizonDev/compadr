@@ -103,6 +103,7 @@ export function ReviewsView({
       <ChangesSection
         changes={changes}
         drafting={drafting}
+        reports={reports}
         baseReportId={baseReportId}
       />
     )
@@ -240,10 +241,13 @@ function ProposedOnReference({
 function ChangesSection({
   changes,
   drafting,
+  reports,
   baseReportId,
 }: {
   changes: BranchChange[]
   drafting: DraftDecisionSource
+  /** Reads the report of a branch, the first step of its draft. */
+  reports: ReportSource
   baseReportId: string
 }) {
   const headingId = useId()
@@ -276,6 +280,11 @@ function ChangesSection({
         source={drafting}
         reportId={change.reportId}
         branch={change.branch}
+        prepare={
+          reports.prepare === undefined
+            ? undefined
+            : () => reports.prepare!(change.reportId)
+        }
         kept={
           kept.state === 'error'
             ? {

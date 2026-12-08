@@ -15,9 +15,21 @@ type State =
   | { state: 'none' }
   | { state: 'excluded' }
   | { state: 'waiting'; reason: string }
-  | { state: 'asking' }
+  | { state: 'asking'; step: AskingStep }
   | { state: 'ready'; value: DraftDecisionOutcome }
   | { state: 'error'; message: string; kept: boolean }
+
+/**
+ * The steps of a request for a draft that the page drives: the report of
+ * the branch, then the assist service. The server reuses the report of the
+ * first step in the second.
+ */
+type AskingStep = 'report' | 'service'
+
+const STEP_LABELS: Record<AskingStep, string> = {
+  report: 'Step 1 of 2: reading the change of the branch.',
+  service: 'Step 2 of 2: the assist service drafts the record.',
+}
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
@@ -57,11 +69,17 @@ export function DraftDecisionCell({
   reportId,
   branch,
   kept,
+  prepare,
 }: {
   source: DraftDecisionSource
   reportId: string
   branch: string
   kept?: KeptDraft
+  /**
+   * Reads the report of the branch before the request, so that the page
+   * can say which step runs. Without it, the request is one step.
+   */
+  prepare?: () => Promise<unknown>
 }) {
   const [shown, setShown] = useState<State>(() => initialOf(kept))
   // A cost only matters while a person can still ask for a draft.
@@ -86,12 +104,18 @@ export function DraftDecisionCell({
   }, [source, reportId, kept])
 
   const ask = () => {
-    setShown({ state: 'asking' })
-    source.draft(reportId).then(
-      value => setShown({ state: 'ready', value }),
-      (error: unknown) =>
-        setShown({ state: 'error', message: message(error), kept: false })
-    )
+    const draft = () => {
+      setShown({ state: 'asking', step: 'service' })
+      source.draft(reportId).then(
+        value => setShown({ state: 'ready', value }),
+        (error: unknown) =>
+          setShown({ state: 'error', message: message(error), kept: false })
+      )
+    }
+    if (prepare === undefined) return draft()
+    setShown({ state: 'asking', step: 'report' })
+    // A report that fails to load fails the draft too, which says why.
+    prepare().then(draft, draft)
   }
 
   if (shown.state === 'loading') return null
@@ -120,6 +144,11 @@ export function DraftDecisionCell({
           {shown.kept
             ? `The outcome kept cannot be read: ${shown.message}`
             : `No draft: ${shown.message}`}
+        </p>
+      )}
+      {shown.state === 'asking' && prepare !== undefined && (
+        <p className="hint" role="status">
+          {STEP_LABELS[shown.step]}
         </p>
       )}
       <button
