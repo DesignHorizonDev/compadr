@@ -7,7 +7,9 @@
 // optional, returns the recommendation of the assist service on the proposed
 // decision n, or 404. `GET /api/reports/:id/consolidations/:n`, as optional,
 // returns the rules in force that the service consolidated along the chain of
-// decision n, or 404. The development server implements them from a folder
+// decision n, or 404. `GET /api/reports/:id/decision-files/:n`, as optional,
+// returns the whole file of decision n at the commit of the report, or 404.
+// The development server implements them from a folder
 // (dev/reports-api.ts); the portal will implement the same routes.
 import {
   AssistSuggestionSchema,
@@ -43,6 +45,26 @@ export interface ReportList {
   repositories?: string[]
 }
 
+/** The whole file of a decision, at the commit of its report. */
+export interface DecisionFile {
+  /** The path of the file in the repository. */
+  path: string
+  /** The commit that the text was read at. */
+  commit: string
+  /** The text of the file, as git holds it. */
+  text: string
+}
+
+function isDecisionFile(value: unknown): value is DecisionFile {
+  if (typeof value !== 'object' || value === null) return false
+  const file = value as Record<string, unknown>
+  return (
+    typeof file.path === 'string' &&
+    typeof file.commit === 'string' &&
+    typeof file.text === 'string'
+  )
+}
+
 export interface ReportSource {
   list(): Promise<ReportSummary[]>
   /** The list with the repositories that the server could not read. */
@@ -55,6 +77,8 @@ export interface ReportSource {
     id: string,
     decision: number
   ): Promise<AcceptSuggestion | null>
+  /** The whole file of a decision, or null when the server does not serve it. */
+  decisionFile?(id: string, decision: number): Promise<DecisionFile | null>
   /** The rules consolidated along the chain of a decision, or null when there are none. */
   consolidation?(
     id: string,
@@ -150,6 +174,20 @@ export function httpReportSource(
         throw new Error(`${url} holds no consolidate suggestion`)
       }
       return suggestion
+    },
+    async decisionFile(id, decision) {
+      const url = `${REPORTS_API}/${encodeURIComponent(id)}/decision-files/${decision}`
+      const response = await fetch(url, {
+        headers: { accept: 'application/json' },
+      })
+      // A server without the route, or a report without its repository.
+      if (response.status === 404) return null
+      if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+      const file: unknown = await response.json()
+      if (!isDecisionFile(file)) {
+        throw new Error(`${url} holds no decision file`)
+      }
+      return file
     },
   }
 }

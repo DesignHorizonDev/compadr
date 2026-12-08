@@ -12,7 +12,11 @@ import {
 } from '@compadr/format'
 import { ReportCache, type ReportOptions } from '@compadr/mcp'
 import type { ReportFolder } from '../dev/reports-api.ts'
-import { summarize, type ReportList } from '../src/reports.ts'
+import {
+  summarize,
+  type DecisionFile,
+  type ReportList,
+} from '../src/reports.ts'
 import type { BranchChange, ReviewList, ReviewSummary } from '../src/reviews.ts'
 import { attributeToPullRequests, type CommitLookup } from './attribution.ts'
 import {
@@ -133,6 +137,12 @@ export interface RepositoryReports extends ReportFolder {
    * records at its commit. Undefined for a draft or an unknown report.
    */
   recordSource(id: string): Promise<RecordSource | undefined>
+  /**
+   * The whole file of a decision, at the commit of the report of a
+   * repository or of one of its branches. Undefined for a draft, an unknown
+   * report or an unknown decision.
+   */
+  decisionFile(id: string, decision: number): Promise<DecisionFile | undefined>
   /** Set by the server when it can ask the assist service. */
   plain?: ConsoleReports['plain']
   /** Set by the server when it can ask the assist service and keeps drafts. */
@@ -437,6 +447,16 @@ export function repositoryReports(
             },
           }),
         }))
+    },
+    async decisionFile(id, decision) {
+      const source = await this.recordSource(id)
+      const found = source?.report.decisions.find(d => d.number === decision)
+      if (source === undefined || found === undefined) return undefined
+      return {
+        path: found.file,
+        commit: source.report.repository.commit,
+        text: await source.read(found.file),
+      }
     },
     async recordSource(id) {
       if (drafts?.isDraftReport(id)) return undefined
