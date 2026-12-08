@@ -95,7 +95,9 @@ assist.exclude names.
 
 Options:
   --ref <ref>        Git reference to follow (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --port <port>      Port to listen on (default: ${DEFAULT_PORT})
   --host <host>      Address to listen on (default: 127.0.0.1). Another
                      address prints the address with the token of the console
