@@ -140,6 +140,15 @@ describe('a repository that the server does not read', () => {
   })
 })
 
+describe('the coverage of a repository with one zone', () => {
+  it('agrees the verb with the single zone', () => {
+    const coverage = step('read-coverage', { covered: 0, zones: 1 })
+    expect(nextStepText(coverage, list(coverage))?.text).toBe(
+      '0 of 1 zone of billing-api is covered. The Coverage view lists the zones without a decision.'
+    )
+  })
+})
+
 describe('nextStepTexts', () => {
   it('keeps the blocking steps alone, since the others come from an older report', () => {
     const texts = nextStepTexts(

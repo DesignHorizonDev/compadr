@@ -142,7 +142,7 @@ export function nextStepText(
       }
     case NEXT_STEP_KINDS.readCoverage:
       return {
-        text: `${numbers.format(count('covered'))} of ${plural(count('zones'), 'zone')} of ${name} are covered. The Coverage view lists the zones without a decision.`,
+        text: `${numbers.format(count('covered'))} of ${plural(count('zones'), 'zone')} of ${name} ${count('zones') === 1 ? 'is' : 'are'} covered. The Coverage view lists the zones without a decision.`,
         action: { view: 'coverage', label: 'Open Coverage' },
         blocking: false,
       }
