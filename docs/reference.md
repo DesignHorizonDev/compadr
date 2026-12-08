@@ -547,9 +547,9 @@ In each group, the decisions linked to the file itself come before those that re
 
 The console shows the same answer in its Files view. The view lists the paths that a record or a citation links to a decision, with a search. A path opens the decisions of the file, and a decision opens its page in the Decisions view. That page shows the status, the feature and the relations of the decision, then three parts:
 
+- the text of its `Decision` section, where a rule that a later decision replaces is struck through;
 - the code links of the record, each with the date of its citation and its drift state;
-- the files that cite the decision;
-- the text of its `Decision` section, where a rule that a later decision replaces is struck through.
+- the files that cite the decision.
 
 ## Coverage of the code
 

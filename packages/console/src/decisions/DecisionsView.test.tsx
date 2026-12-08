@@ -408,6 +408,12 @@ describe('DecisionsView', () => {
     expect(cited.getByText('lines 10, 44')).toBeTruthy()
     expect(cited.getByText('line 2 · documentation')).toBeTruthy()
     expect(page.getByRole('heading', { name: 'Cited by 3' })).toBeTruthy()
+    // The text of the decision comes before its links and its citations.
+    const order = page
+      .getAllByRole('region')
+      .map(region => region.getAttribute('aria-label'))
+      .filter(name => ['Decision', 'Code links', 'Cited by'].includes(name!))
+    expect(order).toEqual(['Decision', 'Code links', 'Cited by'])
 
     await user.click(page.getByRole('button', { name: '← Decisions' }))
     expect(screen.getAllByRole('row')).toHaveLength(1 + 1)

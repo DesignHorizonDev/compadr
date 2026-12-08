@@ -368,6 +368,25 @@ function DecisionPageView({
             <ReplacedRules rules={page.replaces} report={report} />
           )}
 
+          <section className="page-section" aria-label="Decision">
+            <h3 className="rules-title">Decision</h3>
+            {(decision.text?.sections ?? []).length === 0 ? (
+              <p className="hint">This record has no Decision section.</p>
+            ) : (
+              decision.text!.sections.map((section, index) => (
+                <div key={section.line} className="reading-section">
+                  {section.heading && (
+                    <h4 className="reading-section-title">{section.heading}</h4>
+                  )}
+                  <Markdown
+                    source={section.markdown}
+                    marks={page.marks[index]}
+                  />
+                </div>
+              ))
+            )}
+          </section>
+
           <section className="page-section" aria-label="Code links">
             <h3 className="rules-title">
               Code links <span className="tab-count">{page.links.length}</span>
@@ -505,25 +524,6 @@ function DecisionPageView({
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
-
-          <section className="page-section" aria-label="Decision">
-            <h3 className="rules-title">Decision</h3>
-            {(decision.text?.sections ?? []).length === 0 ? (
-              <p className="hint">This record has no Decision section.</p>
-            ) : (
-              decision.text!.sections.map((section, index) => (
-                <div key={section.line} className="reading-section">
-                  {section.heading && (
-                    <h4 className="reading-section-title">{section.heading}</h4>
-                  )}
-                  <Markdown
-                    source={section.markdown}
-                    marks={page.marks[index]}
-                  />
-                </div>
-              ))
             )}
           </section>
         </>
