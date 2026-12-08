@@ -17,6 +17,7 @@ import {
 import { shortCommit } from '../format.ts'
 import { FindingsSection } from './FindingsSection.tsx'
 import { SignalDetail } from './SignalDetail.tsx'
+import './drift.css'
 
 type Tab = DriftLevel | 'all'
 
