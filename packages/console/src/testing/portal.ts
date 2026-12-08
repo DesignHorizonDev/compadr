@@ -30,6 +30,9 @@ export function fakePortal(parts: Partial<PortalSource> = {}): PortalSource {
     ciTokens: () => Promise.resolve(null),
     createCiToken: none,
     revokeCiToken: none,
+    publicationRules: () => Promise.resolve(null),
+    setPublicationRule: none,
+    removePublicationRule: none,
     ...parts,
   }
 }
