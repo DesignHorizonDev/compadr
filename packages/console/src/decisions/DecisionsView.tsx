@@ -139,7 +139,22 @@ function DecisionList({
         onChange={event => onQuery(event.target.value)}
       />
       <div className="table-wrap">
-        {visible.length === 0 ? (
+        {rows.length === 0 ? (
+          <div className="empty">
+            <p>
+              The folder <code>{report.repository.adrDir}</code> holds no
+              decision record at {report.repository.ref}.
+            </p>
+            <p>
+              A decision record is a Markdown file such as{' '}
+              <code>
+                {report.repository.adrDir}/0001-record-architecture-decisions.md
+              </code>
+              . This page lists the records once the first one is on{' '}
+              {report.repository.ref}.
+            </p>
+          </div>
+        ) : visible.length === 0 ? (
           <p className="empty">No decision matches the search.</p>
         ) : (
           <table className="signals decision-table">
