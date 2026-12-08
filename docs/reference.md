@@ -20,7 +20,7 @@ node packages/cli/dist/cli.js drift ../my-repo --ref main --adr-dir docs/adr --o
 | `--name` | Name shown in the report | Folder name |
 | `--out` | File to write, outside the analysed repository | Standard output |
 
-The command exits with 1 when git fails, and with 2 on a usage error. When the folder holds no decision record, the command writes the report all the same and exits with 0. It then prints on the standard error where Compadr looked, how to name another folder, and how to write a first record with `compadr init`. `compadr check` and the correction commands still exit with 1 without a record, with the same lines.
+The command exits with 1 when git fails, and with 2 on a usage error. When the folder holds no decision record, the command writes the report all the same and exits with 0. It then prints on the standard error where Compadr looked, how to name another folder, and how to write a first record with `compadr init`. The other commands that read an empty folder print the same lines, except `compadr assist draft`, which can draft the first record. `compadr check`, the other kinds of `compadr assist` and the commands that write or check records (`index`, `map`, `agents`, `anchor`, `mark-checked`, `rules`, `features --plan`) then exit with 1. `compadr coverage`, `compadr decisions`, `compadr next` and `compadr features` without `--plan` go on and exit with 0.
 
 ## Next steps
 
@@ -52,25 +52,6 @@ node packages/cli/dist/cli.js init ../my-repo --classic --push
 ```
 
 By default the record is `0001-first-decision.md`, a template with the status proposed. It cites the largest folder of code that no decision reaches. A person fills in its sections, then changes its status to accepted. With `--classic`, the record is `0001-record-architecture-decisions.md`, the first record of adr-tools, with the status accepted. The command refuses a folder that already holds a record, at the tip of the draft too. It then proposes to run `compadr check` in CI.
-
-## Folder of the records
-
-Compadr finds the folder of the decision records in this order:
-
-1. The folder that the command names with `--adr-dir`, or that the server of the console or of the portal names.
-2. The key `decisions.dir` of the `compadr.yml` at the root of the repository.
-3. The first of these folders that holds a record: `docs/adr`, `docs/adrs`, `docs/decisions`, `docs/architecture/decisions`, `doc/adr`, `doc/decisions`, `architecture/decisions`, `adr`, `adrs`, `decisions`.
-4. `docs/adr`.
-
-```yaml
-# compadr.yml, at the root of the repository
-decisions:
-  dir: architecture/records
-```
-
-The settings file is `compadr.yml` at the root of the repository, or else `compadr.yml` in the folder of the records. When both exist, the file at the root applies, and the other one is not read. Only the file at the root can set `decisions.dir`.
-
-A record is a file named `NNNN-title.md`. Compadr reads only those files in the folder. The report lists the other files of the folder under `decisionsFolder.ignored`, without reading them: the first 50 by name, and their count. `README.md`, `compadr.yml`, `features.yml`, `INDEX.md` and `MAP.md` are not listed, since Compadr reads or writes them. `decisionsFolder.source` says where the folder comes from (`option`, `config`, `detected` or `default`), and `decisionsFolder.configFile` names the `compadr.yml` that was read.
 
 ## Folder of the records
 

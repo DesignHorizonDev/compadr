@@ -1286,6 +1286,26 @@ async function baseBranch(repository: string, ref: string): Promise<string> {
   throw new UsageError(`${ref} is not a branch: pass --base <branch>`)
 }
 
+/**
+ * Prints why a repository without a decision record stops the command, and
+ * what to do, when the report holds no record. A command that writes or
+ * checks records then fails; a command that only reads goes on.
+ * @returns whether the report holds no record.
+ */
+function reportNoDecision(
+  command: string,
+  report: DriftReport,
+  repository: string,
+  output: Output
+): boolean {
+  if (report.decisions.length > 0) return false
+  output.err(
+    `compadr ${command}: no decision record in ${report.repository.adrDir} at ${report.repository.ref}`
+  )
+  for (const line of noDecisionLines(report, repository)) output.err(line)
+  return true
+}
+
 async function anchor(
   args: readonly string[],
   output: Output,
@@ -1314,6 +1334,7 @@ async function anchor(
   const repository = resolve(positionals[0]!)
   const target = await correctionTarget(repository, values, output, options)
   const report = await target.report()
+  if (reportNoDecision('anchor', report, positionals[0]!, output)) return 1
   const correction = await buildCorrection(
     repository,
     report,
@@ -1375,6 +1396,9 @@ async function markChecked(
   const repository = resolve(positionals[0]!)
   const target = await correctionTarget(repository, values, output, options)
   const report = await target.report()
+  if (reportNoDecision('mark-checked', report, positionals[0]!, output)) {
+    return 1
+  }
   const commit = report.repository.commit
   // The date of the commit that was checked, as git blame dates the code. In
   // a draft, the code is that of its start: its commits change records only.
@@ -1682,15 +1706,7 @@ async function generated(
   const repository = resolve(positionals[0]!)
   const target = await correctionTarget(repository, values, output, options)
   const report = await target.report()
-  if (report.decisions.length === 0) {
-    output.err(
-      `compadr ${command}: no decision record in ${report.repository.adrDir} at ${report.repository.ref}`
-    )
-    for (const line of noDecisionLines(report, positionals[0]!)) {
-      output.err(line)
-    }
-    return 1
-  }
+  if (reportNoDecision(command, report, positionals[0]!, output)) return 1
   const commit = report.repository.commit
   const request = {
     branch: values.branch,
@@ -1789,6 +1805,9 @@ async function features(
     planText !== null
   )
   const report = await target.report()
+  if (reportNoDecision('features', report, positionals[0]!, output)) {
+    if (planText !== null) return 1
+  }
 
   if (planText === null) {
     const plan = formatFeaturePlan(report)
@@ -1861,6 +1880,7 @@ async function rules(
   const repository = resolve(positionals[0]!)
   const target = await correctionTarget(repository, values, output, options)
   const report = await target.report()
+  if (reportNoDecision('rules', report, positionals[0]!, output)) return 1
   const commit = report.repository.commit
   const show = (file: string) =>
     runGit(target.repository, 'show', [`${commit}:${file}`])
@@ -1909,6 +1929,7 @@ async function coverage(
     generatorVersion: packageJson.version,
     locateWasm: options.locateWasm,
   })
+  reportNoDecision('coverage', report, positionals[0]!, output)
   const { name, ref, commit } = report.repository
   if (values.json) {
     output.out(
@@ -1975,6 +1996,7 @@ async function decisions(
     )
     return 1
   }
+  reportNoDecision('decisions', report, positionals[0]!, output)
   const answer = decisionsForFile(report, path)
   if (values.json) {
     output.out(

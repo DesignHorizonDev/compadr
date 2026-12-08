@@ -25,6 +25,13 @@ function folderOrigin(report: DriftReport): string {
   }
 }
 
+/** `value` as one argument of a POSIX shell, quoted when it needs to be. */
+export function shellArgument(value: string): string {
+  return /^[\w./:@%+=-]+$/.test(value)
+    ? value
+    : `'${value.replace(/'/g, `'\\''`)}'`
+}
+
 /**
  * The lines after "no decision record": where Compadr looked, how to name
  * another folder, and how to write a first record.
@@ -45,7 +52,7 @@ export function noDecisionLines(
   }
   lines.push(
     '◇ If the records are in another folder, set decisions.dir in compadr.yml at the root of the repository, or pass --adr-dir.',
-    `◇ To write a first record in a local draft, run: compadr init ${repository} --draft first`
+    `◇ To write a first record in a local draft, run: compadr init ${shellArgument(repository)} --draft first`
   )
   return lines
 }
