@@ -20,7 +20,38 @@ node packages/cli/dist/cli.js drift ../my-repo --ref main --adr-dir docs/adr --o
 | `--name` | Name shown in the report | Folder name |
 | `--out` | File to write, outside the analysed repository | Standard output |
 
-The command exits with 1 when git fails or the folder holds no decision record, and with 2 on a usage error.
+The command exits with 1 when git fails, and with 2 on a usage error. When the folder holds no decision record, the command writes the report all the same and exits with 0. It then prints on the standard error where Compadr looked, how to name another folder, and how to write a first record with `compadr init`. `compadr check` and the correction commands still exit with 1 without a record, with the same lines.
+
+## Next steps
+
+`compadr next` shows what a person can do now in a repository, the first step first. The overview of the console shows the same steps.
+
+```bash
+node packages/cli/dist/cli.js next ../my-repo
+node packages/cli/dist/cli.js next ../my-repo --json
+```
+
+| Step | When |
+|---|---|
+| `write-first-decision` | The folder holds no record. This step is then the only one |
+| `accept-decision` | Decisions are proposed, and none is accepted. The coverage stays at zero until then |
+| `fix-broken` | Signals say that decisions no longer match the code |
+| `review-signals` | Signals ask a person for a review |
+| `accept-proposed` | Proposed decisions wait for acceptance, next to accepted ones |
+| `read-coverage` | Fewer than half of the zones of the code are covered |
+
+`--json` writes the list as the schema [`next-steps.schema.json`](../packages/format/schema/next-steps.schema.json) describes it. Each step has a kind, a target, a method (`automatic` or `ai`), the condition that closes it and the values of its text. A reader ignores a kind that it does not know. The command exits with 0, whatever the steps.
+
+## First record
+
+`compadr init` writes the first decision record of a repository whose folder holds none. It works like the other correction commands: the change is committed on a new branch of a temporary clone, or added to a local draft with `--draft`, and the working copy is never written.
+
+```bash
+node packages/cli/dist/cli.js init ../my-repo --draft first
+node packages/cli/dist/cli.js init ../my-repo --classic --push
+```
+
+By default the record is `0001-first-decision.md`, a template with the status proposed. It cites the largest folder of code that no decision reaches. A person fills in its sections, then changes its status to accepted. With `--classic`, the record is `0001-record-architecture-decisions.md`, the first record of adr-tools, with the status accepted. The command refuses a folder that already holds a record, at the tip of the draft too. It then proposes to run `compadr check` in CI.
 
 ## Folder of the records
 

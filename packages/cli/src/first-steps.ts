@@ -1,0 +1,90 @@
+// What the command line prints when a repository holds no decision record,
+// and the text of the next steps of `compadr next`. Each line stands alone,
+// so that a later line can join the list without rewriting the others.
+import {
+  NEXT_STEP_KINDS,
+  type DriftReport,
+  type NextStep,
+  type NextStepList,
+} from '@compadr/format'
+
+const pad = (n: number) => String(n).padStart(4, '0')
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** Where the folder comes from, as a clause of a sentence. */
+function folderOrigin(report: DriftReport): string {
+  switch (report.decisionsFolder?.source) {
+    case 'option':
+      return 'as --adr-dir asks'
+    case 'config':
+      return `as decisions.dir of ${report.decisionsFolder.configFile} asks`
+    case 'detected':
+      return 'the first usual folder that holds a record'
+    default:
+      return 'the default folder, since no usual folder holds a record'
+  }
+}
+
+/**
+ * The lines after "no decision record": where Compadr looked, how to name
+ * another folder, and how to write a first record.
+ */
+export function noDecisionLines(
+  report: DriftReport,
+  repository: string
+): string[] {
+  const dir = report.repository.adrDir
+  const lines = [
+    `◇ Compadr read ${dir} (${folderOrigin(report)}). A record is a Markdown file named NNNN-title.md.`,
+  ]
+  const ignored = report.decisionsFolder?.ignored.count ?? 0
+  if (ignored > 0) {
+    lines.push(
+      `◇ ${plural(ignored, 'other file')} of ${dir} ${ignored === 1 ? 'is' : 'are'} not named like a record, and Compadr did not read ${ignored === 1 ? 'it' : 'them'}.`
+    )
+  }
+  lines.push(
+    '◇ If the records are in another folder, set decisions.dir in compadr.yml at the root of the repository, or pass --adr-dir.',
+    `◇ To write a first record in a local draft, run: compadr init ${repository} --draft first`
+  )
+  return lines
+}
+
+/** The text of one step, or null for a kind that this version does not know. */
+export function stepLine(step: NextStep, list: NextStepList): string | null {
+  const name = list.repository.name
+  const count = (key: string) => Number(step.data[key] ?? 0)
+  const decision =
+    step.target.kind === 'decision' ? `ADR ${pad(step.target.number)}` : null
+  switch (step.kind) {
+    case NEXT_STEP_KINDS.writeFirstDecision:
+      return `${name} has no decision record in ${String(step.data.decisionsDir ?? list.repository.decisionsDir)}. Write a first record with compadr init.`
+    case NEXT_STEP_KINDS.acceptDecision:
+      return `${name} has ${plural(count('proposed'), 'proposed decision')} and none accepted. The coverage stays at zero until a decision is accepted: start with ${decision}.`
+    case NEXT_STEP_KINDS.fixBroken:
+      return `${name} has ${plural(count('broken'), 'broken signal')}. Each one marks a decision that no longer matches the code: run compadr check.`
+    case NEXT_STEP_KINDS.reviewSignals:
+      return `${name} has ${plural(count('review'), 'signal')} to review. A person checks that the cited code still follows its decision.`
+    case NEXT_STEP_KINDS.acceptProposed:
+      return `${name} has ${plural(count('proposed'), 'proposed decision')} that wait${count('proposed') === 1 ? 's' : ''} for acceptance, from ${decision}.`
+    case NEXT_STEP_KINDS.readCoverage:
+      return `${count('covered')} of ${plural(count('zones'), 'zone')} of ${name} are covered. compadr coverage lists the zones without a decision.`
+    case NEXT_STEP_KINDS.addCheckToCi:
+      return `Run compadr check in the CI of ${name}, so that a pull request fails when it breaks a decision.`
+    default:
+      return null
+  }
+}
+
+/** The lines of `compadr next`: one per step that this version knows. */
+export function nextStepLines(list: NextStepList): string[] {
+  const lines = list.steps
+    .map(step => stepLine(step, list))
+    .filter((line): line is string => line !== null)
+  if (lines.length === 0) {
+    return [
+      `${list.repository.name} has no broken signal and no signal to review.`,
+    ]
+  }
+  return lines.map((line, i) => `${i + 1}. ${line}`)
+}
