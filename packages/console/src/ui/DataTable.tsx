@@ -58,6 +58,12 @@ export interface DataTableProps<Row> {
   rowId: (row: Row) => string
   /** The label of the search field; no search without it. */
   search?: string
+  /**
+   * The text of the search, when the caller keeps it, such as a view that
+   * finds it again when a person comes back. The table keeps it otherwise.
+   */
+  query?: string
+  onQuery?: (query: string) => void
   /** Rows per page. Without it, the table shows every row. */
   pageSize?: number
   initialSort?: { id: string; desc?: boolean }
@@ -127,6 +133,8 @@ export function DataTable<Row extends RowData>({
   columns,
   rowId,
   search,
+  query,
+  onQuery,
   pageSize,
   initialSort,
   initialFilters,
@@ -156,12 +164,24 @@ export function DataTable<Row extends RowData>({
     enableSortingRemoval: false,
     state: {
       rowSelection,
+      ...(query === undefined ? {} : { globalFilter: query }),
       // Without a page size, one page holds every row, however many come.
       ...(pageSize === undefined
         ? { pagination: { pageIndex: 0, pageSize: Math.max(rows.length, 1) } }
         : {}),
     },
     onRowSelectionChange: setRowSelection,
+    ...(onQuery === undefined
+      ? {}
+      : {
+          onGlobalFilterChange: (updater: unknown) => {
+            const next =
+              typeof updater === 'function'
+                ? (updater as (old: unknown) => unknown)(query)
+                : updater
+            onQuery(typeof next === 'string' ? next : '')
+          },
+        }),
     initialState: {
       sorting: initialSort
         ? [{ id: initialSort.id, desc: !!initialSort.desc }]

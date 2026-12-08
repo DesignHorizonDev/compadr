@@ -33,6 +33,27 @@ function featureOf(report: DriftReport, number: number): Feature | undefined {
   return report.features?.find(feature => feature.decisions.includes(number))
 }
 
+/** The cards above the list of decisions, each a filter of the list. */
+export const TALLIES = ['all', 'in-force', 'proposed', 'drift'] as const
+export type Tally = (typeof TALLIES)[number]
+
+/**
+ * Whether a row counts in a card: every decision, the accepted ones, the
+ * proposed ones, or those with a link that drifted.
+ */
+export function tallyOf(row: DecisionRow, tally: Tally): boolean {
+  switch (tally) {
+    case 'all':
+      return true
+    case 'in-force':
+      return row.decision.status === 'accepted'
+    case 'proposed':
+      return row.decision.status === 'proposed'
+    case 'drift':
+      return row.state !== 'in-sync'
+  }
+}
+
 /** One row per decision, in number order. */
 export function decisionRows(report: DriftReport): DecisionRow[] {
   const states = decisionStates(report)
