@@ -1,6 +1,7 @@
 // What the portal adds to the routes of the console: the overview of the
 // repositories and the drift queue of all of them. The console alone does
 // not serve these routes, and the source then answers null.
+import type { NextStep } from '@compadr/format'
 import { csrfHeaders } from './csrf.ts'
 import type { DriftLevel } from './drift/signals.ts'
 import type { DraftState } from './drafts.ts'
@@ -15,7 +16,13 @@ export interface RepositoryOverview {
   ref: string
   commit: string
   generatedAt: string
-  decisions: { total: number; inForce: number; proposed: number }
+  decisions: {
+    total: number
+    inForce: number
+    proposed: number
+    /** Decisions with the status accepted, when the server gives the count. */
+    accepted?: number
+  }
   signals: Record<DriftLevel, number>
   /** Zones of code with a strong or partial coverage, or null without zones. */
   zones: { total: number; covered: number } | null
@@ -26,6 +33,8 @@ export interface RepositoryOverview {
   refreshedAt: string | null
   /** Why the last scheduled check failed, or null. */
   refreshError: string | null
+  /** The next steps of the repository, when the server gives them. */
+  steps?: NextStep[]
 }
 
 export interface PortalOverview {
