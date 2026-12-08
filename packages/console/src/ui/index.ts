@@ -5,3 +5,9 @@ export { Card } from './Card.tsx'
 export { EmptyState } from './EmptyState.tsx'
 export { PageHeader } from './PageHeader.tsx'
 export { DecisionStatus, StatusPill, type Tone } from './StatusPill.tsx'
+export {
+  DataTable,
+  type CellValue,
+  type DataColumn,
+  type DataTableProps,
+} from './DataTable.tsx'
