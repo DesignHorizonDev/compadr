@@ -252,22 +252,31 @@ describe('OverviewView reload', () => {
 describe('OverviewView next steps', () => {
   const section = () => screen.getByRole('region', { name: 'Next steps' })
 
-  it('lists the steps of each repository, and the repositories without a report', async () => {
+  it('gives each repository its card of steps, and a card to a report that cannot be read', async () => {
     renderView()
+    const card = (name: string) =>
+      within(section()).getByRole('region', { name })
     expect(
-      await within(section()).findByText(/billing-api has 3 broken signals\./)
+      await within(card('billing-api')).findByText(
+        /billing-api has 3 broken signals\./
+      )
     ).toBeTruthy()
-    const items = within(section())
-      .getAllByRole('listitem')
-      .map(item => item.textContent)
-    expect(items).toEqual([
-      'billing-api has 3 broken signals. Each one marks a decision that no longer matches the code. Open Drift' +
-        'billing-api has 2 proposed decisions that wait for acceptance. Open ADR 0011',
+    expect(
+      within(card('billing-api'))
+        .getAllByRole('listitem')
+        .map(item => item.textContent)
+    ).toEqual([
       'billing-api has 3 broken signals. Each one marks a decision that no longer matches the code. Open Drift',
       'billing-api has 2 proposed decisions that wait for acceptance. Open ADR 0011',
-      'billing-web has no broken signal and no signal to review.',
-      'The report of docs cannot be read, so Compadr cannot give its steps: no report',
     ])
+    expect(
+      await within(card('billing-web')).findByText(
+        'billing-web has no broken signal and no signal to review.'
+      )
+    ).toBeTruthy()
+    expect(card('docs').textContent).toContain(
+      'The report of docs cannot be read, so Compadr cannot give its steps: no report'
+    )
   })
 
   it('opens the decision or the view that a step names', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import {
   parseNextSteps,
   type NextStep,
@@ -76,6 +76,7 @@ export function NextStepsSection({
     steps: Record<string, StepsState>
   }>({ overview, steps: {} })
   const steps = loaded.overview === overview ? loaded.steps : {}
+  const titleId = useId()
 
   useEffect(() => {
     let active = true
@@ -102,30 +103,31 @@ export function NextStepsSection({
   }, [overview, loadSteps])
 
   return (
-    <Card
-      title="Next steps"
-      description="What a person can do now in each repository, the first step first."
-    >
-      <ul className="next-steps">
-        {overview.repositories.map(r => (
-          <li key={r.reportId}>
-            <RepositorySteps
-              name={r.name}
-              state={
-                stepsInOverview(r) ?? steps[r.reportId] ?? { state: 'loading' }
-              }
-              onAction={action => onAction(r.reportId, action)}
-            />
-          </li>
-        ))}
-        {overview.problems.map(p => (
-          <li key={p.reportId}>
+    <section aria-labelledby={titleId}>
+      <h2 className="section-title" id={titleId}>
+        Next steps
+      </h2>
+      {/* One card per repository: each one has its own first step. */}
+      {overview.repositories.map(r => (
+        <Card key={r.reportId} title={r.name}>
+          <RepositorySteps
+            name={r.name}
+            state={
+              stepsInOverview(r) ?? steps[r.reportId] ?? { state: 'loading' }
+            }
+            onAction={action => onAction(r.reportId, action)}
+          />
+        </Card>
+      ))}
+      {overview.problems.map(p => (
+        <Card key={p.reportId} title={p.reportId}>
+          <p>
             The report of {p.reportId} cannot be read, so Compadr cannot give
             its steps: {p.message}
-          </li>
-        ))}
-      </ul>
-    </Card>
+          </p>
+        </Card>
+      ))}
+    </section>
   )
 }
 
