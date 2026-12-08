@@ -4,7 +4,7 @@ import { decisionLabel } from '../drift/signals.ts'
 import { Markdown } from '../features/markdown.tsx'
 import { count, shortCommit } from '../format.ts'
 import type { ReportSource } from '../reports.ts'
-import type { DraftDecisionSource } from '../assist.ts'
+import type { DraftDecisionSource, KeptDraft } from '../assist.ts'
 import type {
   BranchChange,
   ReviewList,
@@ -15,6 +15,7 @@ import { DraftDecisionCell } from './DraftDecisionCell.tsx'
 import { openPullRequestCommand, reviewCommands } from './commands.ts'
 import { reviewPage, type OverlapReason } from './overlaps.ts'
 import { safeHref } from '../links.ts'
+import { placeAddress, readPlace } from '../place.ts'
 
 type Loadable<T> =
   | { state: 'loading' }
@@ -96,20 +97,29 @@ export function ReviewsView({
   )
   const others =
     drafting === undefined || changes.length === 0 ? null : (
-      <ChangesSection changes={changes} drafting={drafting} />
+      <ChangesSection
+        changes={changes}
+        drafting={drafting}
+        baseReportId={baseReportId}
+      />
     )
+  const onReference = (
+    <ProposedOnReference reports={reports} baseReportId={baseReportId} />
+  )
   if (mine.length === 0) {
     return (
       <>
         <p className="content-note">
           No branch adds or changes a decision with the status “proposed”.
         </p>
+        {onReference}
         {others}
       </>
     )
   }
   return (
     <>
+      {onReference}
       <div className="table-wrap">
         <table className="signals">
           <thead>
@@ -167,15 +177,94 @@ export function ReviewsView({
   )
 }
 
-/** The branches that change the code without proposing a record. */
+/**
+ * The decisions with the status “proposed” on the followed reference itself,
+ * which no branch proposes: the page Decisions lists them.
+ */
+function ProposedOnReference({
+  reports,
+  baseReportId,
+}: {
+  reports: ReportSource
+  baseReportId: string
+}) {
+  const [report, setReport] = useState<DriftReport>()
+  useEffect(() => {
+    let active = true
+    // The console has read this report already: a failure shows nothing.
+    reports.get(baseReportId).then(
+      value => active && setReport(value),
+      () => {}
+    )
+    return () => {
+      active = false
+    }
+  }, [reports, baseReportId])
+  if (report === undefined) return null
+  const proposed = report.decisions.filter(d => d.status === 'proposed').length
+  if (proposed === 0) return null
+  const here =
+    typeof window === 'undefined'
+      ? { pathname: '/', search: '' }
+      : window.location
+  const decisions = placeAddress(
+    {
+      ...readPlace(here.pathname, here.search),
+      view: 'decisions',
+      decision: undefined,
+    },
+    here.search
+  )
+  return (
+    <p className="content-note">
+      {count(proposed, 'decision')} of <code>{report.repository.ref}</code>{' '}
+      {proposed === 1 ? 'has' : 'have'} the status “proposed”.{' '}
+      <a href={decisions}>
+        See {proposed === 1 ? 'it' : 'them'} on the page Decisions
+      </a>
+      .
+    </p>
+  )
+}
+
+/**
+ * The branches that change the code without proposing a record. The section
+ * reads what the server keeps for all of them at once. A server without that
+ * list leaves each cell to ask for its branch. A failed read of the list
+ * shows its error in each cell, with the button: asking each branch then
+ * would make the server compute the report of every branch.
+ */
 function ChangesSection({
   changes,
   drafting,
+  baseReportId,
 }: {
   changes: BranchChange[]
   drafting: DraftDecisionSource
+  baseReportId: string
 }) {
   const headingId = useId()
+  const [kept, setKept] = useState<
+    | { state: 'loading' }
+    | { state: 'ready'; value: Map<string, KeptDraft> | null }
+    | { state: 'error'; message: string }
+  >(() =>
+    drafting.keptAll === undefined
+      ? { state: 'ready', value: null }
+      : { state: 'loading' }
+  )
+  useEffect(() => {
+    if (drafting.keptAll === undefined) return
+    let active = true
+    drafting.keptAll(baseReportId).then(
+      value => active && setKept({ state: 'ready', value }),
+      (error: unknown) =>
+        active && setKept({ state: 'error', message: message(error) })
+    )
+    return () => {
+      active = false
+    }
+  }, [drafting, baseReportId])
   return (
     <section className="findings" aria-labelledby={headingId}>
       <h3 id={headingId} className="rules-title">
@@ -217,12 +306,23 @@ function ChangesSection({
                   )}
                 </td>
                 <td>
-                  <DraftDecisionCell
-                    key={change.commit}
-                    source={drafting}
-                    reportId={change.reportId}
-                    branch={change.branch}
-                  />
+                  {kept.state !== 'loading' && (
+                    <DraftDecisionCell
+                      key={change.commit}
+                      source={drafting}
+                      reportId={change.reportId}
+                      branch={change.branch}
+                      kept={
+                        kept.state === 'error'
+                          ? {
+                              reportId: change.reportId,
+                              state: 'error',
+                              error: kept.message,
+                            }
+                          : kept.value?.get(change.reportId)
+                      }
+                    />
+                  )}
                 </td>
               </tr>
             ))}

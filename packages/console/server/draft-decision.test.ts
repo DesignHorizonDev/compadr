@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -14,12 +14,21 @@ import { DraftStore } from '@compadr/cli/drafts'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import type { AssistRequest } from '@compadr/format'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { DraftDecisionOutcome } from '../src/assist.ts'
+import type { DraftDecisionOutcome, KeptDraft } from '../src/assist.ts'
 import type { DraftState } from '../src/drafts.ts'
 import type { ReviewList } from '../src/reviews.ts'
-import { consoleDraftDecision, draftNameOf } from './draft-decision.ts'
+import {
+  consoleDraftDecision,
+  draftNameOf,
+  DraftDecisionExistsError,
+  keptDrafts,
+} from './draft-decision.ts'
 import { runConsole } from './main.ts'
-import { repositoryIds, repositoryReports } from './repository-reports.ts'
+import {
+  repositoryIds,
+  repositoryReports,
+  type KeptDraftSource,
+} from './repository-reports.ts'
 
 let fixture: FixtureRepo
 let pages: string
@@ -192,6 +201,14 @@ async function start(
   }
 }
 
+/** The commits whose report the cache folder holds. */
+function reportedCommits(cacheDir: string): string[] {
+  return readdirSync(cacheDir, { recursive: true, encoding: 'utf8' })
+    .map(path => /([0-9a-f]{40})-[0-9a-f]{16}\.json$/.exec(path)?.[1])
+    .filter((commit): commit is string => commit !== undefined)
+    .sort()
+}
+
 function expectRepositoryUnchanged() {
   expect(fixture.git('rev-parse', 'HEAD').trim()).toBe(before.head)
   expect(fixture.git('status', '--porcelain')).toBe('')
@@ -233,6 +250,108 @@ describe('the drafting of a decision from the change of a branch', () => {
     } finally {
       await noDraft.close()
     }
+  })
+
+  it('reads what is kept for every branch at once, without the report of a branch', async () => {
+    const console = await start()
+    const kept = (report: string) =>
+      console.ask(`/api/assist/drafts?report=${encodeURIComponent(report)}`)
+    try {
+      const changes = await console.changes()
+      const branchOf = new Map(changes.map(c => [c.reportId, c.branch]))
+      const first = await kept(id)
+      expect(first.status).toBe(200)
+      const states = (first.body.branches as KeptDraft[]).map(k => [
+        branchOf.get(k.reportId),
+        k.state,
+      ])
+      expect(states).toEqual([
+        ['feat/receipts', 'none'],
+        ['fix/secret', 'excluded'],
+      ])
+      // Only the report of the reference was computed.
+      expect(reportedCommits(console.cacheDir)).toEqual([before.head])
+
+      // A draft kept shows in the list as on the route of its branch.
+      const route = await console.route('feat/receipts')
+      const drafted = await console.post(route)
+      expect(drafted.status).toBe(200)
+      const again = (await kept(id)).body.branches as KeptDraft[]
+      expect(again[0]).toEqual({
+        reportId: changes[0]!.reportId,
+        state: 'kept',
+        outcome: drafted.body,
+      })
+
+      expect((await console.ask('/api/assist/drafts')).status).toBe(400)
+      expect((await kept('elsewhere')).status).toBe(404)
+      expect((await kept(changes[0]!.reportId)).status).toBe(404)
+      expectRepositoryUnchanged()
+    } finally {
+      await console.close()
+      await discard(console.cacheDir, 'propose-feat-receipts')
+    }
+    const without = await start({ args: ['--no-draft'] })
+    try {
+      expect(
+        (await without.ask(`/api/assist/drafts?report=${id}`)).status
+      ).toBe(404)
+    } finally {
+      await without.close()
+    }
+  })
+
+  it('gives each branch of the list its own state, or its error, reading 4 branches at once', async () => {
+    let reading = 0
+    let most = 0
+    // The source of a branch reads its settings file in its turn.
+    const source =
+      (branch: string): Parameters<typeof keptDrafts>[1][number]['source'] =>
+      async () => {
+        reading += 1
+        most = Math.max(most, reading)
+        await new Promise(done => setTimeout(done, 10))
+        reading -= 1
+        if (branch === 'unreadable') throw new Error('spawn git EAGAIN')
+        return { branch } as unknown as KeptDraftSource
+      }
+    const branches = [
+      'a',
+      'broken',
+      'waiting',
+      'unreadable',
+      'b',
+      'c',
+      'd',
+      'e',
+      'f',
+    ]
+    const warned: string[] = []
+    const states = await keptDrafts(
+      {
+        cached: ({ branch }) =>
+          branch === 'broken'
+            ? Promise.reject(new Error('git failed'))
+            : branch === 'waiting'
+              ? Promise.reject(new DraftDecisionExistsError('the draft waits'))
+              : Promise.resolve(undefined),
+      },
+      branches.map(branch => ({ reportId: branch, source: source(branch) })),
+      message => warned.push(message)
+    )
+    expect(states).toEqual(
+      branches.map(reportId =>
+        reportId === 'broken'
+          ? { reportId, state: 'error', error: 'git failed' }
+          : reportId === 'unreadable'
+            ? { reportId, state: 'error', error: 'spawn git EAGAIN' }
+            : reportId === 'waiting'
+              ? { reportId, state: 'waiting', reason: 'the draft waits' }
+              : { reportId, state: 'none' }
+      )
+    )
+    expect(warned).toEqual(['git failed', 'spawn git EAGAIN'])
+    expect(most).toBe(4)
   })
 
   it('drafts once for a change, into a draft that starts at the branch', async () => {

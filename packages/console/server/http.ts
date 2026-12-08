@@ -16,7 +16,12 @@ import {
 } from '../dev/reports-api.ts'
 import { REPORTS_API } from '../src/reports.ts'
 import { REVIEWS_API, type ReviewList } from '../src/reviews.ts'
-import { ASSIST_API, type DraftDecisionOutcome } from '../src/assist.ts'
+import {
+  ASSIST_API,
+  KEPT_DRAFTS_API,
+  type DraftDecisionOutcome,
+  type KeptDraft,
+} from '../src/assist.ts'
 import type { PlainSuggestion } from '@compadr/format'
 import { PlainExcludedError, PlainRequestError } from './plain.ts'
 import {
@@ -379,6 +384,13 @@ export type ConsoleReports = ReportFolder & {
    */
   draftDecision?: {
     cached(id: string): Promise<DraftDecisionOutcome | undefined>
+    /**
+     * What `cached` gives for every branch of repository report `id` that
+     * changes the code without proposing a record, in one read and without
+     * the reports of the branches. Undefined for a report that is not a
+     * repository. A server without it answers 404 on the route of the list.
+     */
+    keptAll?(id: string): Promise<KeptDraft[] | undefined>
     draft(
       id: string,
       actor?: DraftActor
@@ -416,6 +428,10 @@ async function serveAssist(
         draft: draftDecision !== undefined,
       })
     }
+    return
+  }
+  if (path === KEPT_DRAFTS_API) {
+    await serveKeptDrafts(draftDecision, request, response, send, warn)
     return
   }
   const drafting = /^\/([^/]+)\/draft$/.exec(path.slice(ASSIST_API.length))
@@ -479,6 +495,42 @@ async function serveAssist(
       warn(message)
       send(502, { error: message })
     }
+  }
+}
+
+/** Answers what is kept for every branch of a repository, at once. */
+async function serveKeptDrafts(
+  drafting: ConsoleReports['draftDecision'],
+  request: IncomingMessage,
+  response: ServerResponse,
+  send: (status: number, body: unknown) => void,
+  warn: (message: string) => void
+): Promise<void> {
+  if (drafting?.keptAll === undefined) {
+    send(404, { error: 'The console does not draft decisions' })
+    return
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    response.setHeader('allow', 'GET, HEAD')
+    send(405, { error: 'Method not allowed' })
+    return
+  }
+  const id = new URL(request.url ?? '/', 'http://localhost').searchParams.get(
+    'report'
+  )
+  if (id === null || id === '') {
+    send(400, { error: 'The query names no report' })
+    return
+  }
+  try {
+    const branches = await drafting.keptAll(id)
+    if (branches === undefined) {
+      send(404, { error: `No report ${id} of a repository` })
+    } else send(200, { branches })
+  } catch (error) {
+    const message = (error as Error).message
+    warn(message)
+    send(502, { error: message })
   }
 }
 

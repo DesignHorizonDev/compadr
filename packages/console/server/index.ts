@@ -11,6 +11,7 @@ export {
 export {
   repositoryIds,
   repositoryReports,
+  type KeptDraftSource,
   type RepositoryReports,
 } from './repository-reports.ts'
 export { commitLookup } from './attribution.ts'
@@ -22,7 +23,7 @@ export {
 export type { DraftState } from '../src/drafts.ts'
 export { openPullRequests } from './pull-requests.ts'
 export { consolePlain } from './plain.ts'
-export { consoleDraftDecision } from './draft-decision.ts'
+export { consoleDraftDecision, keptDrafts } from './draft-decision.ts'
 export {
   DRIFT_LEVELS,
   driftRows,
