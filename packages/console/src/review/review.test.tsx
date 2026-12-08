@@ -377,6 +377,61 @@ describe('ReviewsView', () => {
       ).toBe(false)
     })
 
+    it('says which step of the draft runs: the report of the branch, then the service', async () => {
+      let loaded: () => void = () => {}
+      let answered: (outcome: DraftDecisionOutcome) => void = () => {}
+      const read: string[] = []
+      const branchReports: ReportSource = {
+        ...reports,
+        get: id => {
+          read.push(id)
+          return new Promise(resolve => {
+            loaded = () => resolve(makeReport())
+          })
+        },
+      }
+      const drafting: DraftDecisionSource = {
+        available: () => Promise.resolve(true),
+        cached: () => Promise.resolve(null),
+        draft: () =>
+          new Promise(resolve => {
+            answered = resolve
+          }),
+      }
+      const user = userEvent.setup()
+      render(
+        <ReviewsView
+          reviews={{
+            list: () =>
+              Promise.resolve({
+                reviews: [],
+                changes: [change('feat-receipts')],
+              }),
+          }}
+          reports={branchReports}
+          baseReportId="app"
+          drafting={drafting}
+        />
+      )
+      await user.click(
+        await screen.findByRole('button', { name: /Draft a decision/ })
+      )
+      expect(screen.getByRole('status').textContent).toBe(
+        'Step 1 of 2: reading the change of the branch.'
+      )
+      // The page reads the report of the reference too, for its own list.
+      expect(read.filter(id => id !== 'app')).toEqual(['app--feat-receipts'])
+      loaded()
+      expect((await screen.findByRole('status')).textContent).toMatch(
+        /^Step 2 of 2/
+      )
+      answered(outcome)
+      expect(
+        await screen.findByText(/is proposed in the local draft/)
+      ).toBeTruthy()
+      expect(screen.queryByRole('status')).toBeNull()
+    })
+
     it('shows the draft that waits for review instead of the button', async () => {
       const drafting: DraftDecisionSource = {
         available: () => Promise.resolve(true),
