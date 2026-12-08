@@ -18,6 +18,7 @@ import {
   type DraftContextValue,
 } from './drafts/draft-context.tsx'
 import { useAccount } from './account/account.ts'
+import { EmptyState, PageHeader } from './ui/index.ts'
 import {
   viewContent,
   type Loadable,
@@ -485,7 +486,9 @@ export function App({
             </select>
           </header>
           <main className="content">
-            <h1>{unknown === undefined ? viewLabel(view) : NOT_FOUND}</h1>
+            <PageHeader
+              title={unknown === undefined ? viewLabel(view) : NOT_FOUND}
+            />
             {unknown !== undefined ? (
               <div className="content-note" role="alert">
                 <p>
@@ -538,8 +541,8 @@ function Status({
   }
   if (!report) {
     return (
-      <div className="content-note">
-        <p>No drift report yet. Write one with the command line:</p>
+      <EmptyState title="No drift report yet">
+        <p>Write one with the command line:</p>
         <pre className="code-block">
           compadr drift &lt;repository&gt; --out
           &lt;folder&gt;/&lt;name&gt;.json
@@ -548,7 +551,7 @@ function Status({
           Then start the console with <code>COMPADR_REPORTS_DIR</code> set to
           that folder.
         </p>
-      </div>
+      </EmptyState>
     )
   }
   if (report.state === 'loading') {
