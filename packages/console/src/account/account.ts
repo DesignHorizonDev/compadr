@@ -114,16 +114,25 @@ function credits(count: number): string {
   return `${numbers.format(count)} ${count === 1 ? 'credit' : 'credits'}`
 }
 
-/** Where the cap in force comes from: the license, the packs or a person. */
+/**
+ * Where the cap in force comes from: the license, the packs or a person.
+ * Without a cap set by an administrator, the service counts in the cap the
+ * credits that the packs gave this month and those that they still hold.
+ * The share of the packs is therefore the cap less the included volume, and
+ * not the balance of the packs, which falls as the month uses them.
+ */
 export function capNote(usage: UsageInfo): string {
   const included = `The license includes ${credits(usage.included)} each month.`
   if (usage.capSet) {
     return `${included} An administrator set the cap at ${credits(usage.cap)}.`
   }
-  const packs = usage.packBalance ?? 0
-  return packs > 0
-    ? `The cap equals the ${credits(usage.included)} included each month plus the ${credits(packs)} of the prepaid packs.`
-    : `${included} The cap equals this included volume.`
+  const packs = usage.cap - usage.included
+  if (packs > 0) {
+    return `The cap equals the ${credits(usage.included)} included each month plus ${credits(packs)} from the prepaid packs.`
+  }
+  return packs === 0
+    ? `${included} The cap equals this included volume.`
+    : `${included} The cap in force is ${credits(usage.cap)}.`
 }
 
 /**

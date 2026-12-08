@@ -116,10 +116,20 @@ describe('capNote', () => {
     expect(capNote(usage(0, 100))).toBe(
       'The license includes 100 credits each month. The cap equals this included volume.'
     )
-    expect(
-      capNote({ ...usage(0, 50, 150), capSet: false, packBalance: 100 })
-    ).toBe(
-      'The cap equals the 50 credits included each month plus the 100 credits of the prepaid packs.'
+    // A pack of 100 credits, intact, used in part, then used up: the cap of
+    // the service stays at 150, and so does the share of the packs.
+    for (const packBalance of [100, 90, 0]) {
+      expect(
+        capNote({ ...usage(60, 50, 150), capSet: false, packBalance })
+      ).toBe(
+        'The cap equals the 50 credits included each month plus 100 credits from the prepaid packs.'
+      )
+    }
+    expect(capNote({ ...usage(0, 50, 51), capSet: false })).toBe(
+      'The cap equals the 50 credits included each month plus 1 credit from the prepaid packs.'
+    )
+    expect(capNote({ ...usage(0, 50, 40), capSet: false })).toBe(
+      'The license includes 50 credits each month. The cap in force is 40 credits.'
     )
     expect(capNote({ ...usage(0, 100), packBalance: 0 })).toBe(
       'The license includes 100 credits each month. The cap equals this included volume.'
