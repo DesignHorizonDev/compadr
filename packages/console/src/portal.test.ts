@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { httpPortalSource } from './portal.ts'
+import { AnswerError, httpPortalSource } from './portal.ts'
 
 const answer = (status: number, type: string, body: string) =>
   (() =>
@@ -43,6 +43,16 @@ describe('httpPortalSource', () => {
     await expect(httpPortalSource(page).usage()).rejects.toThrow(
       '/api/portal/usage answered 502'
     )
+  })
+
+  it('gives the status of a failed answer to the caller', async () => {
+    const refused = answer(403, 'application/json', '{"error":"forbidden"}')
+    const failure = await httpPortalSource(refused)
+      .usage()
+      .catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(AnswerError)
+    expect((failure as AnswerError).status).toBe(403)
+    expect((failure as AnswerError).message).toBe('forbidden')
   })
 
   it('reads the plan of the account, or null without a hosted service', async () => {

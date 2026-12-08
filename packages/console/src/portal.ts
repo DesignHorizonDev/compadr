@@ -409,6 +409,17 @@ export interface PortalSource {
   revokeCiToken(id: string): Promise<CiTokensInfo>
 }
 
+/** A failure that the portal answered with a status other than 2xx. */
+export class AnswerError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'AnswerError'
+    this.status = status
+  }
+}
+
 /**
  * Whether an answer says that the server has no such route. The console
  * alone answers its page, with 200, on every path that is not one of its
@@ -431,7 +442,11 @@ export function httpPortalSource(
       headers: { accept: 'application/json' },
     })
     if (routeAbsent(response)) return null
-    if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+    if (!response.ok)
+      throw new AnswerError(
+        `${url} answered ${response.status}`,
+        response.status
+      )
     return response.json()
   }
   const draftPath = (repository: string, draft: string) =>
@@ -453,10 +468,11 @@ export function httpPortalSource(
         .json()
         .then(answer => (answer as { error?: unknown }).error)
         .catch(() => undefined)
-      throw new Error(
+      throw new AnswerError(
         typeof reason === 'string'
           ? reason
-          : `${url} answered ${response.status}`
+          : `${url} answered ${response.status}`,
+        response.status
       )
     }
     return (await response.json()) as T
@@ -475,10 +491,11 @@ export function httpPortalSource(
         .json()
         .then(body => (body as { error?: unknown }).error)
         .catch(() => undefined)
-      throw new Error(
+      throw new AnswerError(
         typeof reason === 'string'
           ? reason
-          : `${url} answered ${response.status}`
+          : `${url} answered ${response.status}`,
+        response.status
       )
     }
     return (await response.json()) as T
@@ -509,10 +526,11 @@ export function httpPortalSource(
           .json()
           .then(body => (body as { error?: unknown }).error)
           .catch(() => undefined)
-        throw new Error(
+        throw new AnswerError(
           typeof reason === 'string'
             ? reason
-            : `${url} answered ${response.status}`
+            : `${url} answered ${response.status}`,
+          response.status
         )
       }
       return (await response.json()) as People
