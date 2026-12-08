@@ -143,6 +143,18 @@ The console shows two more panels when a portal that serves the routes below hos
 
 The Account view lists the command line connections: the machine, the last use and the expiry, with a Revoke button that asks for a confirmation. A connection whose token has expired shows "Expired" instead of the button. An administrator also sees the login and every connection of the portal. The Integrations view, for an administrator, lists the CI tokens and creates them for some of the repositories that the portal serves. It shows a new token once, as the line `COMPADR_TOKEN=…` to save as a secret of the CI, and never again. No answer of these routes carries a token, except the answer of its creation. The console leaves out an entry whose identifier or dates do not read.
 
+### Publication rules in the console
+
+The People view shows the rules of publication when a portal that serves the routes below hosts it. The console alone, and a portal that answers 404 or a page on `GET`, show no section. Each write carries the token of the session.
+
+| Route | Who | Answer |
+|---|---|---|
+| `GET /api/portal/publication-rules` | Any person signed in | `{ "editors", "defaultApprovals", "repositories": [{ "repository", "approvals", "source", "setBy", "setAt" }] }`, where `source` is `setting`, `configuration` or `default` |
+| `PUT /api/portal/publication-rules/<repository>` | An administrator | Takes `{ "approvals" }` and gives the rules, as `GET` does |
+| `DELETE /api/portal/publication-rules/<repository>` | An administrator | Removes the setting of an administrator and gives the rules, as `GET` does |
+
+The section lists each repository with its approvals and where the number comes from, as the portal gives them. An administrator sets the number of a repository, or removes the setting. The console checks only that the number is a whole number of zero or more; the portal answers any other refusal, and the section shows its message.
+
 ## Hosted portal
 
 The hosted portal shares the decisions of a repository with its team. It is a commercial product of the hosted service, and its code is not in this repository.

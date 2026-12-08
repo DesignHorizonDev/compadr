@@ -247,6 +247,29 @@ export interface LoginCredits {
   credits: number
 }
 
+/** Where the number of approvals of a repository comes from. */
+export type PublicationRuleSource = 'setting' | 'configuration' | 'default'
+
+/** The approvals that a repository requires before a draft is published. */
+export interface RepositoryRule {
+  repository: string
+  approvals: number
+  source: PublicationRuleSource
+  /** Who set the number, and when, for a setting of an administrator. */
+  setBy: string | null
+  setAt: string | null
+}
+
+/**
+ * The rules of publication of a portal: the approvals of each repository,
+ * and the number of editors and of approvals that the default gives.
+ */
+export interface PublicationRules {
+  editors: number
+  defaultApprovals: number
+  repositories: RepositoryRule[]
+}
+
 /** The invitations of a customer of the hosted service, for its administrators. */
 export interface InvitationsInfo {
   /** Invitations that the customer can send in all. */
@@ -416,6 +439,15 @@ export interface PortalSource {
   createCiToken(request: CiTokenRequest): Promise<CreatedCiToken>
   /** Revokes a CI token. */
   revokeCiToken(id: string): Promise<CiTokensInfo>
+  /** The rules of publication, or null when the portal does not serve them. */
+  publicationRules(): Promise<PublicationRules | null>
+  /** Sets the approvals of a repository; an administrator only. */
+  setPublicationRule(
+    repository: string,
+    approvals: number
+  ): Promise<PublicationRules>
+  /** Removes the setting of a repository; an administrator only. */
+  removePublicationRule(repository: string): Promise<PublicationRules>
 }
 
 /** A failure that the portal answered with a status other than 2xx. */
@@ -606,6 +638,19 @@ export function httpPortalSource(
       send<CiTokensInfo>(
         'DELETE',
         `${PORTAL_API}/ci-tokens/${encodeURIComponent(id)}`
+      ),
+    publicationRules: () =>
+      getOptional<PublicationRules>(`${PORTAL_API}/publication-rules`),
+    setPublicationRule: (repository, approvals) =>
+      send<PublicationRules>(
+        'PUT',
+        `${PORTAL_API}/publication-rules/${encodeURIComponent(repository)}`,
+        { approvals }
+      ),
+    removePublicationRule: repository =>
+      send<PublicationRules>(
+        'DELETE',
+        `${PORTAL_API}/publication-rules/${encodeURIComponent(repository)}`
       ),
     async signOut() {
       const response = await fetch(SIGN_OUT_PATH, {

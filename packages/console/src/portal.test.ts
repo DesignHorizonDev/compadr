@@ -148,4 +148,57 @@ describe('httpPortalSource', () => {
       expiresInDays: 90,
     })
   })
+
+  it('reads the rules of publication, and repeats the token of the session on each change', async () => {
+    document.cookie = 'compadr_csrf=session-token'
+    const requests: {
+      url: string
+      method: string
+      headers: Headers
+      body: unknown
+    }[] = []
+    const fetch = ((url: string, init: RequestInit = {}) => {
+      requests.push({
+        url,
+        method: init.method ?? 'GET',
+        headers: new Headers(init.headers),
+        body: init.body,
+      })
+      return Promise.resolve(
+        new Response('{"editors":2,"defaultApprovals":1,"repositories":[]}', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      )
+    }) as unknown as typeof globalThis.fetch
+    try {
+      const source = httpPortalSource(fetch)
+      expect(await source.publicationRules()).toEqual({
+        editors: 2,
+        defaultApprovals: 1,
+        repositories: [],
+      })
+      await source.setPublicationRule('acme/api', 2)
+      await source.removePublicationRule('acme/api')
+    } finally {
+      document.cookie = 'compadr_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+    }
+    expect(requests.map(r => `${r.method} ${r.url}`)).toEqual([
+      'GET /api/portal/publication-rules',
+      'PUT /api/portal/publication-rules/acme%2Fapi',
+      'DELETE /api/portal/publication-rules/acme%2Fapi',
+    ])
+    expect(requests.map(r => r.headers.get('x-compadr-csrf'))).toEqual([
+      null,
+      'session-token',
+      'session-token',
+    ])
+    expect(JSON.parse(requests[1]?.body as string)).toEqual({ approvals: 2 })
+    // A portal without the rules answers 404: the page shows nothing.
+    expect(
+      await httpPortalSource(() =>
+        Promise.resolve(new Response('{}', { status: 404 }))
+      ).publicationRules()
+    ).toBeNull()
+  })
 })

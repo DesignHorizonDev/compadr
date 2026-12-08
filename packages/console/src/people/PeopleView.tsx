@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatDate } from '../drift/signals.ts'
 import { LicenseNote } from '../license/LicenseNote.tsx'
 import type { Me, People, PortalSource } from '../portal.ts'
+import { PublicationRulesPanel } from './PublicationRulesPanel.tsx'
 
 type Loadable<T> =
   | { state: 'loading' }
@@ -137,6 +138,7 @@ export function PeopleView({ portal, me }: { portal: PortalSource; me: Me }) {
           </tbody>
         </table>
       </div>
+      <PublicationRulesPanel portal={portal} admin={admin} />
     </div>
   )
 }
