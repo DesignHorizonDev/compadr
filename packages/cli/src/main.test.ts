@@ -222,16 +222,22 @@ describe('compadr drift', () => {
     expect(err[0]).toMatch(/^compadr drift: cannot write .*EISDIR/)
   })
 
-  it('fails when the folder holds no decision record', async () => {
+  it('writes the report of a folder without records, and says what to do', async () => {
     const { code, out, err } = await run(
       'drift',
       fixture.path,
       '--adr-dir',
       'nope'
     )
-    expect(code).toBe(1)
-    expect(out).toEqual([])
-    expect(err).toEqual(['compadr drift: no decision record in nope at HEAD'])
+    expect(code).toBe(0)
+    const report = DriftReportSchema.parse(JSON.parse(out.join('\n')))
+    expect(report.decisions).toEqual([])
+    expect(err).toEqual([
+      'compadr drift: no decision record in nope at HEAD',
+      '◇ Compadr read nope (as --adr-dir asks). A record is a Markdown file named NNNN-title.md.',
+      '◇ If the records are in another folder, set decisions.dir in compadr.yml at the root of the repository, or pass --adr-dir.',
+      `◇ To write a first record in a local draft, run: compadr init ${fixture.path} --draft first`,
+    ])
   })
 
   it('reports a git failure with exit code 1', async () => {

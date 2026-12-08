@@ -28,6 +28,12 @@ import {
   type DriftReport,
 } from '@compadr/format'
 import { formatCoverage } from './coverage-command.ts'
+import { nextStepLines, noDecisionLines } from './first-steps.ts'
+import {
+  buildInitCorrection,
+  InitCommandError,
+  initNextLines,
+} from './init-command.ts'
 import { formatFileDecisions } from './decisions-command.ts'
 import { buildRulesCorrection, RulesCommandError } from './rules-command.ts'
 import {
@@ -45,6 +51,7 @@ import {
   checkReport,
   changeBetween,
   createDriftReport,
+  nextStepList,
   AgentsExcerptError,
   generatedFilePaths,
   generatedFileProblems,
@@ -206,6 +213,8 @@ export interface MainOptions {
 const USAGE = `Usage: compadr <command> [options]
 
 Commands:
+  next <repository>    Show the next steps of a repository
+  init <repository>    Write the first decision record, on a new branch
   drift <repository>   Write the drift report of a repository as JSON
   check <repository>   Fail when the decisions have a certain problem
   index <repository>   Write the index of the decisions in force, on a new branch
@@ -239,10 +248,59 @@ Options:
   -h, --help     Show this help
   -v, --version  Show the version number`
 
+const NEXT_USAGE = `Usage: compadr next <repository> [options]
+
+Reads the repository at one git reference, without writing to it, and shows
+what a person can do now: write a first record, accept a decision, fix the
+broken signals, review the others, or read the coverage. The console shows
+the same steps.
+
+Options:
+  --ref <ref>        Git reference to analyse (default: HEAD)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
+  --json             Write the steps as JSON, as the schema
+                     @compadr/format/next-steps.schema.json describes them
+  -h, --help         Show this help`
+
+const INIT_USAGE = `Usage: compadr init <repository> [options]
+
+Writes the first decision record of a repository whose folder holds none.
+By default the record is a template with the status proposed, which cites the
+largest folder of code that no decision reaches: a person fills it in, then
+accepts the decision. With --classic, the record is the first record of
+adr-tools, which accepts to keep decision records. The change is committed on
+a new branch of a temporary clone: the working copy of the repository is
+never written. Without --push or --draft, the command shows the change and
+keeps nothing.
+
+Options:
+  --classic          Write the first record of adr-tools instead of the
+                     template
+  --ref <ref>        Git reference to start from (default: HEAD)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
+  --branch <name>    Name of the new branch
+  --title <text>     Commit message and pull request title
+  --body <text>      Rest of the commit message and pull request body
+  --draft <name>     Add the change to a local draft instead of a new
+                     branch: see compadr draft
+  --cache-dir <dir>  Folder of the drafts (default: $XDG_CACHE_HOME/compadr
+                     or ~/.cache/compadr)
+  --push             Push the branch to the origin remote
+  --open-pr          Push the branch and open a pull request with gh
+  --base <branch>    Branch the pull request targets (default: from --ref)
+  --github <o/name>  GitHub repository, when origin does not name one
+  -h, --help         Show this help`
+
 const DRIFT_USAGE = `Usage: compadr drift <repository> [options]
 
 Reads the repository at one git reference, without writing to it, and writes
-its drift report as JSON.
+its drift report as JSON. When the folder holds no decision record, the
+report is written all the same, and the command says how to write a first
+one.
 
 Options:
   --ref <ref>        Git reference to analyse (default: HEAD)
@@ -260,7 +318,7 @@ const DRAFT_USAGE = `Usage: compadr draft <command> <repository> [name] [options
 
 A draft gathers corrections of the decision records before a single pull
 request. Each correction command adds a commit to it with --draft <name>:
-index, agents, anchor, mark-checked and features --plan. The first one
+init, index, agents, anchor, mark-checked and features --plan. The first one
 creates the draft at --ref; the next ones read the records at the tip of the
 draft, so that each correction sees the previous ones. The draft is a branch
 of a clone that Compadr keeps in its cache folder: the analysed repository
@@ -812,6 +870,8 @@ Options:
   -h, --help  Show this help`
 
 const USAGES: Record<string, string> = {
+  next: NEXT_USAGE,
+  init: INIT_USAGE,
   credits: CREDITS_USAGE,
   portal: PORTAL_USAGE,
   auth: AUTH_USAGE,
@@ -925,7 +985,9 @@ async function drift(
     output.err(
       `compadr drift: no decision record in ${report.repository.adrDir} at ${report.repository.ref}`
     )
-    return 1
+    for (const line of noDecisionLines(report, positionals[0]!)) {
+      output.err(line)
+    }
   }
   const json = `${JSON.stringify(report, null, 2)}\n`
   if (values.out === undefined) {
@@ -1032,6 +1094,7 @@ async function check(
     output.err(
       `compadr check: no decision record in ${head.repository.adrDir} at ${ref}`
     )
+    for (const line of noDecisionLines(head, positionals[0]!)) output.err(line)
     return 1
   }
   if (values.diff !== undefined) {
@@ -1223,6 +1286,26 @@ async function baseBranch(repository: string, ref: string): Promise<string> {
   throw new UsageError(`${ref} is not a branch: pass --base <branch>`)
 }
 
+/**
+ * Prints why a repository without a decision record stops the command, and
+ * what to do, when the report holds no record. A command that writes or
+ * checks records then fails; a command that only reads goes on.
+ * @returns whether the report holds no record.
+ */
+function reportNoDecision(
+  command: string,
+  report: DriftReport,
+  repository: string,
+  output: Output
+): boolean {
+  if (report.decisions.length > 0) return false
+  output.err(
+    `compadr ${command}: no decision record in ${report.repository.adrDir} at ${report.repository.ref}`
+  )
+  for (const line of noDecisionLines(report, repository)) output.err(line)
+  return true
+}
+
 async function anchor(
   args: readonly string[],
   output: Output,
@@ -1251,6 +1334,7 @@ async function anchor(
   const repository = resolve(positionals[0]!)
   const target = await correctionTarget(repository, values, output, options)
   const report = await target.report()
+  if (reportNoDecision('anchor', report, positionals[0]!, output)) return 1
   const correction = await buildCorrection(
     repository,
     report,
@@ -1312,6 +1396,9 @@ async function markChecked(
   const repository = resolve(positionals[0]!)
   const target = await correctionTarget(repository, values, output, options)
   const report = await target.report()
+  if (reportNoDecision('mark-checked', report, positionals[0]!, output)) {
+    return 1
+  }
   const commit = report.repository.commit
   // The date of the commit that was checked, as git blame dates the code. In
   // a draft, the code is that of its start: its commits change records only.
@@ -1513,6 +1600,86 @@ const PUBLISH_OPTIONS = {
   help: { type: 'boolean', short: 'h' },
 } as const
 
+/** `compadr next`: the next steps of a repository. */
+async function next(
+  args: readonly string[],
+  output: Output,
+  options: MainOptions
+): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    strict: true,
+    options: {
+      ref: { type: 'string' },
+      'adr-dir': { type: 'string' },
+      json: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  })
+  if (values.help) {
+    output.out(NEXT_USAGE)
+    return 0
+  }
+  if (positionals.length !== 1) {
+    throw new UsageError('next needs exactly one repository')
+  }
+  const repository = resolve(positionals[0]!)
+  const report = await createDriftReport(repository, {
+    ref: values.ref,
+    adrDir: values['adr-dir'],
+    generatorVersion: packageJson.version,
+    locateWasm: options.locateWasm,
+  })
+  const list = nextStepList(report)
+  if (values.json) {
+    output.out(JSON.stringify(list, null, 2))
+    return 0
+  }
+  for (const line of nextStepLines(list)) output.out(line)
+  if (report.decisions.length === 0) {
+    for (const line of noDecisionLines(report, positionals[0]!)) {
+      output.err(line)
+    }
+  }
+  return 0
+}
+
+/** `compadr init`: the first decision record of a repository. */
+async function init(
+  args: readonly string[],
+  output: Output,
+  options: MainOptions
+): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    strict: true,
+    options: { ...PUBLISH_OPTIONS, classic: { type: 'boolean' } },
+  })
+  if (values.help) {
+    output.out(INIT_USAGE)
+    return 0
+  }
+  if (positionals.length !== 1) {
+    throw new UsageError('init needs exactly one repository')
+  }
+  const repository = resolve(positionals[0]!)
+  const target = await correctionTarget(repository, values, output, options)
+  const report = await target.report()
+  const kind = values.classic ? 'classic' : 'template'
+  const correction = buildInitCorrection(repository, report, {
+    kind,
+    today: (options.today ?? (() => new Date().toISOString().slice(0, 10)))(),
+    branch: values.branch,
+    title: values.title,
+    body: values.body,
+  })
+  const code = await target.publish(correction)
+  if (code === 0) for (const line of initNextLines(kind)) output.err(line)
+  return code
+}
+
 /** `compadr index` and `compadr agents`. */
 async function generated(
   command: 'index' | 'map' | 'agents',
@@ -1539,12 +1706,7 @@ async function generated(
   const repository = resolve(positionals[0]!)
   const target = await correctionTarget(repository, values, output, options)
   const report = await target.report()
-  if (report.decisions.length === 0) {
-    output.err(
-      `compadr ${command}: no decision record in ${report.repository.adrDir} at ${report.repository.ref}`
-    )
-    return 1
-  }
+  if (reportNoDecision(command, report, positionals[0]!, output)) return 1
   const commit = report.repository.commit
   const request = {
     branch: values.branch,
@@ -1643,6 +1805,9 @@ async function features(
     planText !== null
   )
   const report = await target.report()
+  if (reportNoDecision('features', report, positionals[0]!, output)) {
+    if (planText !== null) return 1
+  }
 
   if (planText === null) {
     const plan = formatFeaturePlan(report)
@@ -1715,6 +1880,7 @@ async function rules(
   const repository = resolve(positionals[0]!)
   const target = await correctionTarget(repository, values, output, options)
   const report = await target.report()
+  if (reportNoDecision('rules', report, positionals[0]!, output)) return 1
   const commit = report.repository.commit
   const show = (file: string) =>
     runGit(target.repository, 'show', [`${commit}:${file}`])
@@ -1763,6 +1929,7 @@ async function coverage(
     generatorVersion: packageJson.version,
     locateWasm: options.locateWasm,
   })
+  reportNoDecision('coverage', report, positionals[0]!, output)
   const { name, ref, commit } = report.repository
   if (values.json) {
     output.out(
@@ -1829,6 +1996,7 @@ async function decisions(
     )
     return 1
   }
+  reportNoDecision('decisions', report, positionals[0]!, output)
   const answer = decisionsForFile(report, path)
   if (values.json) {
     output.out(
@@ -2222,6 +2390,8 @@ export async function main(
     return 0
   }
   try {
+    if (first === 'next') return await next(rest, output, options)
+    if (first === 'init') return await init(rest, output, options)
     if (first === 'drift') return await drift(rest, output, options)
     if (first === 'check') return await check(rest, output, options)
     if (first === 'index' || first === 'map' || first === 'agents') {
@@ -2259,6 +2429,7 @@ export async function main(
       error instanceof FeatureGlossaryError ||
       error instanceof FrontmatterEditError ||
       error instanceof CheckedCommandError ||
+      error instanceof InitCommandError ||
       error instanceof AgentsExcerptError ||
       error instanceof DraftError ||
       error instanceof AssistServiceError ||
@@ -2397,10 +2568,15 @@ async function assist(
   })
   // The last commit of the change, in the analysed repository.
   const head = existing?.base ?? report.repository.commit
-  if (report.decisions.length === 0) {
+  // A draft can be the first record of the repository: the other kinds read
+  // decisions.
+  if (report.decisions.length === 0 && kind !== 'draft') {
     output.err(
       `compadr assist: no decision record in ${report.repository.adrDir} at ${ref}`
     )
+    for (const line of noDecisionLines(report, positionals[0]!)) {
+      output.err(line)
+    }
     return 1
   }
   if (decision !== null && !report.decisions.some(d => d.number === decision)) {

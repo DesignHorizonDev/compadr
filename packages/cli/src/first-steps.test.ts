@@ -1,0 +1,279 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
+import { parseNextSteps } from '@compadr/format'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { nextStepLines, shellArgument } from './first-steps.ts'
+import { main } from './main.ts'
+
+async function run(...argv: string[]) {
+  const out: string[] = []
+  const err: string[] = []
+  const code = await main(
+    argv,
+    { out: line => out.push(line), err: line => err.push(line) },
+    { today: () => '2026-12-08' }
+  )
+  return { code, out: out.join('\n'), err }
+}
+
+const RECORD = `# 1. Keep the jobs in a queue
+
+Date: 2026-03-02
+
+## Status
+
+Accepted
+
+## Decision
+
+The queue lives in \`src/jobs/queue.ts\`.
+`
+
+let empty: FixtureRepo
+let filled: FixtureRepo
+let cacheDir: string
+
+beforeAll(() => {
+  empty = createFixtureRepo([
+    {
+      date: '2026-03-02T09:00:00Z',
+      files: {
+        'docs/adr/notes.txt': 'To do: write the records.\n',
+        'src/jobs/queue.ts': 'export const queue = []\n',
+        'src/jobs/worker.ts': 'export function work() {}\n',
+        'src/web/page.ts': 'export const page = 1\n',
+      },
+    },
+  ])
+  filled = createFixtureRepo([
+    {
+      date: '2026-03-02T09:00:00Z',
+      files: {
+        'decisions/0001-queue.md': RECORD,
+        'decisions/0002-retry.md':
+          '# 2. Retry the jobs\n\n## Status\n\nProposed\n',
+        'src/jobs/queue.ts': 'export const queue = []\n',
+      },
+    },
+  ])
+  for (const repo of [empty, filled]) {
+    repo.git('config', 'user.name', 'Init Author')
+    repo.git('config', 'user.email', 'init@example.com')
+  }
+  cacheDir = mkdtempSync(join(tmpdir(), 'compadr-cache-'))
+})
+
+afterAll(() => {
+  empty.remove()
+  filled.remove()
+  rmSync(cacheDir, { recursive: true, force: true })
+})
+
+let status: string
+beforeEach(() => {
+  status = empty.git('status', '--porcelain', '--ignored')
+})
+
+describe('compadr next', () => {
+  it('asks for a first record, and says where Compadr looked', async () => {
+    const { code, out, err } = await run('next', empty.path)
+    expect(code).toBe(0)
+    expect(out).toBe(
+      `1. ${empty.path.slice(empty.path.lastIndexOf('/') + 1)} has no decision record in docs/adr. Write a first record with compadr init.`
+    )
+    expect(err).toEqual([
+      '◇ Compadr read docs/adr (the default folder, since no usual folder holds a record). A record is a Markdown file named NNNN-title.md.',
+      '◇ 1 other file of docs/adr is not named like a record, and Compadr did not read it.',
+      '◇ If the records are in another folder, set decisions.dir in compadr.yml at the root of the repository, or pass --adr-dir.',
+      `◇ To write a first record in a local draft, run: compadr init ${empty.path} --draft first`,
+    ])
+  })
+
+  it('writes the steps as JSON', async () => {
+    const { code, out, err } = await run('next', filled.path, '--json')
+    expect(code).toBe(0)
+    expect(err).toEqual([])
+    const list = parseNextSteps(JSON.parse(out))
+    expect(list.repository.decisionsDir).toBe('decisions')
+    expect(list.steps.map(step => step.kind)).toEqual(['accept-proposed'])
+  })
+
+  it('needs one repository', async () => {
+    const { code, err } = await run('next')
+    expect(code).toBe(2)
+    expect(err[0]).toBe('compadr next: next needs exactly one repository')
+  })
+})
+
+describe('compadr check without a record', () => {
+  it('fails, and says what to do', async () => {
+    const { code, err } = await run('check', empty.path)
+    expect(code).toBe(1)
+    expect(err[0]).toBe('compadr check: no decision record in docs/adr at HEAD')
+    expect(err.at(-1)).toBe(
+      `◇ To write a first record in a local draft, run: compadr init ${empty.path} --draft first`
+    )
+  })
+})
+
+describe('the other commands without a record', () => {
+  it('fails a command that writes records, and says what to do', async () => {
+    const { code, err } = await run(
+      'anchor',
+      empty.path,
+      '--reference',
+      'src/jobs/queue.ts'
+    )
+    expect(code).toBe(1)
+    expect(err[0]).toBe(
+      'compadr anchor: no decision record in docs/adr at HEAD'
+    )
+    expect(err.at(-1)).toContain('compadr init')
+    expect(empty.git('status', '--porcelain', '--ignored')).toBe(status)
+  })
+
+  it('goes on with a command that only reads, and says what to do', async () => {
+    const { code, err } = await run('coverage', empty.path)
+    expect(code).toBe(0)
+    expect(err[0]).toBe(
+      'compadr coverage: no decision record in docs/adr at HEAD'
+    )
+    expect(err.at(-1)).toContain('compadr init')
+  })
+})
+
+describe('shellArgument', () => {
+  it('keeps a plain path, and quotes one with a space or a quote', () => {
+    expect(shellArgument('../my-repo')).toBe('../my-repo')
+    expect(shellArgument('/tmp/my repo')).toBe(`'/tmp/my repo'`)
+    expect(shellArgument("it's")).toBe(`'it'\\''s'`)
+  })
+})
+
+describe('compadr init', () => {
+  it('shows a template that cites the largest folder without decision', async () => {
+    const { code, out, err } = await run('init', empty.path)
+    expect(code).toBe(0)
+    expect(out).toContain('docs(adr): propose a first decision record')
+    expect(out).toContain('docs/adr/0001-first-decision.md')
+    expect(out).toContain('+# 1. First decision about `src/jobs`')
+    expect(out).toContain('+Proposed')
+    expect(err).toContain(
+      '◇ Then run compadr check in CI, so that a pull request fails when it breaks a decision in force.'
+    )
+    expect(empty.git('status', '--porcelain', '--ignored')).toBe(status)
+  })
+
+  it('writes the first record of adr-tools with --classic, in a draft', async () => {
+    const { code, err } = await run(
+      'init',
+      empty.path,
+      '--classic',
+      '--draft',
+      'first',
+      '--cache-dir',
+      cacheDir
+    )
+    expect(code).toBe(0)
+    expect(err.join('\n')).toContain('✔ draft first: 1 commit.')
+    const drift = await run(
+      'drift',
+      empty.path,
+      '--draft',
+      'first',
+      '--cache-dir',
+      cacheDir
+    )
+    const report = JSON.parse(drift.out) as {
+      decisions: { file: string; status: string }[]
+    }
+    expect(report.decisions).toMatchObject([
+      {
+        file: 'docs/adr/0001-record-architecture-decisions.md',
+        status: 'accepted',
+      },
+    ])
+    expect(empty.git('status', '--porcelain', '--ignored')).toBe(status)
+  })
+
+  it('refuses a folder that already holds a record, at the tip of the draft', async () => {
+    const first = await run(
+      'init',
+      empty.path,
+      '--draft',
+      'again',
+      '--cache-dir',
+      cacheDir
+    )
+    expect(first.code).toBe(0)
+    const again = await run(
+      'init',
+      empty.path,
+      '--draft',
+      'again',
+      '--cache-dir',
+      cacheDir
+    )
+    expect(again.code).toBe(1)
+    expect(again.err).toEqual([
+      'compadr init: docs/adr already holds 1 decision record: compadr init writes the first one only',
+    ])
+    const filledRun = await run('init', filled.path)
+    expect(filledRun.code).toBe(1)
+    expect(filledRun.err[0]).toBe(
+      'compadr init: decisions already holds 2 decision records: compadr init writes the first one only'
+    )
+  })
+})
+
+describe('nextStepLines', () => {
+  const repository = {
+    name: 'shop',
+    ref: 'HEAD',
+    commit: 'a1b2c3d',
+    decisionsDir: 'docs/adr',
+  }
+
+  it('writes one numbered line per known step, and skips the others', () => {
+    expect(
+      nextStepLines({
+        schemaVersion: 1,
+        repository,
+        steps: [
+          {
+            kind: 'fix-broken',
+            target: { kind: 'repository' },
+            method: 'automatic',
+            verification: 'no-broken-signal',
+            data: { broken: 1 },
+          },
+          {
+            kind: 'merge-features',
+            target: { kind: 'repository' },
+            method: 'ai',
+            verification: 'features-merged',
+            data: {},
+          },
+          {
+            kind: 'read-coverage',
+            target: { kind: 'repository' },
+            method: 'automatic',
+            verification: 'half-zones-covered',
+            data: { covered: 2, zones: 9 },
+          },
+        ],
+      })
+    ).toEqual([
+      '1. shop has 1 broken signal. Each one marks a decision that no longer matches the code: run compadr check.',
+      '2. 2 of 9 zones of shop are covered. compadr coverage lists the zones without a decision.',
+    ])
+  })
+
+  it('says when no step remains', () => {
+    expect(nextStepLines({ schemaVersion: 1, repository, steps: [] })).toEqual([
+      'shop has no broken signal and no signal to review.',
+    ])
+  })
+})

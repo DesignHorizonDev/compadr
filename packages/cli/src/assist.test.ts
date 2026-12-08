@@ -248,6 +248,40 @@ describe('compadr assist', () => {
     expect(request).toMatchObject({ kind: 'plain', record: { number: 1 } })
   })
 
+  it('drafts the first record of a folder without records, and refuses the other kinds', async () => {
+    const out = join(outside, 'first-draft.json')
+    const draft = await run([
+      'assist',
+      'draft',
+      fixture.path,
+      '--adr-dir',
+      'records',
+      '--diff',
+      '-',
+      '--request',
+      '--out',
+      out,
+    ])
+    expect(draft.code, draft.err).toBe(0)
+    expect(
+      AssistRequestSchema.parse(JSON.parse(readFileSync(out, 'utf8')))
+    ).toMatchObject({ kind: 'draft', nextNumber: 1 })
+    const check = await run([
+      'assist',
+      'check',
+      fixture.path,
+      '--adr-dir',
+      'records',
+      '--diff',
+      '-',
+    ])
+    expect(check.code).toBe(1)
+    expect(check.sent).toHaveLength(0)
+    expect(check.err).toMatch(
+      /^compadr assist: no decision record in records at HEAD\n◇ Compadr read records/
+    )
+  })
+
   it('sends nothing without the address of a service', async () => {
     const { code, err, sent } = await run(
       ['assist', 'check', fixture.path, '--diff', '-'],
