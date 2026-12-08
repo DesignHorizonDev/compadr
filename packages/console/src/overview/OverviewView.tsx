@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { LevelBadge } from '../drift/DriftView.tsx'
+import { useDraft } from '../drafts/draft-context.tsx'
 import { LicenseNote } from '../license/LicenseNote.tsx'
 import { UnservedNote } from './UnservedNote.tsx'
 import type { NextStepList } from '@compadr/format'
@@ -65,6 +66,13 @@ export function OverviewView({
   onOpenStep,
   loadSteps,
 }: OverviewViewProps) {
+  const drafts = useDraft()
+  // The server accepts the action of a first record: the step offers it.
+  const firstRecord = drafts.actions.has('init')
+    ? {
+        init: (reportId: string) => drafts.init(reportId, { kind: 'template' }),
+      }
+    : undefined
   const [queue, setQueue] = useState<Loadable<QueueRow[]>>({
     state: 'loading',
   })
@@ -144,6 +152,7 @@ export function OverviewView({
       <NextStepsSection
         overview={overview}
         loadSteps={loadSteps}
+        firstRecord={firstRecord}
         onAction={(reportId, action) => {
           if (onOpenStep) onOpenStep(reportId, action)
           else if (action.decision !== undefined) {

@@ -25,6 +25,8 @@ export interface StepText {
    * `data.message`. The page shows it as it is, under the text.
    */
   detail?: string
+  /** True for the step that a template in a draft can close. */
+  firstRecord?: true
   /** The state of a blocking step, on a pill before its text. */
   pill?: { tone: Tone; label: string }
   /**
@@ -100,6 +102,7 @@ export function nextStepText(
             : ''),
         action: { view: 'decisions', label: 'Open Decisions' },
         blocking: false,
+        firstRecord: true,
       }
     }
     case NEXT_STEP_KINDS.acceptDecision:

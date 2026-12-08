@@ -36,6 +36,7 @@ describe('nextStepText', () => {
       text: 'billing-api has no decision record in docs/decisions. Write a first record in this folder, or create one from a template. 2 other files of the folder are not named like a record (NNNN-title.md).',
       action: { view: 'decisions', label: 'Open Decisions' },
       blocking: false,
+      firstRecord: true,
     })
   })
 
