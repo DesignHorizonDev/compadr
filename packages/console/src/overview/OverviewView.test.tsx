@@ -313,7 +313,7 @@ describe('OverviewView next steps', () => {
     )
     const pending = await within(section()).findByRole('status')
     expect(pending.textContent).toBe(
-      'Compadr is computing the report of billing-api. The steps appear once the report is ready.'
+      'Computing Compadr is computing the report of billing-api. The steps appear once the report is ready.'
     )
     expect(within(section()).queryByText(/broken signals/)).toBeNull()
   })
@@ -360,7 +360,7 @@ describe('OverviewView next steps', () => {
     )
     const unserved = await within(section()).findByRole('status')
     expect(unserved.textContent).toBe(
-      'The server does not read billing-api, so Compadr gives no step for it.Ask an administrator.'
+      'Not read The server does not read billing-api, so Compadr gives no step for it.Ask an administrator.'
     )
     expect(loadSteps).toHaveBeenCalledTimes(1)
     expect(loadSteps).toHaveBeenCalledWith('web')

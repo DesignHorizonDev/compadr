@@ -5,6 +5,7 @@ import {
   type NextStepList,
 } from '@compadr/format'
 import type { PortalOverview, RepositoryOverview } from '../portal.ts'
+import { Button, Card, StatusPill } from '../ui/index.ts'
 import { fetchNextSteps } from './next-steps.ts'
 import { nextStepTexts, noStepText, type StepAction } from './next-step-text.ts'
 
@@ -101,10 +102,10 @@ export function NextStepsSection({
   }, [overview, loadSteps])
 
   return (
-    <section aria-labelledby="next-steps-title">
-      <h2 className="section-title" id="next-steps-title">
-        Next steps
-      </h2>
+    <Card
+      title="Next steps"
+      description="What a person can do now in each repository, the first step first."
+    >
       <ul className="next-steps">
         {overview.repositories.map(r => (
           <li key={r.reportId}>
@@ -124,7 +125,7 @@ export function NextStepsSection({
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   )
 }
 
@@ -158,18 +159,21 @@ function RepositorySteps({
     <ol className="next-steps-list">
       {texts.map((step, i) => (
         <li key={i} role={step.blocking ? 'status' : undefined}>
+          {step.pill && (
+            <>
+              <StatusPill tone={step.pill.tone}>
+                {step.pill.label}
+              </StatusPill>{' '}
+            </>
+          )}
           {step.text}
           {step.detail && <p className="muted">{step.detail}</p>}
           {step.action && (
             <>
               {' '}
-              <button
-                type="button"
-                className="signal-title"
-                onClick={() => onAction(step.action!)}
-              >
+              <Button size="small" onClick={() => onAction(step.action!)}>
                 {step.action.label}
-              </button>
+              </Button>
             </>
           )}
         </li>

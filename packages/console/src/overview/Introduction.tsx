@@ -1,4 +1,5 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
+import { Button, Card } from '../ui/index.ts'
 
 /** The key under which the browser keeps that the introduction is closed. */
 export const INTRODUCTION_KEY = 'compadr.overview.introduction'
@@ -36,29 +37,37 @@ function writeClosed(closed: boolean): void {
  */
 export function Introduction() {
   const [closed, setClosed] = useState(readClosed)
-  const titleId = useId()
 
   if (closed) {
     return (
       <p className="content-note">
-        <button
-          type="button"
-          className="signal-title"
+        <Button
+          size="small"
           onClick={() => {
             writeClosed(false)
             setClosed(false)
           }}
         >
           How Compadr reads your repositories
-        </button>
+        </Button>
       </p>
     )
   }
   return (
-    <section className="notice" aria-labelledby={titleId}>
-      <h2 className="section-title" id={titleId}>
-        How Compadr reads your repositories
-      </h2>
+    <Card
+      title="How Compadr reads your repositories"
+      actions={
+        <Button
+          size="small"
+          onClick={() => {
+            writeClosed(true)
+            setClosed(true)
+          }}
+        >
+          Close the introduction
+        </Button>
+      }
+    >
       <ul>
         <li>
           A decision is an architecture decision record (ADR) in the folder of
@@ -85,18 +94,6 @@ export function Introduction() {
           without an alert.
         </li>
       </ul>
-      <p>
-        <button
-          type="button"
-          className="signal-title"
-          onClick={() => {
-            writeClosed(true)
-            setClosed(true)
-          }}
-        >
-          Close the introduction
-        </button>
-      </p>
-    </section>
+    </Card>
   )
 }

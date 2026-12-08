@@ -99,6 +99,7 @@ describe('nextStepText', () => {
       text: 'The last computation of the report of billing-api failed.',
       action: null,
       blocking: true,
+      pill: { tone: 'broken', label: 'Failed' },
       detail: 'git failed',
     })
     const bare = step('report-failed', { reason: 'timeout' })
@@ -106,6 +107,7 @@ describe('nextStepText', () => {
       text: 'The last computation of the report of billing-api failed.',
       action: null,
       blocking: true,
+      pill: { tone: 'broken', label: 'Failed' },
     })
   })
 
@@ -126,6 +128,7 @@ describe('a repository that the server does not read', () => {
       text: 'The server does not read billing-api, so Compadr gives no step for it.',
       action: null,
       blocking: true,
+      pill: { tone: 'info', label: 'Not read' },
     })
     const told = step('repository-unserved', {
       reason: 'size',
@@ -147,6 +150,7 @@ describe('nextStepTexts', () => {
         text: 'Compadr is computing the report of billing-api. The steps appear once the report is ready.',
         action: null,
         blocking: true,
+        pill: { tone: 'review', label: 'Computing' },
       },
     ])
   })

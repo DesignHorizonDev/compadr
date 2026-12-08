@@ -6,6 +6,7 @@ import {
   type NextStep,
   type NextStepList,
 } from '@compadr/format'
+import type { Tone } from '../ui/index.ts'
 import type { ViewId } from '../views.ts'
 
 /** The view that a step opens, and the decision that it shows, if any. */
@@ -24,6 +25,8 @@ export interface StepText {
    * `data.message`. The page shows it as it is, under the text.
    */
   detail?: string
+  /** The state of a blocking step, on a pill before its text. */
+  pill?: { tone: Tone; label: string }
   /**
    * True when the report cannot give the other steps: the report is in
    * computation, its last computation failed, or the server does not read
@@ -66,18 +69,21 @@ export function nextStepText(
         text: `Compadr is computing the report of ${name}. The steps appear once the report is ready.`,
         action: null,
         blocking: true,
+        pill: { tone: 'review', label: 'Computing' },
       }
     case NEXT_STEP_KINDS.reportFailed:
       return withDetail(step, {
         text: `The last computation of the report of ${name} failed.`,
         action: null,
         blocking: true,
+        pill: { tone: 'broken', label: 'Failed' },
       })
     case NEXT_STEP_KINDS.repositoryUnserved:
       return withDetail(step, {
         text: `The server does not read ${name}, so Compadr gives no step for it.`,
         action: null,
         blocking: true,
+        pill: { tone: 'info', label: 'Not read' },
       })
     case NEXT_STEP_KINDS.writeFirstDecision: {
       const named = step.data.decisionsDir ?? list.repository.decisionsDir
