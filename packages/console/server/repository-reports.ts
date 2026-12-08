@@ -295,7 +295,7 @@ export function repositoryReports(
         for (const [id, known] of branchFound) {
           if (known.repository === repository) branchFound.delete(id)
         }
-        for (const { branch, from, proposed } of branches) {
+        for (const { branch, from, proposed, changesCode } of branches) {
           const pr = pullRequests.find(p => p.branch === branch.name)
           const reportId = branchReportId(repository, branch.ref, branch.name)
           branchFound.set(reportId, {
@@ -321,7 +321,7 @@ export function repositoryReports(
                   },
           }
           if (proposed.length > 0) found.push({ ...summary, proposed })
-          else changes.push(summary)
+          else changes.push({ ...summary, changesCode: changesCode ?? true })
         }
       } catch (error) {
         problems.push(`${repository.id}: ${(error as Error).message}`)

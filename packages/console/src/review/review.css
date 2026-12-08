@@ -21,3 +21,12 @@
 .review-actions .code-block {
   margin: 0;
 }
+
+.branch-group {
+  margin-top: 16px;
+}
+
+.branch-group summary {
+  cursor: pointer;
+  font-weight: 500;
+}

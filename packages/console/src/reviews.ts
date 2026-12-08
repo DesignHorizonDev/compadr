@@ -43,6 +43,12 @@ export interface BranchChange {
   branch: string
   commit: string
   pullRequest: PullRequestLink | null
+  /**
+   * Whether the branch changes a file of code, beyond the records and the
+   * documentation. Absent from an older server: the page then counts it as
+   * a change of the code.
+   */
+  changesCode?: boolean
 }
 
 export interface ReviewList {

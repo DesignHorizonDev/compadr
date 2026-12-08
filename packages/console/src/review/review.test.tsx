@@ -316,6 +316,67 @@ describe('ReviewsView', () => {
       expect(within(section).getByText('Points to check (1)')).toBeTruthy()
     })
 
+    it('folds the dependency updates and sets aside the branches without code', async () => {
+      const list: ReviewSource = {
+        list: () =>
+          Promise.resolve({
+            reviews: [],
+            changes: [
+              { ...change('feat-receipts'), changesCode: true },
+              { ...change('dependabot/npm/left-pad-2'), changesCode: true },
+              { ...change('renovate/node-24'), changesCode: true },
+              { ...change('docs-typos'), changesCode: false },
+              // An older server does not say: the branch counts as code.
+              change('fix-secret'),
+            ],
+          }),
+      }
+      const drafting: DraftDecisionSource = {
+        available: () => Promise.resolve(true),
+        cached: () => Promise.resolve(null),
+        draft: () => Promise.reject(new Error('not in this test')),
+      }
+      render(
+        <ReviewsView
+          reviews={list}
+          reports={reports}
+          baseReportId="app"
+          drafting={drafting}
+        />
+      )
+      const branches = (name: string) =>
+        within(screen.getByRole('table', { name }))
+          .getAllByRole('code')
+          .map(code => code.textContent)
+      await screen.findByRole('table', {
+        name: 'Branches that change the code',
+      })
+      expect(branches('Branches that change the code')).toEqual([
+        'feat-receipts',
+        'fix-secret',
+      ])
+      expect(screen.getByText('Dependency updates (2)')).toBeTruthy()
+      expect(branches('Dependency updates')).toEqual([
+        'dependabot/npm/left-pad-2',
+        'renovate/node-24',
+      ])
+      expect(
+        screen.getByText('Branches without a change of code (1)')
+      ).toBeTruthy()
+      const noCode = within(
+        screen.getByRole('table', { name: 'Branches without a change of code' })
+      )
+      expect(noCode.getByText('docs-typos')).toBeTruthy()
+      // A branch without code gets no draft of a record.
+      expect(noCode.queryByRole('button')).toBeNull()
+      expect(
+        screen
+          .getByText('Dependency updates (2)')
+          .closest('details')!
+          .hasAttribute('open')
+      ).toBe(false)
+    })
+
     it('shows the draft that waits for review instead of the button', async () => {
       const drafting: DraftDecisionSource = {
         available: () => Promise.resolve(true),

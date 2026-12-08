@@ -2,7 +2,7 @@
 // adds or changes a record with the status "proposed", compared with the
 // commit it starts from on the followed reference. Only read-only git
 // commands run, and the repository is never written.
-import { runGit } from '@compadr/engine'
+import { isCode, runGit } from '@compadr/engine'
 import { parseAdr, parseAdrFileName } from '@compadr/format'
 import type { ProposedRecord } from '../src/reviews.ts'
 
@@ -127,6 +127,34 @@ export interface BranchUnderReview {
   from: string
   /** Empty for a branch that changes the code without proposing a record. */
   proposed: ProposedRecord[]
+  /**
+   * Whether the branch changes a file of code, beyond the records and the
+   * documentation. Read for a branch that proposes no record only.
+   */
+  changesCode?: boolean
+}
+
+/**
+ * Whether the change from `from` to `commit` touches a file of code: a file
+ * outside the folder of the records that is not Markdown or text.
+ */
+export async function changesCode(
+  repository: string,
+  adrDir: string,
+  from: string,
+  commit: string
+): Promise<boolean> {
+  const files = await runGit(repository, 'diff', [
+    '--no-ext-diff',
+    '--no-textconv',
+    '--name-only',
+    '-z',
+    from,
+    commit,
+  ])
+  return files
+    .split('\0')
+    .some(file => file !== '' && isCode(file) && !file.startsWith(`${adrDir}/`))
 }
 
 /** Branches compared with the base at once by `findReviews`. */
@@ -192,5 +220,11 @@ async function underReview(
     from,
     branch.commit
   )
-  return { branch, from, proposed }
+  if (proposed.length > 0) return { branch, from, proposed }
+  return {
+    branch,
+    from,
+    proposed,
+    changesCode: await changesCode(repository, adrDir, from, branch.commit),
+  }
 }
