@@ -26,6 +26,7 @@ The JSON schemas are part of the package:
 | `@compadr/format/semantic-findings.schema.json` | Findings of the semantic check |
 | `@compadr/format/assist-request.schema.json` | Request to the assist service |
 | `@compadr/format/assist-suggestion.schema.json` | Suggestion of the assist service |
+| `@compadr/format/next-steps.schema.json` | Next steps of a repository, computed from its drift report |
 
 The [documentation](https://compadr.io/docs/) describes the fields and the reports. Questions and bugs go to the [issues](https://github.com/DesignHorizonDev/compadr/issues) or to contact@compadr.io.
 
