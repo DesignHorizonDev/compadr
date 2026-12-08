@@ -300,9 +300,7 @@ function RepositoryLine({
  * decisions that are neither superseded nor deprecated.
  */
 function inForce(r: RepositoryOverview): number {
-  const decisions: RepositoryOverview['decisions'] & { accepted?: number } =
-    r.decisions
-  return decisions.accepted ?? decisions.inForce
+  return r.decisions.accepted ?? r.decisions.inForce
 }
 
 /** A date with its hour, in UTC, such as "Nov 2, 2026, 10:05 UTC". */

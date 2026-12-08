@@ -1,9 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import {
-  parseNextSteps,
-  type NextStep,
-  type NextStepList,
-} from '@compadr/format'
+import { parseNextSteps, type NextStepList } from '@compadr/format'
 import type { PortalOverview, RepositoryOverview } from '../portal.ts'
 import { Button, Card, StatusPill } from '../ui/index.ts'
 import { fetchNextSteps } from './next-steps.ts'
@@ -14,14 +10,11 @@ type StepsState =
   | { state: 'ready'; list: NextStepList | null }
   | { state: 'error'; message: string }
 
-/** A repository whose overview may carry its steps, as a portal serves them. */
-type WithSteps = RepositoryOverview & { steps?: readonly NextStep[] }
-
 /**
  * The steps that the overview carries for a repository, or undefined when it
  * carries none: the section then asks the route of the steps.
  */
-export function stepsInOverview(r: WithSteps): StepsState | undefined {
+export function stepsInOverview(r: RepositoryOverview): StepsState | undefined {
   if (r.steps === undefined) return undefined
   try {
     return {

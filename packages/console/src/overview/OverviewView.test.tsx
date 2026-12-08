@@ -361,7 +361,7 @@ describe('OverviewView next steps', () => {
                 data: { reason: 'size', message: 'Ask an administrator.' },
               },
             ],
-          } as PortalOverview['repositories'][number],
+          },
           OVERVIEW.repositories[1]!,
         ],
       },
@@ -384,7 +384,7 @@ describe('OverviewView decisions in force', () => {
         {
           ...OVERVIEW.repositories[0]!,
           decisions: { total: 12, inForce: 10, proposed: 2, accepted: 8 },
-        } as PortalOverview['repositories'][number],
+        },
       ],
     })
     const line = screen
