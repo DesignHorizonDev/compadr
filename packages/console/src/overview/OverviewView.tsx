@@ -2,6 +2,10 @@ import { useEffect, useId, useState } from 'react'
 import { LevelBadge } from '../drift/DriftView.tsx'
 import { LicenseNote } from '../license/LicenseNote.tsx'
 import { UnservedNote } from './UnservedNote.tsx'
+import type { NextStepList } from '@compadr/format'
+import { Introduction } from './Introduction.tsx'
+import type { StepAction } from './next-step-text.ts'
+import { NextStepsSection } from './NextStepsSection.tsx'
 import {
   decisionLabel,
   formatDate,
@@ -43,6 +47,13 @@ export interface OverviewViewProps {
   onOpenRepository: (reportId: string) => void
   /** Opens a decision of a repository in the Decisions view. */
   onOpenDecision: (reportId: string, decision: number) => void
+  /**
+   * Opens the view that a next step names. Without it, a step opens the
+   * decision that it names, or else the Drift view of the repository.
+   */
+  onOpenStep?: (reportId: string, action: StepAction) => void
+  /** Reads the steps of a report (default: the route of the console). */
+  loadSteps?: (reportId: string) => Promise<NextStepList | null>
 }
 
 /** The repositories of the portal, then the drift queue of all of them. */
@@ -51,6 +62,8 @@ export function OverviewView({
   portal,
   onOpenRepository,
   onOpenDecision,
+  onOpenStep,
+  loadSteps,
 }: OverviewViewProps) {
   const [queue, setQueue] = useState<Loadable<QueueRow[]>>({
     state: 'loading',
@@ -87,6 +100,7 @@ export function OverviewView({
   return (
     <div className="overview">
       <LicenseNote portal={portal} />
+      <Introduction />
       <UnservedNote repositories={overview.unserved ?? []} />
       <p className="content-note">
         {overview.refreshIntervalSeconds === 0
@@ -126,6 +140,17 @@ export function OverviewView({
           </tbody>
         </table>
       </div>
+
+      <NextStepsSection
+        overview={overview}
+        loadSteps={loadSteps}
+        onAction={(reportId, action) => {
+          if (onOpenStep) onOpenStep(reportId, action)
+          else if (action.decision !== undefined) {
+            onOpenDecision(reportId, action.decision)
+          } else onOpenRepository(reportId)
+        }}
+      />
 
       <h2 className="section-title">Drift queue</h2>
       <p className="tab-hint">

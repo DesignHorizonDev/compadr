@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { NextStepList } from '@compadr/format'
 import type { PortalOverview, PortalSource, QueueRow } from '../portal.ts'
 import { OverviewView } from './OverviewView.tsx'
 import { fakePortal } from '../testing/portal.ts'
@@ -67,12 +68,48 @@ const QUEUE: QueueRow[] = [
   }),
 ]
 
+function stepList(name: string, steps: NextStepList['steps']): NextStepList {
+  return {
+    schemaVersion: 1,
+    repository: {
+      name,
+      ref: 'main',
+      commit: '4f1c2a9e0000000000000000000000000000000',
+      decisionsDir: 'docs/adr',
+    },
+    steps,
+  }
+}
+
+const STEPS: Record<string, NextStepList> = {
+  api: stepList('billing-api', [
+    {
+      kind: 'fix-broken',
+      target: { kind: 'repository' },
+      method: 'automatic',
+      verification: 'no-broken-signal',
+      data: { broken: 3 },
+    },
+    {
+      kind: 'accept-proposed',
+      target: { kind: 'decision', number: 11 },
+      method: 'automatic',
+      verification: 'no-proposed-decision',
+      data: { proposed: 2 },
+    },
+  ]),
+  web: stepList('billing-web', []),
+}
+
 function renderView(
   portal: PortalSource = fakePortal({
     overview: () => Promise.resolve(OVERVIEW),
     queue: () => Promise.resolve({ rows: QUEUE }),
   }),
-  overview: PortalOverview = OVERVIEW
+  overview: PortalOverview = OVERVIEW,
+  loadSteps: (reportId: string) => Promise<NextStepList | null> = id =>
+    Promise.resolve(STEPS[id] ?? null),
+  onOpenStep?: (reportId: string, action: unknown) => void
 ) {
   const onOpenRepository = vi.fn()
   const onOpenDecision = vi.fn()
@@ -82,6 +119,8 @@ function renderView(
       portal={portal}
       onOpenRepository={onOpenRepository}
       onOpenDecision={onOpenDecision}
+      onOpenStep={onOpenStep}
+      loadSteps={loadSteps}
     />
   )
   return { user: userEvent.setup(), onOpenRepository, onOpenDecision }
@@ -207,5 +246,106 @@ describe('OverviewView reload', () => {
     await screen.findByText('src/gone.ts')
     rerender(<OverviewView overview={{ ...OVERVIEW }} {...props} />)
     await vi.waitFor(() => expect(queue).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('OverviewView next steps', () => {
+  const section = () => screen.getByRole('region', { name: 'Next steps' })
+
+  it('lists the steps of each repository, and the repositories without a report', async () => {
+    renderView()
+    expect(
+      await within(section()).findByText(/billing-api has 3 broken signals\./)
+    ).toBeTruthy()
+    const items = within(section())
+      .getAllByRole('listitem')
+      .map(item => item.textContent)
+    expect(items).toEqual([
+      'billing-api has 3 broken signals. Each one marks a decision that no longer matches the code. Open Drift' +
+        'billing-api has 2 proposed decisions that wait for acceptance. Open ADR 0011',
+      'billing-api has 3 broken signals. Each one marks a decision that no longer matches the code. Open Drift',
+      'billing-api has 2 proposed decisions that wait for acceptance. Open ADR 0011',
+      'billing-web has no broken signal and no signal to review.',
+      'The report of docs cannot be read, so Compadr cannot give its steps: no report',
+    ])
+  })
+
+  it('opens the decision or the view that a step names', async () => {
+    const { user, onOpenDecision, onOpenRepository } = renderView()
+    await user.click(
+      await within(section()).findByRole('button', { name: 'Open ADR 0011' })
+    )
+    expect(onOpenDecision).toHaveBeenCalledWith('api', 11)
+    await user.click(
+      within(section()).getByRole('button', { name: 'Open Drift' })
+    )
+    expect(onOpenRepository).toHaveBeenCalledWith('api')
+  })
+
+  it('gives the view to the console when it opens any view', async () => {
+    const onOpenStep = vi.fn()
+    const { user } = renderView(undefined, undefined, undefined, onOpenStep)
+    await user.click(
+      await within(section()).findByRole('button', { name: 'Open Drift' })
+    )
+    expect(onOpenStep).toHaveBeenCalledWith('api', {
+      view: 'drift',
+      label: 'Open Drift',
+    })
+  })
+
+  it('shows a report in computation alone, as a status', async () => {
+    renderView(undefined, undefined, id =>
+      Promise.resolve(
+        id === 'api'
+          ? stepList('billing-api', [
+              {
+                kind: 'report-pending',
+                target: { kind: 'repository' },
+                method: 'automatic',
+                verification: 'report-ready',
+                data: {},
+              },
+              ...STEPS.api!.steps,
+            ])
+          : STEPS[id]!
+      )
+    )
+    const pending = await within(section()).findByRole('status')
+    expect(pending.textContent).toBe(
+      'Compadr is computing the report of billing-api. The steps appear once the report is ready.'
+    )
+    expect(within(section()).queryByText(/broken signals/)).toBeNull()
+  })
+
+  it('says when the steps cannot be loaded, or when the server gives none', async () => {
+    renderView(undefined, undefined, id =>
+      id === 'api' ? Promise.reject(new Error('down')) : Promise.resolve(null)
+    )
+    expect(
+      await within(section()).findByText(
+        'The steps of billing-api cannot be loaded: down'
+      )
+    ).toBeTruthy()
+    expect(
+      await within(section()).findByText(
+        'The server does not give the steps of billing-web.'
+      )
+    ).toBeTruthy()
+  })
+
+  it('names the repositories that the service does not serve', async () => {
+    renderView(undefined, {
+      ...OVERVIEW,
+      unserved: [
+        { github: 'acme/eleventh', reason: 'repositories', quota: 10 },
+      ],
+    })
+    expect(
+      (await within(section()).findByText(/The service does not serve/))
+        .textContent
+    ).toBe(
+      'The service does not serve acme/eleventh, so Compadr cannot give its steps. The service serves at most 10 repositories per portal, and this portal has reached that number.'
+    )
   })
 })
