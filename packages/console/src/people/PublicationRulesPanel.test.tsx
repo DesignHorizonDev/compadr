@@ -120,6 +120,47 @@ describe('the rules of publication', () => {
     expect(calls).toEqual(['set acme/docs 3', 'remove acme/api'])
   })
 
+  it('starts the field from the rule that the portal serves after a change', async () => {
+    const user = userEvent.setup()
+    render(
+      <PublicationRulesPanel
+        portal={fakePortal({
+          publicationRules: () => Promise.resolve(RULES),
+          removePublicationRule: repository =>
+            Promise.resolve({
+              ...RULES,
+              repositories: RULES.repositories.map(rule =>
+                rule.repository === repository
+                  ? {
+                      ...rule,
+                      approvals: 1,
+                      source: 'default' as const,
+                      setBy: null,
+                      setAt: null,
+                    }
+                  : rule
+              ),
+            }),
+        })}
+        admin
+      />
+    )
+    await screen.findByLabelText('Approvals of acme/api')
+    await user.click(
+      within(rows()[0]!).getByRole('button', { name: 'Remove the setting' })
+    )
+    expect(await within(rows()[0]!).findByText('Default')).toBeTruthy()
+    const field = screen.getByLabelText<HTMLInputElement>(
+      'Approvals of acme/api'
+    )
+    expect(field.value).toBe('1')
+    expect(
+      within(rows()[0]!)
+        .getByRole('button', { name: 'Set' })
+        .hasAttribute('disabled')
+    ).toBe(true)
+  })
+
   it('shows nothing when the portal does not serve the rules', async () => {
     const { container } = render(
       <PublicationRulesPanel portal={fakePortal()} admin />

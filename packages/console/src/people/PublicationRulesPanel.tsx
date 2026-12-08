@@ -122,6 +122,8 @@ export function PublicationRulesPanel({
                 {admin && (
                   <td>
                     <RuleForm
+                      // A new key starts the field from the rule served now.
+                      key={`${rule.source}:${rule.approvals}`}
                       rule={rule}
                       disabled={busy !== undefined}
                       onSet={approvals =>
