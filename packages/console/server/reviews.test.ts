@@ -232,11 +232,19 @@ describe('listOpenPullRequests', () => {
     expect(
       await listOpenPullRequests('/repo', () => Promise.resolve('[]'))
     ).toEqual({ ok: true, pullRequests: [] })
+    const warned: string[] = []
     expect(
-      await listOpenPullRequests('/repo', () =>
-        Promise.reject(new Error('no gh'))
+      await listOpenPullRequests(
+        '/repo',
+        () => Promise.reject(new Error('/usr/local/bin/gh: no gh')),
+        message => warned.push(message)
       )
-    ).toEqual({ ok: false, problem: 'gh pr list failed: no gh' })
+    ).toEqual({
+      ok: false,
+      problem: 'gh could not list the open pull requests',
+    })
+    // The page never sees a local path: the server log does.
+    expect(warned).toEqual(['gh pr list failed: /usr/local/bin/gh: no gh'])
     const unreadable = await listOpenPullRequests('/repo', () =>
       Promise.resolve('not json')
     )

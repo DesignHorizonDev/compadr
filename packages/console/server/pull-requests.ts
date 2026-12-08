@@ -51,10 +51,15 @@ interface GhPullRequest {
 export type PullRequestListing =
   { ok: true; pullRequests: OpenPullRequest[] } | { ok: false; problem: string }
 
-/** Lists the open pull requests, and says when gh fails. */
+/**
+ * Lists the open pull requests, and says when gh fails. The problem is a
+ * stable text that a page can show. The error itself, which can hold local
+ * paths and the output of gh, goes to `warn` only.
+ */
 export async function listOpenPullRequests(
   repository: string,
-  run: GhRunner = runGh
+  run: GhRunner = runGh,
+  warn: (message: string) => void = () => {}
 ): Promise<PullRequestListing> {
   let output: string
   try {
@@ -69,7 +74,8 @@ export async function listOpenPullRequests(
       'number,title,url,isDraft,headRefName',
     ])
   } catch (error) {
-    return { ok: false, problem: `gh pr list failed: ${message(error)}` }
+    warn(`gh pr list failed: ${message(error)}`)
+    return { ok: false, problem: 'gh could not list the open pull requests' }
   }
   try {
     const pullRequests = (JSON.parse(output) as GhPullRequest[]).map(pr => ({
@@ -81,9 +87,10 @@ export async function listOpenPullRequests(
     }))
     return { ok: true, pullRequests }
   } catch (error) {
+    warn(`gh pr list gave an unreadable answer: ${message(error)}`)
     return {
       ok: false,
-      problem: `gh pr list gave an unreadable answer: ${message(error)}`,
+      problem: 'gh gave a list of pull requests that cannot be read',
     }
   }
 }
