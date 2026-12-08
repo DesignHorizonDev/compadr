@@ -93,7 +93,7 @@ export function buildInitCorrection(
   const dir = report.repository.adrDir
   if (report.decisions.length > 0) {
     throw new InitCommandError(
-      `${dir} already holds ${report.decisions.length} decision record${report.decisions.length === 1 ? '' : 's'}: compadr init writes the first one only`
+      `${dir} already holds ${report.decisions.length} decision record${report.decisions.length === 1 ? '' : 's'}, and Compadr writes the first record only in a folder without records`
     )
   }
   const file = `${dir}/${INIT_FILES[request.kind]}`
