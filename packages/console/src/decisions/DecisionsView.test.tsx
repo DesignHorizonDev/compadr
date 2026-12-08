@@ -11,7 +11,11 @@ import type { AcceptDecisionRequest, DraftState } from '../drafts.ts'
 import { DraftContext } from '../drafts/draft-context.tsx'
 import type { ReportSource } from '../reports.ts'
 import { afterEach, describe, expect, it } from 'vitest'
-import { makeCitedReport, makeFeatureReport } from '../testing/report.ts'
+import {
+  makeCitedReport,
+  makeFeatureReport,
+  makeReport,
+} from '../testing/report.ts'
 import { decisionPage, referenceSignals } from './decisions.ts'
 import { DecisionsView } from './DecisionsView.tsx'
 
@@ -65,6 +69,22 @@ describe('decisionPage', () => {
 })
 
 describe('DecisionsView', () => {
+  it('names the folder it read when the repository has no decision', () => {
+    render(<Controlled report={makeReport({ adrDir: 'docs/decisions' })} />)
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          element.textContent ===
+            'The folder docs/decisions holds no decision record at main.'
+      )
+    ).toBeTruthy()
+    expect(
+      screen.getByText('docs/decisions/0001-record-architecture-decisions.md')
+    ).toBeTruthy()
+    expect(screen.queryByText('No decision matches the search.')).toBeNull()
+  })
+
   it('lists the proposed decisions that the code cites, and says it on their page', async () => {
     const user = userEvent.setup()
     const cited = makeCitedReport()
@@ -408,6 +428,12 @@ describe('DecisionsView', () => {
     expect(cited.getByText('lines 10, 44')).toBeTruthy()
     expect(cited.getByText('line 2 · documentation')).toBeTruthy()
     expect(page.getByRole('heading', { name: 'Cited by 3' })).toBeTruthy()
+    // The text of the decision comes before its links and its citations.
+    const order = page
+      .getAllByRole('region')
+      .map(region => region.getAttribute('aria-label'))
+      .filter(name => ['Decision', 'Code links', 'Cited by'].includes(name!))
+    expect(order).toEqual(['Decision', 'Code links', 'Cited by'])
 
     await user.click(page.getByRole('button', { name: '← Decisions' }))
     expect(screen.getAllByRole('row')).toHaveLength(1 + 1)

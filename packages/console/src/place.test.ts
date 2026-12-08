@@ -25,11 +25,29 @@ describe('readPlace', () => {
   })
 
   it('leaves out an unknown view and a decision that is not a number', () => {
-    expect(readPlace('/nowhere', '?view=decisions')).toEqual({})
+    expect(readPlace('/nowhere', '?view=decisions')).toEqual({
+      unknown: '/nowhere',
+    })
     expect(readPlace('/decisions/abc', '')).toEqual({ view: 'decisions' })
     expect(readPlace('/decisions/0', '')).toEqual({ view: 'decisions' })
     expect(readPlace('/', '?view=nowhere&decision=1e3')).toEqual({})
     expect(readPlace('/', '')).toEqual({})
+  })
+})
+
+describe('readPlace, other names', () => {
+  it('reads a former name of a view as the view', () => {
+    expect(readPlace('/ai-credits', '')).toEqual({ view: 'usage' })
+    expect(placeAddress(readPlace('/ai-credits', ''))).toBe('/usage')
+  })
+
+  it('keeps the path of an unknown page in its address', () => {
+    const place = readPlace('/no/such/page/', '?repository=billing-api')
+    expect(place).toEqual({
+      unknown: '/no/such/page',
+      repository: 'billing-api',
+    })
+    expect(placeAddress(place)).toBe('/no/such/page?repository=billing-api')
   })
 })
 

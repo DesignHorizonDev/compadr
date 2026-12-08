@@ -139,7 +139,22 @@ function DecisionList({
         onChange={event => onQuery(event.target.value)}
       />
       <div className="table-wrap">
-        {visible.length === 0 ? (
+        {rows.length === 0 ? (
+          <div className="empty">
+            <p>
+              The folder <code>{report.repository.adrDir}</code> holds no
+              decision record at {report.repository.ref}.
+            </p>
+            <p>
+              A decision record is a Markdown file such as{' '}
+              <code>
+                {report.repository.adrDir}/0001-record-architecture-decisions.md
+              </code>
+              . This page lists the records once the first one is on{' '}
+              {report.repository.ref}.
+            </p>
+          </div>
+        ) : visible.length === 0 ? (
           <p className="empty">No decision matches the search.</p>
         ) : (
           <table className="signals decision-table">
@@ -368,6 +383,25 @@ function DecisionPageView({
             <ReplacedRules rules={page.replaces} report={report} />
           )}
 
+          <section className="page-section" aria-label="Decision">
+            <h3 className="rules-title">Decision</h3>
+            {(decision.text?.sections ?? []).length === 0 ? (
+              <p className="hint">This record has no Decision section.</p>
+            ) : (
+              decision.text!.sections.map((section, index) => (
+                <div key={section.line} className="reading-section">
+                  {section.heading && (
+                    <h4 className="reading-section-title">{section.heading}</h4>
+                  )}
+                  <Markdown
+                    source={section.markdown}
+                    marks={page.marks[index]}
+                  />
+                </div>
+              ))
+            )}
+          </section>
+
           <section className="page-section" aria-label="Code links">
             <h3 className="rules-title">
               Code links <span className="tab-count">{page.links.length}</span>
@@ -505,25 +539,6 @@ function DecisionPageView({
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
-
-          <section className="page-section" aria-label="Decision">
-            <h3 className="rules-title">Decision</h3>
-            {(decision.text?.sections ?? []).length === 0 ? (
-              <p className="hint">This record has no Decision section.</p>
-            ) : (
-              decision.text!.sections.map((section, index) => (
-                <div key={section.line} className="reading-section">
-                  {section.heading && (
-                    <h4 className="reading-section-title">{section.heading}</h4>
-                  )}
-                  <Markdown
-                    source={section.markdown}
-                    marks={page.marks[index]}
-                  />
-                </div>
-              ))
             )}
           </section>
         </>

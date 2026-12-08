@@ -562,6 +562,17 @@ describe('a link to a view', () => {
     }
   })
 
+  it('says that the first computation of a repository can take minutes', () => {
+    const pending: ReportSource = {
+      list: () => new Promise(() => {}),
+      get: () => new Promise(() => {}),
+    }
+    render(<App source={pending} />)
+    expect(screen.getByRole('status').textContent).toBe(
+      'Loading the reports… The first computation of a repository can take a few minutes.'
+    )
+  })
+
   it('gives each chosen view its path', async () => {
     window.history.pushState({}, '', '/')
     try {
@@ -594,6 +605,32 @@ describe('a link to a view', () => {
         await screen.findByRole('heading', { level: 1, name: 'Drift' })
       ).toBeTruthy()
       expect(window.location.pathname).toBe('/')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('shows a page of its own for an address that names no view', async () => {
+    window.history.pushState({}, '', '/no-such-page?repository=billing-api')
+    try {
+      render(<App source={memorySource(REPORTS)} />)
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' })
+      expect(screen.getByRole('alert').textContent).toContain('/no-such-page')
+      expect(window.location.pathname).toBe('/no-such-page')
+      await userEvent.click(screen.getByRole('button', { name: 'Open Drift' }))
+      await screen.findByRole('heading', { level: 1, name: 'Drift' })
+      expect(window.location.pathname).toBe('/drift')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('reads a former name of a view and writes the address of the view', async () => {
+    window.history.pushState({}, '', '/ai-credits')
+    try {
+      render(<App source={memorySource(REPORTS)} />)
+      await screen.findByRole('heading', { level: 1, name: 'AI credits' })
+      expect(window.location.pathname).toBe('/usage')
     } finally {
       window.history.pushState({}, '', '/')
     }

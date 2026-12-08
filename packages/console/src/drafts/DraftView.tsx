@@ -59,7 +59,9 @@ function DraftList({ draft }: { draft: DraftState }) {
   return (
     <div className="draft-list">
       <p>
-        The actions of the pages fill the draft <strong>{draft.name}</strong>.
+        A draft gathers the corrections made in the pages, such as “Mark as
+        checked”, as commits. One pull request then publishes them together. The
+        corrections go to the draft <strong>{draft.name}</strong>.
       </p>
       {others.length > 0 && (
         <ul aria-label="Other drafts of the repository">
@@ -121,10 +123,11 @@ function DraftContent({
     return (
       <div className="content-note">
         <p>
-          The draft {draft.name} is empty. The corrections made in the pages,
-          such as “Mark as checked” or an anchor on a symbol, add a commit to
-          it. The repository is never written, and nothing leaves the server
-          before the draft is published.
+          The draft {draft.name} holds no correction yet. Each correction made
+          in a page adds a commit to it, for example a link marked as checked, a
+          link anchored on its symbol, or a proposed decision accepted. The
+          repository changes only when someone publishes the draft as a pull
+          request.
         </p>
       </div>
     )
@@ -137,8 +140,8 @@ function DraftContent({
         {count(draft.commits.length, 'commit')}, from commit{' '}
         {shortCommit(draft.base ?? '')}
         {draft.baseBranch !== null && <> of {draft.baseBranch}</>}. The
-        repository is never written. The draft leaves the server only when
-        someone publishes it.
+        repository changes only when someone publishes the draft as a pull
+        request.
       </p>
       <ol className="draft-commits" aria-label="Commits of the draft">
         {draft.commits.map(commit => (
