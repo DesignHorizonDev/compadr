@@ -477,7 +477,11 @@ export function App({
                 signOutFailure={signOutFailure}
               />
             ) : view === 'usage' && portal && me?.role === 'admin' ? (
-              <UsageView portal={portal} />
+              <UsageView
+                portal={portal}
+                // The sidebar counts the credits against the new cap.
+                onChange={() => setAccountVersion(version => version + 1)}
+              />
             ) : view === 'integrations' && portal && me?.role === 'admin' ? (
               <>
                 <GitHubAppPanel portal={portal} />

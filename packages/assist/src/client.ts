@@ -541,8 +541,11 @@ const isCounts = (value: unknown): value is Record<string, number> =>
   !Array.isArray(value) &&
   Object.values(value).every(isCount)
 
-/** A GitHub login: letters, digits and single hyphens, 39 characters at most. */
-const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/
+/**
+ * A GitHub login: letters, digits, hyphens and, for the managed users of an
+ * enterprise (`name_shortcode`), underscores, 100 characters at most.
+ */
+const GITHUB_LOGIN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/
 
 /**
  * The credits by login, without the entries outside the contract: a login

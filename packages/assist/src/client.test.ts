@@ -461,6 +461,8 @@ describe('httpAssistUsage', () => {
             { login: 'bob', credits: -1 },
             null,
             { login: 'cid-2', credits: 3 },
+            { login: 'dan_acme', credits: 3 },
+            { login: 'eve\u001b[31m', credits: 1 },
             { login: null, credits: 2 },
           ],
         })
@@ -471,6 +473,7 @@ describe('httpAssistUsage', () => {
       byLogin: [
         { login: 'ann', credits: 9 },
         { login: 'cid-2', credits: 3 },
+        { login: 'dan_acme', credits: 3 },
         { login: null, credits: 2 },
       ],
     })

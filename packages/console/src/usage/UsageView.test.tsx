@@ -34,7 +34,8 @@ describe('UsageView', () => {
       },
     })
     const user = userEvent.setup()
-    render(<UsageView portal={portal} />)
+    let changes = 0
+    render(<UsageView portal={portal} onChange={() => (changes += 1)} />)
     expect(
       await screen.findByText(/November 2026: 12 of 100 credits used/)
     ).toBeTruthy()
@@ -53,6 +54,7 @@ describe('UsageView', () => {
     await user.click(screen.getByRole('button', { name: 'Remove the cap' }))
     expect(await screen.findByText(/12 of 100 credits used/)).toBeTruthy()
     expect(caps).toEqual([150, null])
+    expect(changes).toBe(2)
   })
 
   it('offers the outcome signal only when the service records outcomes, and sets it', async () => {

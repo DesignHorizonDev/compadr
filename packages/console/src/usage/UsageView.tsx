@@ -50,7 +50,14 @@ function credits(count: number): string {
  * the service counts them, by person.
  * An administrator sets the cap; the assist service stops at it.
  */
-export function UsageView({ portal }: { portal: PortalSource }) {
+export function UsageView({
+  portal,
+  onChange,
+}: {
+  portal: PortalSource
+  /** Called once the service holds a new cap or a new setting. */
+  onChange?: () => void
+}) {
   const [usage, setUsage] = useState<Loadable<UsageInfo | null>>({
     state: 'loading',
   })
@@ -104,7 +111,10 @@ export function UsageView({ portal }: { portal: PortalSource }) {
     portal
       .setUsageOutcomes(on)
       .then(
-        updated => setUsage({ state: 'ready', value: updated }),
+        updated => {
+          setUsage({ state: 'ready', value: updated })
+          onChange?.()
+        },
         (error: unknown) => setFailure(errorMessage(error))
       )
       .finally(() => setBusy(false))
@@ -119,6 +129,7 @@ export function UsageView({ portal }: { portal: PortalSource }) {
         updated => {
           setUsage({ state: 'ready', value: updated })
           setCap(String(updated.cap))
+          onChange?.()
         },
         (error: unknown) => setFailure(errorMessage(error))
       )
