@@ -24,7 +24,7 @@ The command exits with 1 when git fails, and with 2 on a usage error. When the f
 
 ## Next steps
 
-`compadr next` shows what a person can do now in a repository, the first step first. The overview of the console shows the same steps.
+`compadr next` shows what a person can do now in a repository, the first step first. The console server gives the same steps on `GET /api/next-steps/<id>`, for the report `<id>`.
 
 ```bash
 node packages/cli/dist/cli.js next ../my-repo
