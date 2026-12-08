@@ -40,6 +40,13 @@ export {
   type DriftLevel,
   type SignalRow,
 } from '../src/drift/signals.ts'
+export { CAPABILITIES_API } from '../src/capabilities.ts'
+export type {
+  Action,
+  AssistKind,
+  Capabilities,
+  CommandKind,
+} from '../src/capabilities.ts'
 export { PORTAL_API } from '../src/portal.ts'
 export type {
   DriftQueue,
