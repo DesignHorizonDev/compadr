@@ -15,6 +15,7 @@ function context(change: Partial<ViewContext> = {}): ViewContext {
     drafting: undefined,
     portal: undefined,
     overview: null,
+    localOverview: undefined,
     me: null,
     account: {} as AccountState,
     signOut: nothing,
@@ -56,6 +57,14 @@ describe('viewContent', () => {
     ).toBeUndefined()
     expect(viewContent('usage', context({ portal, me: admin }))).toBeDefined()
     expect(viewContent('people', context({ portal, me: member }))).toBeDefined()
+  })
+
+  it('renders the overview of a portal, or the one of the local reports', () => {
+    const portal = {} as PortalSource
+    expect(viewContent('overview', context({ portal }))).toBeUndefined()
+    expect(
+      viewContent('overview', context({ portal, localOverview: portal }))
+    ).toBeDefined()
   })
 
   it('renders the Draft view without a report', () => {
