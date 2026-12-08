@@ -409,6 +409,20 @@ export interface PortalSource {
   revokeCiToken(id: string): Promise<CiTokensInfo>
 }
 
+/**
+ * Whether an answer says that the server has no such route. The console
+ * alone answers its page, with 200, on every path that is not one of its
+ * routes, and a portal without the route answers 404. Any other status is a
+ * failure of the route, even when a proxy answers it with a page.
+ */
+export function routeAbsent(response: Response): boolean {
+  const type = response.headers.get('content-type') ?? ''
+  return (
+    response.status === 404 ||
+    (response.ok && !type.startsWith('application/json'))
+  )
+}
+
 export function httpPortalSource(
   fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
 ): PortalSource {
@@ -416,11 +430,7 @@ export function httpPortalSource(
     const response = await fetch(url, {
       headers: { accept: 'application/json' },
     })
-    // The console alone answers its page on every path: a page is not JSON.
-    const type = response.headers.get('content-type') ?? ''
-    if (response.status === 404 || !type.startsWith('application/json')) {
-      return null
-    }
+    if (routeAbsent(response)) return null
     if (!response.ok) throw new Error(`${url} answered ${response.status}`)
     return response.json()
   }
@@ -459,10 +469,7 @@ export function httpPortalSource(
     const response = await fetch(url, {
       headers: { accept: 'application/json' },
     })
-    const type = response.headers.get('content-type') ?? ''
-    if (response.status === 404 || !type.startsWith('application/json')) {
-      return null
-    }
+    if (routeAbsent(response)) return null
     if (!response.ok) {
       const reason = await response
         .json()

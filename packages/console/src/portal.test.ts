@@ -32,6 +32,19 @@ describe('httpPortalSource', () => {
     ).rejects.toThrow('/api/portal/queue answered 500')
   })
 
+  it('fails when a proxy answers a failure of the route with a page', async () => {
+    const page = answer(502, 'text/html', '<html>Bad gateway</html>')
+    await expect(httpPortalSource(page).overview()).rejects.toThrow(
+      '/api/portal/overview answered 502'
+    )
+    await expect(httpPortalSource(page).account()).rejects.toThrow(
+      '/api/portal/account answered 502'
+    )
+    await expect(httpPortalSource(page).usage()).rejects.toThrow(
+      '/api/portal/usage answered 502'
+    )
+  })
+
   it('reads the plan of the account, or null without a hosted service', async () => {
     const plan =
       '{"plan":"Pro","endsAt":null,"renewsAt":"2027-01-04T00:00:00Z","links":[]}'

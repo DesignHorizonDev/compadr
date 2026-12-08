@@ -3,6 +3,7 @@
 // show them.
 import { useEffect, useState } from 'react'
 import { formatDate } from '../drift/signals.ts'
+import { RETRY_DELAYS, withRetry } from '../retry.ts'
 import type {
   AccountInfo,
   LicenseInfo,
@@ -70,14 +71,15 @@ export function readAccount(value: unknown): PlanSummary | null {
 
 /**
  * The plan that the hosted service names, or the plan of the license when
- * no service hosts the portal, or when its answer does not read.
+ * no service hosts the portal. A hosted service that answers something
+ * unreadable gives no plan: the license of a hosted portal is not the plan
+ * that its customer pays for.
  */
 export function planOf(
   account: AccountInfo | null,
   license: LicenseInfo | null
 ): PlanSummary | null {
-  const hosted = readAccount(account)
-  if (hosted !== null) return hosted
+  if (account !== null) return readAccount(account)
   if (license === null) return null
   if (license.mode === 'free' || license.license === null) {
     return { plan: 'Free', endsAt: null, renewsAt: null, links: [] }
@@ -158,14 +160,24 @@ export interface AccountState {
   usage: UsageInfo | null
 }
 
+/** A plan without AI credits shows no count of them. */
+function creditsOf(usage: UsageInfo | null): UsageInfo | null {
+  return usage !== null &&
+    (usage.included > 0 || usage.cap > 0 || usage.used > 0)
+    ? usage
+    : null
+}
+
 /**
- * Reads the plan and, for an administrator, the AI credits. A failure
- * leaves the part out: the account still shows the person.
+ * Reads the plan and, for an administrator, the AI credits. A read that
+ * fails is tried again. A part that still fails keeps its last known value,
+ * or stays hidden: the account then shows the person without a wrong plan.
  */
 export function useAccount(
   portal: PortalSource | undefined,
   me: Me | null,
-  version: number
+  version: number,
+  delays: readonly number[] = RETRY_DELAYS
 ): AccountState {
   const [state, setState] = useState<AccountState>({
     plan: null,
@@ -175,23 +187,28 @@ export function useAccount(
   useEffect(() => {
     if (portal === undefined || role === undefined) return
     let active = true
-    const quiet = <T>(promise: Promise<T | null>) => promise.catch(() => null)
-    void Promise.all([
-      quiet(portal.account()),
-      quiet(portal.license()),
-      role === 'admin' ? quiet(portal.usage()) : Promise.resolve(null),
-    ]).then(([account, license, usage]) => {
-      // A plan without AI credits shows no count of them.
-      const credits =
-        usage !== null &&
-        (usage.included > 0 || usage.cap > 0 || usage.used > 0)
-          ? usage
-          : null
-      if (active) setState({ plan: planOf(account, license), usage: credits })
-    })
+    const read = <T>(call: () => Promise<T>) =>
+      withRetry(call, () => active, delays)
+    const keep = () => {}
+    // Without a hosted service, the plan is the one of the license.
+    read(() => portal.account())
+      .then(async account =>
+        account !== null
+          ? planOf(account, null)
+          : planOf(null, await read(() => portal.license()))
+      )
+      .then(plan => active && setState(current => ({ ...current, plan })), keep)
+    if (role === 'admin') {
+      read(() => portal.usage()).then(
+        usage =>
+          active &&
+          setState(current => ({ ...current, usage: creditsOf(usage) })),
+        keep
+      )
+    }
     return () => {
       active = false
     }
-  }, [portal, role, version])
+  }, [portal, role, version, delays])
   return state
 }

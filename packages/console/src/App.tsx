@@ -31,6 +31,7 @@ import { UsageView } from './usage/UsageView.tsx'
 import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
 import { GitHubAppPanel } from './integrations/GitHubAppPanel.tsx'
 import { useAccount } from './account/account.ts'
+import { withRetry } from './retry.ts'
 import { AccountSummary } from './account/AccountSummary.tsx'
 import { AccountView } from './account/AccountView.tsx'
 import {
@@ -215,9 +216,12 @@ export function App({
   useEffect(() => {
     if (portal === undefined) return
     let active = true
-    // A server that is not a portal answers null, and a failure leaves the
-    // console as it is.
-    portal.overview().then(
+    // A server that is not a portal answers null. A failure is tried again,
+    // then leaves the last overview on screen.
+    withRetry(
+      () => portal.overview(),
+      () => active
+    ).then(
       value => active && setOverview(value),
       () => {}
     )
@@ -229,7 +233,10 @@ export function App({
   useEffect(() => {
     if (portal === undefined) return
     let active = true
-    portal.me().then(
+    withRetry(
+      () => portal.me(),
+      () => active
+    ).then(
       value => active && setMe(value),
       () => {}
     )

@@ -217,6 +217,7 @@ describe('UsageView', () => {
   })
 
   it('says when the portal asks no service, and when the service fails', async () => {
+    let attempts = 0
     render(<UsageView portal={fakePortal()} />)
     expect(
       await screen.findByText(/This portal does not ask the assist service/)
@@ -225,8 +226,12 @@ describe('UsageView', () => {
     render(
       <UsageView
         portal={fakePortal({
-          usage: () => Promise.reject(new Error('the service answered 503')),
+          usage: () => {
+            attempts += 1
+            return Promise.reject(new Error('the service answered 503'))
+          },
         })}
+        delays={[0, 0]}
       />
     )
     expect(
@@ -234,5 +239,7 @@ describe('UsageView', () => {
         /The AI credits cannot be loaded: the service answered 503/
       )
     ).toBeTruthy()
+    // The read is tried again twice before the page gives up.
+    expect(attempts).toBe(3)
   })
 })
