@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { RETRY_DELAYS, withRetry } from '../retry.ts'
 import type { PortalSource, UsageInfo } from '../portal.ts'
 import { NO_PERSON, readByLogin } from './logins.ts'
 
@@ -53,10 +54,13 @@ function credits(count: number): string {
 export function UsageView({
   portal,
   onChange,
+  delays = RETRY_DELAYS,
 }: {
   portal: PortalSource
   /** Called once the service holds a new cap or a new setting. */
   onChange?: () => void
+  /** Waits before each new attempt of a failed read. */
+  delays?: readonly number[]
 }) {
   const [usage, setUsage] = useState<Loadable<UsageInfo | null>>({
     state: 'loading',
@@ -68,7 +72,11 @@ export function UsageView({
 
   useEffect(() => {
     let active = true
-    portal.usage().then(
+    withRetry(
+      () => portal.usage(),
+      () => active,
+      delays
+    ).then(
       value => {
         if (!active) return
         setUsage({ state: 'ready', value })
@@ -80,7 +88,7 @@ export function UsageView({
     return () => {
       active = false
     }
-  }, [portal])
+  }, [portal, delays])
 
   if (usage.state === 'loading') {
     return <p className="content-note">Loading the AI credits…</p>

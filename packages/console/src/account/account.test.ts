@@ -1,5 +1,7 @@
+import { renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import type { LicenseInfo, UsageInfo } from '../portal.ts'
+import type { LicenseInfo, Me, UsageInfo } from '../portal.ts'
+import { fakePortal } from '../testing/portal.ts'
 import {
   capNote,
   creditsLevel,
@@ -8,6 +10,7 @@ import {
   planDate,
   planOf,
   readAccount,
+  useAccount,
 } from './account.ts'
 
 const LICENSE: LicenseInfo = {
@@ -202,7 +205,78 @@ describe('readAccount', () => {
     expect(readAccount({ links: [] })).toBeNull()
   })
 
-  it('falls back to the license when the answer does not read', () => {
-    expect(planOf({ links: [] } as never, LICENSE)?.plan).toBe('Team trial')
+  it('gives no plan when the hosted service answers something unreadable', () => {
+    expect(planOf({ links: [] } as never, LICENSE)).toBeNull()
+  })
+})
+
+describe('useAccount', () => {
+  const ME: Me = { login: 'ann', name: 'Ann', role: 'admin', signsIn: true }
+  const PRO = {
+    plan: 'Pro',
+    endsAt: null,
+    renewsAt: '2027-01-04T00:00:00Z',
+    links: [],
+  }
+  const NO_WAIT = [0, 0]
+
+  it('tries a failed read of the plan again', async () => {
+    let calls = 0
+    const portal = fakePortal({
+      account: () =>
+        ++calls < 3
+          ? Promise.reject(new Error('timeout'))
+          : Promise.resolve(PRO),
+      license: () => Promise.resolve(LICENSE),
+    })
+    const { result } = renderHook(() => useAccount(portal, ME, 0, NO_WAIT))
+    await waitFor(() => expect(result.current.plan?.plan).toBe('Pro'))
+    expect(calls).toBe(3)
+  })
+
+  it('shows no plan rather than the license when the plan cannot be read', async () => {
+    let calls = 0
+    const portal = fakePortal({
+      account: () => {
+        calls += 1
+        return Promise.reject(new Error('timeout'))
+      },
+      license: () => Promise.resolve(LICENSE),
+      usage: () => Promise.resolve(usage(3, 50)),
+    })
+    const { result } = renderHook(() => useAccount(portal, ME, 0, NO_WAIT))
+    await waitFor(() => expect(result.current.usage?.used).toBe(3))
+    await waitFor(() => expect(calls).toBe(3))
+    expect(result.current.plan).toBeNull()
+  })
+
+  it('takes the plan of the license when no hosted service runs the portal', async () => {
+    const portal = fakePortal({ license: () => Promise.resolve(LICENSE) })
+    const { result } = renderHook(() => useAccount(portal, ME, 0, NO_WAIT))
+    await waitFor(() => expect(result.current.plan?.plan).toBe('Team trial'))
+  })
+
+  it('keeps the last known plan and credits when a new read fails', async () => {
+    let failing = false
+    const portal = fakePortal({
+      account: () =>
+        failing ? Promise.reject(new Error('timeout')) : Promise.resolve(PRO),
+      license: () => Promise.resolve(LICENSE),
+      usage: () =>
+        failing
+          ? Promise.reject(new Error('timeout'))
+          : Promise.resolve(usage(3, 50)),
+    })
+    const { result, rerender } = renderHook(
+      ({ version }) => useAccount(portal, ME, version, NO_WAIT),
+      { initialProps: { version: 0 } }
+    )
+    await waitFor(() => expect(result.current.plan?.plan).toBe('Pro'))
+    await waitFor(() => expect(result.current.usage?.used).toBe(3))
+    failing = true
+    rerender({ version: 1 })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(result.current.plan?.plan).toBe('Pro')
+    expect(result.current.usage?.used).toBe(3)
   })
 })
