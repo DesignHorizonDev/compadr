@@ -360,7 +360,12 @@ export function consoleDraftDecision(
     let record: ProposedRecord | undefined
     const state = await options.drafts.propose(
       source.repositoryId,
-      { name, commit: source.commit, branch: source.branch },
+      {
+        name,
+        commit: source.commit,
+        branch: source.branch,
+        report: source.report,
+      },
       async (tip, read) => {
         // The record follows the latest record of the branch.
         const latest = [...tip.decisions].sort((a, b) => b.number - a.number)[0]

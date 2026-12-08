@@ -129,36 +129,68 @@ export interface BranchUnderReview {
   proposed: ProposedRecord[]
 }
 
+/** Branches compared with the base at once by `findReviews`. */
+export const REVIEWS_AT_ONCE = 8
+
 /**
  * The branches ahead of `base`, compared with it: those that propose
- * decisions, and those that propose none.
+ * decisions, and those that propose none. REVIEWS_AT_ONCE branches are
+ * compared at once, and the list is sorted by name.
  */
 export async function findReviews(
   repository: string,
   adrDir: string,
   base: string
 ): Promise<BranchUnderReview[]> {
-  const found: BranchUnderReview[] = []
-  for (const branch of await branchesOf(repository)) {
-    if (branch.commit === base) continue
-    // The commit the branch starts from: a branch behind the base does not
-    // propose the records that the base changed since.
-    let from: string
-    try {
-      from = (
-        await runGit(repository, 'merge-base', [base, branch.commit])
-      ).trim()
-    } catch {
-      continue // No common history with the base.
+  const branches = (await branchesOf(repository)).filter(
+    branch => branch.commit !== base
+  )
+  const found: (BranchUnderReview | undefined)[] = []
+  let next = 0
+  async function work() {
+    while (next < branches.length) {
+      const index = next++
+      found[index] = await underReview(
+        repository,
+        adrDir,
+        base,
+        branches[index]!
+      )
     }
-    if (from === branch.commit) continue
-    const proposed = await proposedRecords(
-      repository,
-      adrDir,
-      from,
-      branch.commit
-    )
-    found.push({ branch, from, proposed })
   }
-  return found.sort((a, b) => a.branch.name.localeCompare(b.branch.name))
+  await Promise.all(
+    Array.from({ length: Math.min(REVIEWS_AT_ONCE, branches.length) }, () =>
+      work()
+    )
+  )
+  return found
+    .filter(review => review !== undefined)
+    .sort((a, b) => a.branch.name.localeCompare(b.branch.name))
+}
+
+/** A branch compared with the base, or nothing when it is not ahead of it. */
+async function underReview(
+  repository: string,
+  adrDir: string,
+  base: string,
+  branch: Branch
+): Promise<BranchUnderReview | undefined> {
+  // The commit the branch starts from: a branch behind the base does not
+  // propose the records that the base changed since.
+  let from: string
+  try {
+    from = (
+      await runGit(repository, 'merge-base', [base, branch.commit])
+    ).trim()
+  } catch {
+    return undefined // No common history with the base.
+  }
+  if (from === branch.commit) return undefined
+  const proposed = await proposedRecords(
+    repository,
+    adrDir,
+    from,
+    branch.commit
+  )
+  return { branch, from, proposed }
 }

@@ -60,7 +60,7 @@
   background: var(--compadr-surface);
 }
 
-.ui-button-secondary:hover {
+.ui-button-secondary:hover:not(:disabled) {
   background: var(--compadr-surface-subtle);
 }
 
@@ -70,7 +70,7 @@
   border-color: var(--compadr-cobalt);
 }
 
-.ui-button-primary:hover {
+.ui-button-primary:hover:not(:disabled) {
   background: var(--compadr-ink);
   border-color: var(--compadr-ink);
 }
@@ -253,6 +253,22 @@
   color: var(--compadr-state-review-text);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+
+.ui-banner-broken .ui-banner-kicker {
+  color: var(--compadr-state-broken-text);
+}
+
+.ui-banner-in-sync .ui-banner-kicker {
+  color: var(--compadr-state-in-sync-text);
+}
+
+.ui-banner-order .ui-banner-kicker {
+  color: var(--compadr-state-order-text);
+}
+
+.ui-banner-info .ui-banner-kicker {
+  color: var(--compadr-state-info-text);
 }
 
 .ui-banner-title {
