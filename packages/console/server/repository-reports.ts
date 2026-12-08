@@ -35,6 +35,28 @@ function lastFolder(path: string): string {
  * two repositories share it. An identifier keeps to the characters of the
  * report routes.
  */
+
+/**
+ * The text of the settings file of a branch, or '' when the branch has
+ * none: it then has the default settings, as its report would. A read that
+ * fails throws, so that the branch shows its error and not the defaults.
+ */
+async function settingsAt(
+  repository: string,
+  commit: string,
+  file: string
+): Promise<string> {
+  const listed = await runGit(repository, 'ls-tree', [
+    '--name-only',
+    '--end-of-options',
+    commit,
+    '--',
+    file,
+  ])
+  if (listed.trim() === '') return ''
+  return runGit(repository, 'show', [`${commit}:${file}`])
+}
+
 export function repositoryIds(repositories: readonly string[]): string[] {
   const taken = new Set<string>()
   return repositories.map(repository => {
@@ -96,7 +118,9 @@ export interface RepositoryReports extends ReportFolder {
    */
   keptDraftSources(
     id: string
-  ): Promise<{ reportId: string; source: KeptDraftSource }[] | undefined>
+  ): Promise<
+    { reportId: string; source: () => Promise<KeptDraftSource> }[] | undefined
+  >
   /** The local drafts of the repositories, unless the server has none. */
   drafts: ConsoleDrafts | null
   /**
@@ -352,32 +376,27 @@ export function repositoryReports(
       if (ofRepository().length === 0) await reviews(repository)
       const { adrDir } = report.repository
       const path = repository.options.repository
-      return Promise.all(
-        ofRepository()
-          .filter(([, b]) => !b.proposes)
-          .map(async ([reportId, b]) => {
-            // A branch without compadr.yml has the default settings, as its
-            // report would. A read that fails gives them too: the page then
-            // shows the button, and the draft itself reads the report of the
-            // branch before anything leaves the machine.
-            const config = await runGit(path, 'show', [
-              `${b.commit}:${adrDir}/${COMPADR_CONFIG}`,
-            ]).catch(() => '')
-            const source: KeptDraftSource = {
-              repositoryId: repository.id,
-              repository: path,
-              adrDir: repository.options.adrDir,
-              branch: b.name,
-              commit: b.commit,
-              from: b.from,
-              report: {
-                repository: { ...report.repository, commit: b.commit },
-                assist: parseCompadrConfig(config).assist,
-              },
-            }
-            return { reportId, source }
-          })
-      )
+      // Each source reads compadr.yml of its branch when `keptDrafts` asks
+      // for it, a few branches at a time.
+      return ofRepository()
+        .filter(([, b]) => !b.proposes)
+        .map(([reportId, b]) => ({
+          reportId,
+          source: async (): Promise<KeptDraftSource> => ({
+            repositoryId: repository.id,
+            repository: path,
+            adrDir: repository.options.adrDir,
+            branch: b.name,
+            commit: b.commit,
+            from: b.from,
+            report: {
+              repository: { ...report.repository, commit: b.commit },
+              assist: parseCompadrConfig(
+                await settingsAt(path, b.commit, `${adrDir}/${COMPADR_CONFIG}`)
+              ).assist,
+            },
+          }),
+        }))
     },
     async recordSource(id) {
       if (drafts?.isDraftReport(id)) return undefined

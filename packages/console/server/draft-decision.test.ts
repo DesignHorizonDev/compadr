@@ -24,7 +24,11 @@ import {
   keptDrafts,
 } from './draft-decision.ts'
 import { runConsole } from './main.ts'
-import { repositoryIds, repositoryReports } from './repository-reports.ts'
+import {
+  repositoryIds,
+  repositoryReports,
+  type KeptDraftSource,
+} from './repository-reports.ts'
 
 let fixture: FixtureRepo
 let pages: string
@@ -297,11 +301,31 @@ describe('the drafting of a decision from the change of a branch', () => {
     }
   })
 
-  it('gives each branch of the list its own state, or its error', async () => {
-    const source = (branch: string) =>
-      ({ branch }) as unknown as Parameters<
-        typeof keptDrafts
-      >[1][number]['source']
+  it('gives each branch of the list its own state, or its error, reading 4 branches at once', async () => {
+    let reading = 0
+    let most = 0
+    // The source of a branch reads its settings file in its turn.
+    const source =
+      (branch: string): Parameters<typeof keptDrafts>[1][number]['source'] =>
+      async () => {
+        reading += 1
+        most = Math.max(most, reading)
+        await new Promise(done => setTimeout(done, 10))
+        reading -= 1
+        if (branch === 'unreadable') throw new Error('spawn git EAGAIN')
+        return { branch } as unknown as KeptDraftSource
+      }
+    const branches = [
+      'a',
+      'broken',
+      'waiting',
+      'unreadable',
+      'b',
+      'c',
+      'd',
+      'e',
+      'f',
+    ]
     const warned: string[] = []
     const states = await keptDrafts(
       {
@@ -312,20 +336,22 @@ describe('the drafting of a decision from the change of a branch', () => {
               ? Promise.reject(new DraftDecisionExistsError('the draft waits'))
               : Promise.resolve(undefined),
       },
-      ['a', 'broken', 'waiting', 'b', 'c'].map(branch => ({
-        reportId: branch,
-        source: source(branch),
-      })),
+      branches.map(branch => ({ reportId: branch, source: source(branch) })),
       message => warned.push(message)
     )
-    expect(states).toEqual([
-      { reportId: 'a', state: 'none' },
-      { reportId: 'broken', state: 'error', error: 'git failed' },
-      { reportId: 'waiting', state: 'waiting', reason: 'the draft waits' },
-      { reportId: 'b', state: 'none' },
-      { reportId: 'c', state: 'none' },
-    ])
-    expect(warned).toEqual(['git failed'])
+    expect(states).toEqual(
+      branches.map(reportId =>
+        reportId === 'broken'
+          ? { reportId, state: 'error', error: 'git failed' }
+          : reportId === 'unreadable'
+            ? { reportId, state: 'error', error: 'spawn git EAGAIN' }
+            : reportId === 'waiting'
+              ? { reportId, state: 'waiting', reason: 'the draft waits' }
+              : { reportId, state: 'none' }
+      )
+    )
+    expect(warned).toEqual(['git failed', 'spawn git EAGAIN'])
+    expect(most).toBe(4)
   })
 
   it('drafts once for a change, into a draft that starts at the branch', async () => {

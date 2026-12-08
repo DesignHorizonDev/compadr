@@ -461,10 +461,15 @@ const KEPT_AT_ONCE = 4
  * person asks for a draft: the outcome kept, nothing, a change that never
  * leaves, or a draft that waits for review. It reads no report of a branch.
  * A branch that cannot be read gets its error, and the others their state.
+ * KEPT_AT_ONCE branches are read at once, their settings file included.
  */
 export async function keptDrafts(
   drafting: Pick<ConsoleDraftDecision, 'cached'>,
-  branches: readonly { reportId: string; source: KeptDraftSource }[],
+  branches: readonly {
+    reportId: string
+    /** Reads the source of the branch, in the turn of the branch. */
+    source: () => Promise<KeptDraftSource>
+  }[],
   warn: (message: string) => void = () => {}
 ): Promise<KeptDraft[]> {
   const states: KeptDraft[] = []
@@ -474,7 +479,7 @@ export async function keptDrafts(
       const index = next++
       const { reportId, source } = branches[index]!
       try {
-        const outcome = await drafting.cached(source)
+        const outcome = await drafting.cached(await source())
         states[index] =
           outcome === undefined
             ? { reportId, state: 'none' }
