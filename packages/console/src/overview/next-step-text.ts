@@ -20,8 +20,9 @@ export interface StepText {
   /** Null when the step has no view to open, such as a report in computation. */
   action: StepAction | null
   /**
-   * True when the report cannot give the other steps yet: the report is in
-   * computation, or its last computation failed.
+   * True when the report cannot give the other steps: the report is in
+   * computation, its last computation failed, or the server does not read
+   * the repository.
    */
   blocking: boolean
 }
@@ -64,6 +65,12 @@ export function nextStepText(
         blocking: true,
       }
     }
+    case NEXT_STEP_KINDS.repositoryUnserved:
+      return {
+        text: `The server does not read ${name}, so Compadr gives no step for it.`,
+        action: null,
+        blocking: true,
+      }
     case NEXT_STEP_KINDS.writeFirstDecision: {
       const dir = String(step.data.decisionsDir ?? list.repository.decisionsDir)
       const ignored = count('ignoredFiles')

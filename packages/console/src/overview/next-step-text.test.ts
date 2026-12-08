@@ -105,6 +105,17 @@ describe('nextStepText', () => {
   })
 })
 
+describe('a repository that the server does not read', () => {
+  it('blocks the steps, and shows no reason that the server did not write', () => {
+    const unserved = step('repository-unserved', { reason: 'size' })
+    expect(nextStepText(unserved, list(unserved))).toEqual({
+      text: 'The server does not read billing-api, so Compadr gives no step for it.',
+      action: null,
+      blocking: true,
+    })
+  })
+})
+
 describe('nextStepTexts', () => {
   it('keeps the blocking steps alone, since the others come from an older report', () => {
     const texts = nextStepTexts(

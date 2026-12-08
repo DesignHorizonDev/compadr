@@ -333,19 +333,4 @@ describe('OverviewView next steps', () => {
       )
     ).toBeTruthy()
   })
-
-  it('names the repositories that the service does not serve', async () => {
-    renderView(undefined, {
-      ...OVERVIEW,
-      unserved: [
-        { github: 'acme/eleventh', reason: 'repositories', quota: 10 },
-      ],
-    })
-    expect(
-      (await within(section()).findByText(/The service does not serve/))
-        .textContent
-    ).toBe(
-      'The service does not serve acme/eleventh, so Compadr cannot give its steps. The service serves at most 10 repositories per portal, and this portal has reached that number.'
-    )
-  })
 })

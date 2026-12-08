@@ -3,7 +3,6 @@ import type { NextStepList } from '@compadr/format'
 import type { PortalOverview } from '../portal.ts'
 import { fetchNextSteps } from './next-steps.ts'
 import { nextStepTexts, noStepText, type StepAction } from './next-step-text.ts'
-import { unservedReason } from './UnservedNote.tsx'
 
 type StepsState =
   | { state: 'loading' }
@@ -26,8 +25,9 @@ export interface NextStepsSectionProps {
 }
 
 /**
- * The next steps of each repository of the portal, then the repositories
- * whose report cannot give a step.
+ * The next steps of each repository, then the repositories whose report
+ * cannot be read. The section shows the steps that the server gives, and
+ * computes none of them.
  */
 export function NextStepsSection({
   overview,
@@ -65,7 +65,6 @@ export function NextStepsSection({
     }
   }, [overview, loadSteps])
 
-  const unserved = overview.unserved ?? []
   return (
     <section aria-labelledby="next-steps-title">
       <h2 className="section-title" id="next-steps-title">
@@ -85,12 +84,6 @@ export function NextStepsSection({
           <li key={p.reportId}>
             The report of {p.reportId} cannot be read, so Compadr cannot give
             its steps: {p.message}
-          </li>
-        ))}
-        {unserved.map(r => (
-          <li key={r.github}>
-            The service does not serve <code>{r.github}</code>, so Compadr
-            cannot give its steps. {unservedReason(r)}
           </li>
         ))}
       </ul>
