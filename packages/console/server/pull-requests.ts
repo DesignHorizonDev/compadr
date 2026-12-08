@@ -44,11 +44,18 @@ interface GhPullRequest {
   headRefName: string
 }
 
-/** The open pull requests, or none when gh cannot list them. */
-export async function openPullRequests(
+/**
+ * The open pull requests, or why gh could not list them. A failure is not an
+ * empty list: a caller that keeps the list can keep the previous one.
+ */
+export type PullRequestListing =
+  { ok: true; pullRequests: OpenPullRequest[] } | { ok: false; problem: string }
+
+/** Lists the open pull requests, and says when gh fails. */
+export async function listOpenPullRequests(
   repository: string,
   run: GhRunner = runGh
-): Promise<OpenPullRequest[]> {
+): Promise<PullRequestListing> {
   let output: string
   try {
     output = await run(repository, [
@@ -61,18 +68,35 @@ export async function openPullRequests(
       '--json',
       'number,title,url,isDraft,headRefName',
     ])
-  } catch {
-    return []
+  } catch (error) {
+    return { ok: false, problem: `gh pr list failed: ${message(error)}` }
   }
   try {
-    return (JSON.parse(output) as GhPullRequest[]).map(pr => ({
+    const pullRequests = (JSON.parse(output) as GhPullRequest[]).map(pr => ({
       number: pr.number,
       title: pr.title,
       url: pr.url,
       draft: pr.isDraft,
       branch: pr.headRefName,
     }))
-  } catch {
-    return []
+    return { ok: true, pullRequests }
+  } catch (error) {
+    return {
+      ok: false,
+      problem: `gh pr list gave an unreadable answer: ${message(error)}`,
+    }
   }
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** The open pull requests, or none when gh cannot list them. */
+export async function openPullRequests(
+  repository: string,
+  run: GhRunner = runGh
+): Promise<OpenPullRequest[]> {
+  const listing = await listOpenPullRequests(repository, run)
+  return listing.ok ? listing.pullRequests : []
 }
