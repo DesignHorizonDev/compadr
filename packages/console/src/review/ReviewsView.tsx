@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { DriftReport } from '@compadr/format'
 import { decisionLabel } from '../drift/signals.ts'
 import { Markdown } from '../features/markdown.tsx'
@@ -11,6 +11,7 @@ import type {
   ReviewSource,
   ReviewSummary,
 } from '../reviews.ts'
+import { groupChanges } from './branches.ts'
 import { DraftDecisionCell } from './DraftDecisionCell.tsx'
 import { openPullRequestCommand, reviewCommands } from './commands.ts'
 import { reviewPage, type OverlapReason } from './overlaps.ts'
@@ -267,71 +268,127 @@ function ChangesSection({
       active = false
     }
   }, [drafting, baseReportId])
+  const groups = groupChanges(changes)
+  const draftCell = (change: BranchChange) =>
+    kept.state !== 'loading' && (
+      <DraftDecisionCell
+        key={change.commit}
+        source={drafting}
+        reportId={change.reportId}
+        branch={change.branch}
+        kept={
+          kept.state === 'error'
+            ? {
+                reportId: change.reportId,
+                state: 'error',
+                error: kept.message,
+              }
+            : kept.value?.get(change.reportId)
+        }
+      />
+    )
   return (
     <section className="findings" aria-labelledby={headingId}>
       <h3 id={headingId} className="rules-title">
         Branches without a proposed decision
       </h3>
-      <p className="hint">
-        These branches change the code and propose no record. The assist service
-        can draft one from the change of a branch: the change leaves the
-        machine, and each draft costs. The record, with the status proposed,
-        goes into a new local draft that starts at the tip of the branch. A
-        person reviews it there before publishing it.
-      </p>
-      <div className="table-wrap">
-        <table className="signals">
-          <thead>
-            <tr>
-              <th scope="col">Branch</th>
-              <th scope="col">Pull request</th>
-              <th scope="col">Decision</th>
-            </tr>
-          </thead>
-          <tbody>
-            {changes.map(change => (
-              <tr key={change.reportId}>
-                <td>
-                  <code>{change.branch}</code>
-                  <p className="signal-target muted">
-                    {shortCommit(change.commit)}
-                  </p>
-                </td>
-                <td>
-                  {change.pullRequest ? (
-                    <a href={safeHref(change.pullRequest.url)} rel="noreferrer">
-                      #{change.pullRequest.number}
-                      {change.pullRequest.draft ? ' (draft)' : ''}
-                    </a>
-                  ) : (
-                    <span className="muted">None</span>
-                  )}
-                </td>
-                <td>
-                  {kept.state !== 'loading' && (
-                    <DraftDecisionCell
-                      key={change.commit}
-                      source={drafting}
-                      reportId={change.reportId}
-                      branch={change.branch}
-                      kept={
-                        kept.state === 'error'
-                          ? {
-                              reportId: change.reportId,
-                              state: 'error',
-                              error: kept.message,
-                            }
-                          : kept.value?.get(change.reportId)
-                      }
-                    />
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {groups.code.length > 0 ? (
+        <>
+          <p className="hint">
+            These branches change the code and propose no record. The assist
+            service can draft one from the change of a branch: the change leaves
+            the machine, and each draft costs. The record, with the status
+            proposed, goes into a new local draft that starts at the tip of the
+            branch. A person reviews it there before publishing it.
+          </p>
+          <BranchTable
+            label="Branches that change the code"
+            changes={groups.code}
+            decision={draftCell}
+          />
+        </>
+      ) : (
+        <p className="hint">No other branch changes the code.</p>
+      )}
+      {groups.dependencies.length > 0 && (
+        <details className="branch-group">
+          <summary>Dependency updates ({groups.dependencies.length})</summary>
+          <p className="hint">
+            A dependency update tool opened these branches. They rarely need a
+            decision record. The assist service can still draft one.
+          </p>
+          <BranchTable
+            label="Dependency updates"
+            changes={groups.dependencies}
+            decision={draftCell}
+          />
+        </details>
+      )}
+      {groups.noCode.length > 0 && (
+        <details className="branch-group">
+          <summary>
+            Branches without a change of code ({groups.noCode.length})
+          </summary>
+          <p className="hint">
+            These branches change only records or documentation. They need no
+            record drafted from their change.
+          </p>
+          <BranchTable
+            label="Branches without a change of code"
+            changes={groups.noCode}
+          />
+        </details>
+      )}
     </section>
+  )
+}
+
+/** The branches of one group, with their pull request. */
+function BranchTable({
+  label,
+  changes,
+  decision,
+}: {
+  label: string
+  changes: BranchChange[]
+  /** The cell of the decision, for the branches that can get one drafted. */
+  decision?: (change: BranchChange) => ReactNode
+}) {
+  return (
+    <div className="table-wrap">
+      <table className="signals" aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">Branch</th>
+            <th scope="col">Pull request</th>
+            {decision && <th scope="col">Decision</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {changes.map(change => (
+            <tr key={change.reportId}>
+              <td>
+                <code>{change.branch}</code>
+                <p className="signal-target muted">
+                  {shortCommit(change.commit)}
+                </p>
+              </td>
+              <td>
+                {change.pullRequest ? (
+                  <a href={safeHref(change.pullRequest.url)} rel="noreferrer">
+                    #{change.pullRequest.number}
+                    {change.pullRequest.draft ? ' (draft)' : ''}
+                  </a>
+                ) : (
+                  <span className="muted">None</span>
+                )}
+              </td>
+              {decision && <td>{decision(change)}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

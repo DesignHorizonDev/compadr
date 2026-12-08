@@ -2,14 +2,17 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   ghCommandEnvironment,
   listOpenPullRequests,
   openPullRequests,
 } from './pull-requests.ts'
 import { repositoryReports } from './repository-reports.ts'
-import { branchesOf, findReviews } from './reviews.ts'
+import { branchesOf, changesCode, findReviews } from './reviews.ts'
+
+// Each test reads branches of a repository with git.
+vi.setConfig({ testTimeout: 20_000 })
 
 const record = (number: number, title: string, status: string) =>
   `# ADR ${String(number).padStart(4, '0')} — ${title}\n\n- **Status:** ${status}\n\nSee \`src/mail.ts\`.\n`
@@ -103,6 +106,26 @@ describe('findReviews', () => {
     ])
     // Each branch names the commit where it leaves the base.
     for (const { from } of found) expect(from).toMatch(/^[0-9a-f]{40}$/)
+    // Only a branch that proposes nothing says whether it changes the code.
+    expect(found.map(review => review.changesCode)).toEqual([
+      undefined,
+      undefined,
+      true,
+    ])
+  })
+
+  it('tells a change of the code from a change of the records', async () => {
+    const tip = (branch: string) => fixture.git('rev-parse', branch).trim()
+    expect(
+      await changesCode(fixture.path, 'docs/adr', main, tip('fix/code'))
+    ).toBe(true)
+    expect(
+      await changesCode(fixture.path, 'docs/adr', main, tip('docs/reword'))
+    ).toBe(false)
+    // A record in another folder is a document, not code.
+    expect(
+      await changesCode(fixture.path, 'decisions', tip('main~1'), main)
+    ).toBe(false)
   })
 
   it('names the local branches without refs/heads', async () => {
@@ -150,7 +173,9 @@ describe('the reviews of the console server', () => {
     expect(report?.decisions.map(d => d.number)).toEqual([1, 2, 3, 4])
     // A branch that changes the code only is listed apart, with its source.
     const { changes } = await reports.reviews()
-    expect(changes.map(c => c.branch)).toEqual(['fix/code'])
+    expect(changes.map(c => [c.branch, c.changesCode])).toEqual([
+      ['fix/code', true],
+    ])
     const source = await reports.branchSource(changes[0]!.reportId)
     expect(source).toMatchObject({
       branch: 'fix/code',
