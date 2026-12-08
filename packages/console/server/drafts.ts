@@ -8,6 +8,7 @@ import {
   buildAcceptCorrection,
   buildCheckedCorrection,
   buildCorrection,
+  buildInitCorrection,
   buildRulesCorrection,
   checkDraftName,
   DraftStore,
@@ -25,6 +26,7 @@ import type {
   AnchorRequest,
   CheckRequest,
   DraftState,
+  InitDraftRequest,
   ValidateRulesRequest,
 } from '../src/drafts.ts'
 
@@ -100,6 +102,15 @@ export interface ConsoleDrafts {
   validateRules(
     reportId: string,
     request: ValidateRulesRequest,
+    actor?: DraftActor
+  ): Promise<DraftState>
+  /**
+   * Writes the first record of a repository whose folder of records holds
+   * none, dated today.
+   */
+  init(
+    reportId: string,
+    request: InitDraftRequest,
     actor?: DraftActor
   ): Promise<DraftState>
   /**
@@ -500,6 +511,25 @@ export function consoleDrafts(
               ...(followed === undefined ? {} : { recommendation: followed }),
             },
             read
+          )
+      )
+    },
+
+    init: (reportId, request, actor) => {
+      const kind = request.kind
+      if (kind !== 'template' && kind !== 'classic') {
+        throw new DraftRequestError('kind must be template or classic')
+      }
+      return add(
+        reportId,
+        request.draft,
+        authorOf(actor),
+        (repository, _draft, report) =>
+          Promise.resolve(
+            buildInitCorrection(repository.repository, report, {
+              kind,
+              today: localDay(options.now?.() ?? new Date()),
+            })
           )
       )
     },

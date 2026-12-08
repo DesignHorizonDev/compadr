@@ -6,6 +6,7 @@ import {
   AnchorCommandError,
   CheckedCommandError,
   DraftError,
+  InitCommandError,
   RulesCommandError,
 } from '@compadr/cli/drafts'
 import { AnchorEditError, FrontmatterEditError } from '@compadr/format'
@@ -17,6 +18,7 @@ import {
   type DraftActionName,
   type DraftActionRequests,
   type DraftState,
+  type InitDraftRequest,
 } from '../../src/drafts.ts'
 import {
   DraftRequestError,
@@ -115,6 +117,14 @@ const HANDLERS: { [A in DraftActionName]: DraftActionHandler<A> } = {
     run: (drafts, id, request, actor) =>
       drafts.validateRules(id, request, actor),
     refusals: [RulesCommandError],
+  },
+  init: {
+    read: body => ({
+      kind: body.kind as InitDraftRequest['kind'],
+      draft: body.draft as string | undefined,
+    }),
+    run: (drafts, id, request, actor) => drafts.init(id, request, actor),
+    refusals: [InitCommandError],
   },
 }
 
