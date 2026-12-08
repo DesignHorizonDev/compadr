@@ -79,6 +79,11 @@ export interface ReportSource {
   ): Promise<AcceptSuggestion | null>
   /** The whole file of a decision, or null when the server does not serve it. */
   decisionFile?(id: string, decision: number): Promise<DecisionFile | null>
+  /**
+   * Has the server compute a report without sending it: a `HEAD` request,
+   * which ends once the report is ready.
+   */
+  prepare?: (id: string) => Promise<void>
   /** The rules consolidated along the chain of a decision, or null when there are none. */
   consolidation?(
     id: string,
@@ -136,6 +141,11 @@ export function httpReportSource(
       return DriftReportSchema.parse(
         await getJson(`${REPORTS_API}/${encodeURIComponent(id)}`)
       )
+    },
+    async prepare(id) {
+      const url = `${REPORTS_API}/${encodeURIComponent(id)}`
+      const response = await fetch(url, { method: 'HEAD' })
+      if (!response.ok) throw new Error(`${url} answered ${response.status}`)
     },
     async findings(id) {
       const url = `${REPORTS_API}/${encodeURIComponent(id)}/findings`

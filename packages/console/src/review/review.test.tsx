@@ -380,13 +380,13 @@ describe('ReviewsView', () => {
     it('says which step of the draft runs: the report of the branch, then the service', async () => {
       let loaded: () => void = () => {}
       let answered: (outcome: DraftDecisionOutcome) => void = () => {}
-      const read: string[] = []
+      const prepared: string[] = []
       const branchReports: ReportSource = {
         ...reports,
-        get: id => {
-          read.push(id)
+        prepare: id => {
+          prepared.push(id)
           return new Promise(resolve => {
-            loaded = () => resolve(makeReport())
+            loaded = resolve
           })
         },
       }
@@ -419,8 +419,7 @@ describe('ReviewsView', () => {
       expect(screen.getByRole('status').textContent).toBe(
         'Step 1 of 2: reading the change of the branch.'
       )
-      // The page reads the report of the reference too, for its own list.
-      expect(read.filter(id => id !== 'app')).toEqual(['app--feat-receipts'])
+      expect(prepared).toEqual(['app--feat-receipts'])
       loaded()
       expect((await screen.findByRole('status')).textContent).toMatch(
         /^Step 2 of 2/
@@ -430,6 +429,44 @@ describe('ReviewsView', () => {
         await screen.findByText(/is proposed in the local draft/)
       ).toBeTruthy()
       expect(screen.queryByRole('status')).toBeNull()
+    })
+
+    it('still asks for the draft when the report of the branch fails to load', async () => {
+      const asked: string[] = []
+      const drafting: DraftDecisionSource = {
+        available: () => Promise.resolve(true),
+        cached: () => Promise.resolve(null),
+        draft: id => {
+          asked.push(id)
+          return Promise.reject(new Error('The branch is gone'))
+        },
+      }
+      const user = userEvent.setup()
+      render(
+        <ReviewsView
+          reviews={{
+            list: () =>
+              Promise.resolve({
+                reviews: [],
+                changes: [change('feat-receipts')],
+              }),
+          }}
+          reports={{
+            ...reports,
+            prepare: () => Promise.reject(new Error('answered 500')),
+          }}
+          baseReportId="app"
+          drafting={drafting}
+        />
+      )
+      await user.click(
+        await screen.findByRole('button', { name: /Draft a decision/ })
+      )
+      // The request goes out, and its failure gives the reason of the server.
+      expect(
+        await screen.findByText('No draft: The branch is gone')
+      ).toBeTruthy()
+      expect(asked).toEqual(['app--feat-receipts'])
     })
 
     it('shows the draft that waits for review instead of the button', async () => {

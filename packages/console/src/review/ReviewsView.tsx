@@ -280,7 +280,11 @@ function ChangesSection({
         source={drafting}
         reportId={change.reportId}
         branch={change.branch}
-        prepare={() => reports.get(change.reportId)}
+        prepare={
+          reports.prepare === undefined
+            ? undefined
+            : () => reports.prepare!(change.reportId)
+        }
         kept={
           kept.state === 'error'
             ? {

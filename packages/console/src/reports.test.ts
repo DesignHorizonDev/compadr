@@ -34,6 +34,23 @@ describe('httpReportSource', () => {
     await expect(source.get('broken')).rejects.toThrow()
   })
 
+  it('has the server compute a report with HEAD, without its body', async () => {
+    const asked: [string, string | undefined][] = []
+    const fetch = ((url: string, init?: RequestInit) => {
+      asked.push([url, init?.method])
+      return Promise.resolve(
+        new Response(null, { status: url.endsWith('gone') ? 404 : 200 })
+      )
+    }) as unknown as typeof globalThis.fetch
+    const source = httpReportSource(fetch)
+    await source.prepare!('app--feat')
+    await expect(source.prepare!('gone')).rejects.toThrow('answered 404')
+    expect(asked).toEqual([
+      ['/api/reports/app--feat', 'HEAD'],
+      ['/api/reports/gone', 'HEAD'],
+    ])
+  })
+
   it('reports the status and the reason of a failed request', async () => {
     const source = httpReportSource(
       fakeFetch({
