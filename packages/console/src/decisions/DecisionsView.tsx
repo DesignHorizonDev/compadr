@@ -27,6 +27,7 @@ import {
   type DecisionRow,
 } from './decisions.ts'
 import { safeHref } from '../links.ts'
+import { LocalCommand, useLocalCommand } from '../ui/index.ts'
 
 /** The decisions of a report, and the page of the one selected. */
 export function DecisionsView({
@@ -266,6 +267,7 @@ function DecisionPageView({
   const { draft, check } = useDraft()
   // The draft after the last check added from this page.
   const [added, setAdded] = useState<DraftState>()
+  const markChecked = useLocalCommand('mark-checked')
   const { decision } = page
   const inCode = page.citedBy.filter(file => file.inCode)
   const elsewhere = page.citedBy.filter(file => !file.inCode)
@@ -497,16 +499,22 @@ function DecisionPageView({
                   />
                 </div>
               ) : (
-                <div className="notice">
-                  <p>
-                    Once the code is checked, record it in the repository. The
-                    command opens a pull request that dates the check: the
-                    signals of these references then start from it.
-                  </p>
-                  <pre className="code-block">
-                    {markCheckedCommand(report.repository.ref, [...toCheck])}
-                  </pre>
-                </div>
+                markChecked && (
+                  <div className="notice">
+                    <LocalCommand
+                      kind="mark-checked"
+                      command={markCheckedCommand(report.repository.ref, [
+                        ...toCheck,
+                      ])}
+                    >
+                      <p>
+                        Once the code is checked, record it in the repository.
+                        The command opens a pull request that dates the check:
+                        the signals of these references then start from it.
+                      </p>
+                    </LocalCommand>
+                  </div>
+                )
               ))}
             {toCheck.size === 0 && added !== undefined && (
               <p className="hint" role="status">

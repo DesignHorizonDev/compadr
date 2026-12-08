@@ -7,6 +7,7 @@ import type {
 import { decisionLabel, formatDate } from '../drift/signals.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
 import type { ReportSource } from '../reports.ts'
+import { LocalCommand } from '../ui/index.ts'
 
 type Loaded =
   | { state: 'loading' }
@@ -98,7 +99,7 @@ export function ConsolidatedRules({
             The consolidation cannot be read: {loaded.message}
           </p>
         ) : loaded.value === null || sameRules(loaded.value, validated) ? (
-          <>
+          <LocalCommand kind="assist" command={<code>{consolidate}</code>}>
             <p className="hint">
               {loaded.value === null
                 ? 'No consolidation yet.'
@@ -106,10 +107,7 @@ export function ConsolidatedRules({
               The assist service can read the chain of {decisionLabel(main)} and
               state the rules in force:
             </p>
-            <pre className="code-block">
-              <code>{consolidate}</code>
-            </pre>
-          </>
+          </LocalCommand>
         ) : (
           <Suggestion
             feature={feature}
@@ -192,15 +190,17 @@ function Suggestion({
           />
         </div>
       ) : (
-        <>
+        <LocalCommand
+          kind="pull-request"
+          command={
+            <code>{`compadr rules . --feature ${feature.id} --suggestion ${file} --open-pr`}</code>
+          }
+        >
           <p className="hint">
             To validate these rules, write them into features.yml in a pull
             request:
           </p>
-          <pre className="code-block">
-            <code>{`compadr rules . --feature ${feature.id} --suggestion ${file} --open-pr`}</code>
-          </pre>
-        </>
+        </LocalCommand>
       )}
     </div>
   )

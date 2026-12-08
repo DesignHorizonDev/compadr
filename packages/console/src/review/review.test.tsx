@@ -13,6 +13,7 @@ import { makeDecision, makeReport } from '../testing/report.ts'
 import { reviewCommands, shellQuote } from './commands.ts'
 import { reviewPage } from './overlaps.ts'
 import { ReviewsView } from './ReviewsView.tsx'
+import { LocalCommandsContext } from '../ui/index.ts'
 
 afterEach(cleanup)
 
@@ -168,6 +169,20 @@ describe('ReviewsView', () => {
     expect(
       screen.getByText("gh pr close 12 --comment 'Rejected: Duplicate'")
     ).toBeTruthy()
+  })
+
+  it('hides the commands of the pull request when the server leaves out their kind', async () => {
+    const user = userEvent.setup()
+    render(
+      <LocalCommandsContext.Provider value={new Set(['anchor'])}>
+        <ReviewsView reviews={reviews} reports={reports} baseReportId="app" />
+      </LocalCommandsContext.Provider>
+    )
+    await user.click(await screen.findByRole('button', { name: /ADR-0058/ }))
+    const decide = await screen.findByRole('region', { name: 'Decide' })
+    expect(within(decide).getByText(/pull request #12/)).toBeTruthy()
+    expect(within(decide).queryByText(/gh pr/)).toBeNull()
+    expect(within(decide).queryByLabelText('Reject')).toBeNull()
   })
 
   it('links the decisions proposed on the reference to the page Decisions', async () => {

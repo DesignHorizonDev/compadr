@@ -106,6 +106,19 @@ The actions of correction of the pages add their commit to a local draft of each
 
 The server writes only in its clone of the drafts, never in the repositories, and nothing leaves the machine. A request that writes (`POST /api/drafts/<id>/checks` or `/anchors`) must carry the JSON type and the origin of the console: a page of another site cannot fill a draft. With `--host` on an address that other machines reach, a request also needs the token of the console: a program on the network without it cannot read the reports or fill the drafts. With `--no-draft`, the routes of the drafts answer 404 and the pages give the commands of the command line, as before.
 
+`GET /api/capabilities` describes what the person can do on the pages. The answer is not cached (`cache-control: no-store`). It carries:
+
+| Field | Value |
+|---|---|
+| `version` | `1`. A page ignores a field that it does not know. |
+| `mode` | `"local"` for `compadr-console`, `"portal"` for a server in front of the console |
+| `role` | The role of the person (`"reader"`, `"editor"` or `"admin"`), or `null` on a local console |
+| `actions` | The actions that the pages offer as buttons: `draft:checks`, `draft:anchors`, `draft:accepts`, `draft:rules`, `draft:publish`, `assist:plain`, `assist:draft`, `assist:recommend` |
+| `commands` | The kinds of commands of the command line that the pages show: `draft`, `anchor`, `mark-checked`, `assist`, `pull-request`, `drift` |
+| `maxCost` | The highest cost of a call of each kind of assist request, when the server gives one; empty otherwise |
+
+`compadr-console` answers `mode: "local"` and `role: null`. Its `actions` hold the four `draft:*` corrections when it keeps drafts (never `draft:publish`: the draft is published by a command), `assist:plain` and `assist:draft` when it asks the assist service. Its `commands` hold every kind, and `maxCost` is empty. A page hides a command whose kind is absent, with the text that introduces it. A server without the route keeps every command.
+
 The console reads its reports on `GET /api/reports` (the list) and `GET /api/reports/<id>`. For development, the Vite server serves the same routes from a folder of saved reports:
 
 ```bash

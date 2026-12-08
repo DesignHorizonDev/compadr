@@ -8,6 +8,7 @@ import {
 import type { Me, PortalSource } from '../portal.ts'
 import { useDraft } from './draft-context.tsx'
 import { DraftReview } from './DraftReview.tsx'
+import { LocalCommand } from '../ui/index.ts'
 import './drafts.css'
 
 /** The local draft of the repository: its commits, and how to publish it. */
@@ -186,12 +187,14 @@ function DraftContent({
         />
       ) : (
         <>
-          <p className="proposal-label">
-            Publish the draft as one pull request with the command line
-          </p>
-          <pre className="code-block">{publishDraftCommand(draft)}</pre>
-          <p className="proposal-label">Or delete it</p>
-          <pre className="code-block">{discardDraftCommand(draft)}</pre>
+          <LocalCommand kind="draft" command={publishDraftCommand(draft)}>
+            <p className="proposal-label">
+              Publish the draft as one pull request with the command line
+            </p>
+          </LocalCommand>
+          <LocalCommand kind="draft" command={discardDraftCommand(draft)}>
+            <p className="proposal-label">Or delete it</p>
+          </LocalCommand>
         </>
       )}
     </div>

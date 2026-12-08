@@ -13,6 +13,7 @@ import {
   type FeatureCard,
 } from './features.ts'
 import { Markdown } from './markdown.tsx'
+import { LocalCommand } from '../ui/index.ts'
 import './features.css'
 
 const STATE_LABELS: Record<DecisionState, string> = {
@@ -86,11 +87,13 @@ function FeatureMapView({
           <p>
             The repository declares no feature. Compadr proposes this grouping
             from the relations between the records and the code files they cite.
-            Write it as a plan, edit it, then open a pull request:
           </p>
-          <pre className="code-block">
-            {`compadr features <path-to-${report.repository.name}> --ref ${report.repository.ref} --out features-plan.yml\ncompadr features <path-to-${report.repository.name}> --ref ${report.repository.ref} --plan features-plan.yml --open-pr`}
-          </pre>
+          <LocalCommand
+            kind="pull-request"
+            command={`compadr features <path-to-${report.repository.name}> --ref ${report.repository.ref} --out features-plan.yml\ncompadr features <path-to-${report.repository.name}> --ref ${report.repository.ref} --plan features-plan.yml --open-pr`}
+          >
+            <p>Write it as a plan, edit it, then open a pull request:</p>
+          </LocalCommand>
         </div>
       )}
       {map.cards.length === 0 ? (
