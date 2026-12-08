@@ -91,7 +91,7 @@ export function OverviewView({
       <p className="content-note">
         {overview.refreshIntervalSeconds === 0
           ? 'The reports are computed when a page asks for them.'
-          : `The portal computes the reports every ${refreshPeriod(overview.refreshIntervalSeconds)}.`}
+          : `The portal checks each reference every ${refreshPeriod(overview.refreshIntervalSeconds)}, and computes a new report when its commit changed.`}
       </p>
       <div className="table-wrap">
         <table className="signals repositories">
@@ -104,7 +104,7 @@ export function OverviewView({
               <th scope="col">{LEVELS.review.label}</th>
               <th scope="col">{LEVELS.order.label}</th>
               <th scope="col">Covered zones</th>
-              <th scope="col">Scanned</th>
+              <th scope="col">Checked</th>
             </tr>
           </thead>
           <tbody>
@@ -261,9 +261,25 @@ function RepositoryLine({
           ? '–'
           : `${numbers.format(r.zones.covered)} of ${numbers.format(r.zones.total)}`}
       </td>
-      <td className="muted">{formatDate(r.generatedAt)}</td>
+      <td className="muted">
+        {formatMoment(r.refreshedAt ?? r.generatedAt)}
+        <p className="signal-target">report of {formatDate(r.generatedAt)}</p>
+      </td>
     </tr>
   )
+}
+
+/** A date with its hour, in UTC, such as "Nov 2, 2026, 10:05 UTC". */
+function formatMoment(timestamp: string): string {
+  return `${new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'UTC',
+  }).format(new Date(timestamp))} UTC`
 }
 
 function refreshPeriod(seconds: number): string {

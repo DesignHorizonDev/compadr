@@ -15,7 +15,13 @@ export interface Place {
   report?: string
   decision?: number
   file?: string
+  /** The path of an address that names no view, such as /nowhere. */
+  unknown?: string
 }
+
+// Former or familiar names of a view, read as the view itself. The console
+// then writes the address of the view.
+const ALIASES: Record<string, ViewId> = { 'ai-credits': 'usage' }
 
 // The parameters of the query that the console owns. Others stay as they are.
 const QUERY_KEYS = ['repository', 'report', 'file'] as const
@@ -39,7 +45,9 @@ function decisionNumber(text: string | null | undefined): number | undefined {
 export function readPlace(pathname: string, search: string): Place {
   const params = new URLSearchParams(search)
   const place: Place = {}
-  const [name, number] = pathname.split('/').filter(part => part !== '')
+  const parts = pathname.split('/').filter(part => part !== '')
+  const [given, number] = parts
+  const name = given !== undefined && given in ALIASES ? ALIASES[given] : given
   if (isView(name)) {
     place.view = name
     if (name === 'decisions') place.decision = decisionNumber(number)
@@ -47,6 +55,8 @@ export function readPlace(pathname: string, search: string): Place {
     const view = params.get('view')
     if (isView(view)) place.view = view
     place.decision = decisionNumber(params.get('decision'))
+  } else {
+    place.unknown = `/${parts.join('/')}`
   }
   for (const key of QUERY_KEYS) {
     const value = params.get(key)
@@ -68,6 +78,9 @@ export function placeAddress(place: Place, search = ''): string {
     path = `/${place.view}`
     if (place.view === 'decisions' && place.decision !== undefined)
       path += `/${place.decision}`
+  } else if (place.unknown !== undefined) {
+    // The address of an unknown page stays as it was typed.
+    path = place.unknown
   }
   const params = new URLSearchParams(search)
   for (const key of [...QUERY_KEYS, ...LEGACY_KEYS]) params.delete(key)

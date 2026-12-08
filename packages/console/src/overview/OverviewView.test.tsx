@@ -91,7 +91,9 @@ describe('OverviewView', () => {
   it('lists each repository with its counts', () => {
     renderView()
     expect(
-      screen.getByText('The portal computes the reports every 5 minutes.')
+      screen.getByText(
+        'The portal checks each reference every 5 minutes, and computes a new report when its commit changed.'
+      )
     ).toBeTruthy()
     const line = screen
       .getByRole('button', { name: 'billing-api' })
@@ -99,6 +101,17 @@ describe('OverviewView', () => {
     expect(within(line).getByText('main · 4f1c2a9e')).toBeTruthy()
     expect(within(line).getByText('5 of 8')).toBeTruthy()
     expect(line.textContent).toContain('10 in force · 2 proposed')
+    // The last check comes first, then the date of the report it kept.
+    expect(line.textContent).toContain(
+      'Nov 2, 2026, 10:05 UTCreport of Nov 2, 2026'
+    )
+    const web = screen
+      .getByRole('button', { name: 'billing-web' })
+      .closest('tr')!
+    // Before its first scheduled check, a repository shows its report.
+    expect(web.textContent).toContain(
+      'Nov 1, 2026, 09:00 UTCreport of Nov 1, 2026'
+    )
     expect(screen.getByText('Last computation failed: git failed')).toBeTruthy()
     expect(
       screen.getByText('The report cannot be read: no report')
