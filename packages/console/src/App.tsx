@@ -15,6 +15,7 @@ import type { ReviewSource } from './reviews.ts'
 import type { DraftSource, DraftState } from './drafts.ts'
 import {
   DraftContext,
+  repositoryDraftActions,
   type DraftContextValue,
 } from './drafts/draft-context.tsx'
 import { useAccount } from './account/account.ts'
@@ -304,7 +305,8 @@ export function App({
 
   // The React compiler memoizes the value.
   const changed = (id: string) => (state: DraftState) => {
-    setDraftState({ id, name: draftName, value: state })
+    // A change to another repository leaves the draft on screen as it is.
+    if (id === selectedId) setDraftState({ id, name: draftName, value: state })
     setListVersion(version => version + 1)
     if (id === state.reportId) setReportVersion(version => version + 1)
     return state
@@ -344,6 +346,7 @@ export function App({
         : drafts
             .validateRules(selectedId, { ...request, draft: draftName })
             .then(changed(selectedId)),
+    ...repositoryDraftActions(drafts, draftName, changed),
     showReport: id => {
       setReportId(id)
       setOpenDecision(undefined)

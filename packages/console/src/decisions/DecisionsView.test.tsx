@@ -164,6 +164,8 @@ describe('DecisionsView', () => {
           draft,
           check: reject,
           anchor: reject,
+          init: reject,
+          actions: new Set(),
           validateRules: reject,
           accept: request => {
             sent.push(request)

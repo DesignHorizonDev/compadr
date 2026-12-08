@@ -1,11 +1,15 @@
 import { createContext, useContext, useState } from 'react'
 import { count } from '../format.ts'
-import type {
-  AcceptDecisionRequest,
-  AnchorRequest,
-  CheckRequest,
-  DraftState,
-  ValidateRulesRequest,
+import {
+  DRAFT_ACTIONS,
+  type AcceptDecisionRequest,
+  type AnchorRequest,
+  type CheckRequest,
+  type DraftActionName,
+  type DraftSource,
+  type DraftState,
+  type InitDraftRequest,
+  type ValidateRulesRequest,
 } from '../drafts.ts'
 
 /** The draft of the report on screen, and the actions that fill it. */
@@ -16,6 +20,17 @@ export interface DraftContextValue {
   anchor: (request: AnchorRequest) => Promise<DraftState>
   accept: (request: AcceptDecisionRequest) => Promise<DraftState>
   validateRules: (request: ValidateRulesRequest) => Promise<DraftState>
+  /**
+   * Writes the first record of the repository of report `reportId`, which
+   * need not be the report on screen, into the selected draft.
+   */
+  init: (reportId: string, request: InitDraftRequest) => Promise<DraftState>
+  /**
+   * The actions of correction that the pages offer: every action when the
+   * console has a draft source, none otherwise. The capabilities of the
+   * server will fill it.
+   */
+  actions: ReadonlySet<DraftActionName>
   /** Shows a report, such as the report of the draft. */
   showReport: (id: string) => void
   /** Makes the actions fill another draft of the repository, by name. */
@@ -28,8 +43,37 @@ const NO_DRAFT: DraftContextValue = {
   anchor: () => Promise.reject(new Error('The console keeps no draft')),
   accept: () => Promise.reject(new Error('The console keeps no draft')),
   validateRules: () => Promise.reject(new Error('The console keeps no draft')),
+  init: () => Promise.reject(new Error('The console keeps no draft')),
+  actions: new Set(),
   showReport: () => {},
   selectDraft: () => {},
+}
+
+/** Every action of correction, for a server that keeps drafts. */
+const EVERY_ACTION: ReadonlySet<DraftActionName> = new Set(
+  Object.keys(DRAFT_ACTIONS) as DraftActionName[]
+)
+
+/**
+ * The actions of the context that name their repository, rather than act on
+ * the report on screen, and the actions that the server accepts. `changed`
+ * records the new state of the draft.
+ */
+export function repositoryDraftActions(
+  drafts: DraftSource | undefined,
+  draftName: string | undefined,
+  changed: (reportId: string) => (state: DraftState) => DraftState
+): Pick<DraftContextValue, 'init' | 'actions'> {
+  if (drafts === undefined) {
+    return { init: NO_DRAFT.init, actions: NO_DRAFT.actions }
+  }
+  return {
+    init: (reportId, request) =>
+      drafts
+        .init(reportId, { ...request, draft: draftName })
+        .then(changed(reportId)),
+    actions: EVERY_ACTION,
+  }
 }
 
 export const DraftContext = createContext<DraftContextValue>(NO_DRAFT)
