@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  estimateCost,
   keptOutcome,
   type DraftDecisionOutcome,
   type DraftDecisionSource,
@@ -7,6 +8,7 @@ import {
   type KeptOutcome,
 } from '../assist.ts'
 import { decisionLabel, formatDate } from '../drift/signals.ts'
+import { EstimateCost, EstimateRemaining, useEstimate } from '../estimate.tsx'
 
 type State =
   | { state: 'loading' }
@@ -62,6 +64,12 @@ export function DraftDecisionCell({
   kept?: KeptDraft
 }) {
   const [shown, setShown] = useState<State>(() => initialOf(kept))
+  // A cost only matters while a person can still ask for a draft.
+  const asks = shown.state === 'none' || shown.state === 'error'
+  const estimate = useEstimate(
+    reportId,
+    asks && source.estimate ? () => source.estimate!(reportId) : undefined
+  )
 
   useEffect(() => {
     if (kept !== undefined) return
@@ -119,12 +127,18 @@ export function DraftDecisionCell({
         className="close"
         disabled={shown.state === 'asking'}
         onClick={ask}
-        aria-label={`Draft a decision from the change of ${branch}`}
+        aria-label={`Draft a decision from the change of ${branch}${estimate ? `, ${estimateCost(estimate)}` : ''}`}
       >
-        {shown.state === 'asking'
-          ? 'Asking the assist service…'
-          : 'Draft a decision from this change'}
+        {shown.state === 'asking' ? (
+          'Asking the assist service…'
+        ) : (
+          <>
+            Draft a decision from this change
+            <EstimateCost estimate={estimate} />
+          </>
+        )}
       </button>
+      <EstimateRemaining estimate={estimate} />
     </>
   )
 }

@@ -37,6 +37,7 @@ import {
   type PlainSuggestion,
 } from '@compadr/format'
 import { csrfHeaders } from './csrf.ts'
+import { count } from './format.ts'
 
 export const ASSIST_API = '/api/assist'
 export const KEPT_DRAFTS_API = `${ASSIST_API}/drafts`
@@ -169,6 +170,11 @@ export interface DraftDecisionSource {
   keptAll?(baseReportId: string): Promise<Map<string, KeptDraft> | null>
   /** The outcome kept, or a new draft. Each new draft costs. */
   draft(reportId: string): Promise<DraftDecisionOutcome>
+  /**
+   * What a draft would cost, or null when the server cannot tell. A source
+   * without it shows no cost.
+   */
+  estimate?: (reportId: string) => Promise<AssistEstimate | null>
 }
 
 export interface PlainSource {
@@ -184,6 +190,65 @@ export interface PlainSource {
   ): Promise<PlainSuggestion | null | 'excluded'>
   /** The version kept, or a new one. */
   read(reportId: string, decision: number): Promise<PlainSuggestion>
+  /**
+   * What a new version would cost, or null when the server cannot tell. A
+   * source without it shows no cost.
+   */
+  estimate?: (
+    reportId: string,
+    decision: number
+  ) => Promise<AssistEstimate | null>
+}
+
+function isEstimate(value: unknown): value is AssistEstimate {
+  if (typeof value !== 'object' || value === null) return false
+  const estimate = value as Record<string, unknown>
+  return (
+    typeof estimate.kind === 'string' &&
+    typeof estimate.credits === 'number' &&
+    Number.isInteger(estimate.credits) &&
+    estimate.credits >= 0 &&
+    typeof estimate.replay === 'boolean' &&
+    (estimate.remaining === null ||
+      (typeof estimate.remaining === 'number' &&
+        Number.isInteger(estimate.remaining)))
+  )
+}
+
+/**
+ * What a call of `kind` would cost, as the server tells it. Null when the
+ * server cannot tell, or when its answer is not an estimate: the page then
+ * shows no cost, and keeps its button.
+ */
+export async function fetchEstimate(
+  kind: EstimatedKind,
+  body: { report: string; decision?: number },
+  fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
+): Promise<AssistEstimate | null> {
+  const response = await fetch(`${ESTIMATE_API}/${kind}`, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      ...csrfHeaders(),
+    },
+    body: JSON.stringify(body),
+  }).catch(() => null)
+  if (response?.ok !== true) return null
+  const value: unknown = await response.json().catch(() => null)
+  return isEstimate(value) ? value : null
+}
+
+/** The cost that a button shows, from the values of the server only. */
+export function estimateCost(estimate: AssistEstimate): string {
+  return estimate.replay ? 'already kept' : count(estimate.credits, 'credit')
+}
+
+/** The credits left, as the server tells them, or nothing without a cap. */
+export function estimateRemaining(estimate: AssistEstimate): string | null {
+  return estimate.remaining === null
+    ? null
+    : `${count(estimate.remaining, 'credit')} left`
 }
 
 function plainOf(value: unknown, url: string): PlainSuggestion {
@@ -266,6 +331,7 @@ export function httpDraftDecisionSource(
       if (!response.ok) throw await failure(response, url)
       return (await response.json()) as DraftDecisionOutcome
     },
+    estimate: id => fetchEstimate('draft', { report: id }, fetch),
   }
 }
 
@@ -302,5 +368,7 @@ export function httpPlainSource(
       if (!response.ok) throw await failure(response, url)
       return plainOf(await response.json(), url)
     },
+    estimate: (id, decision) =>
+      fetchEstimate('plain', { report: id, decision }, fetch),
   }
 }

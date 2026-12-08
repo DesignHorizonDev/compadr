@@ -1,0 +1,148 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  ESTIMATE_API,
+  fetchEstimate,
+  type AssistEstimate,
+  type DraftDecisionSource,
+  type PlainSource,
+} from './assist.ts'
+import { PlainSection } from './decisions/PlainSection.tsx'
+import { DraftDecisionCell } from './review/DraftDecisionCell.tsx'
+
+afterEach(cleanup)
+
+const estimate = (values: Partial<AssistEstimate> = {}): AssistEstimate => ({
+  kind: 'plain',
+  credits: 2,
+  replay: false,
+  remaining: 7,
+  ...values,
+})
+
+function answering(status: number, body: unknown) {
+  const asked: { url: string; init?: RequestInit }[] = []
+  const fetch = (url: string | URL | Request, init?: RequestInit) => {
+    asked.push({ url: url as string, init })
+    return Promise.resolve(
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+  }
+  return { asked, fetch }
+}
+
+describe('fetchEstimate', () => {
+  it('posts the report and the decision, and gives the answer of the server', async () => {
+    const { asked, fetch } = answering(200, estimate())
+    expect(
+      await fetchEstimate('plain', { report: 'shop', decision: 4 }, fetch)
+    ).toEqual(estimate())
+    expect(asked[0]!.url).toBe(`${ESTIMATE_API}/plain`)
+    expect(asked[0]!.init?.method).toBe('POST')
+    expect(JSON.parse(asked[0]!.init?.body as string)).toEqual({
+      report: 'shop',
+      decision: 4,
+    })
+  })
+
+  it('gives null when the server cannot tell or answers something else', async () => {
+    expect(
+      await fetchEstimate('draft', { report: 'shop' }, answering(404, {}).fetch)
+    ).toBeNull()
+    expect(
+      await fetchEstimate(
+        'draft',
+        { report: 'shop' },
+        answering(200, { credits: 'two' }).fetch
+      )
+    ).toBeNull()
+    const failing = () => Promise.reject(new Error('offline'))
+    expect(await fetchEstimate('draft', { report: 'shop' }, failing)).toBeNull()
+  })
+})
+
+const plainSource = (
+  value: AssistEstimate | null | undefined
+): PlainSource => ({
+  available: () => Promise.resolve(true),
+  cached: () => Promise.resolve(null),
+  read: () => Promise.reject(new Error('not in this test')),
+  ...(value === undefined ? {} : { estimate: () => Promise.resolve(value) }),
+})
+
+describe('the cost of a call on its button', () => {
+  it('shows the credits and what is left, as the server gives them', async () => {
+    render(
+      <PlainSection source={plainSource(estimate())} id="shop" decision={4} />
+    )
+    expect(
+      await screen.findByRole('button', {
+        name: 'Read in plain language 2 credits',
+      })
+    ).toBeTruthy()
+    expect(screen.getByText('7 credits left')).toBeTruthy()
+  })
+
+  it('says a kept answer costs nothing new, and shows no cap when there is none', async () => {
+    render(
+      <PlainSection
+        source={plainSource(
+          estimate({ credits: 0, replay: true, remaining: null })
+        )}
+        id="shop"
+        decision={4}
+      />
+    )
+    expect(
+      await screen.findByRole('button', {
+        name: 'Read in plain language already kept',
+      })
+    ).toBeTruthy()
+    expect(screen.queryByText(/left$/)).toBeNull()
+  })
+
+  it('shows no cost when the server cannot tell', async () => {
+    const { rerender } = render(
+      <PlainSection source={plainSource(null)} id="shop" decision={4} />
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Read in plain language' })
+    ).toBeTruthy()
+    rerender(
+      <PlainSection source={plainSource(undefined)} id="other" decision={4} />
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Read in plain language' })
+    ).toBeTruthy()
+  })
+
+  it('shows the cost of a draft on the button of its branch', async () => {
+    const asked: string[] = []
+    const source: DraftDecisionSource = {
+      available: () => Promise.resolve(true),
+      cached: () => Promise.resolve(null),
+      draft: () => Promise.reject(new Error('not in this test')),
+      estimate: reportId => {
+        asked.push(reportId)
+        return Promise.resolve(estimate({ kind: 'draft', credits: 1 }))
+      },
+    }
+    render(
+      <DraftDecisionCell
+        source={source}
+        reportId="shop--feature"
+        branch="feature"
+      />
+    )
+    expect(
+      await screen.findByRole('button', {
+        name: 'Draft a decision from the change of feature, 1 credit',
+      })
+    ).toBeTruthy()
+    expect(screen.getByText('7 credits left')).toBeTruthy()
+    expect(asked).toEqual(['shop--feature'])
+  })
+})
