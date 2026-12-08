@@ -1,0 +1,221 @@
+// The routes of src/assist.ts: the versions in plain language of the
+// decisions, and the records that the assist service drafts from a branch.
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { ProposeCommandError } from '@compadr/cli/drafts'
+import { ASSIST_API, KEPT_DRAFTS_API } from '../../src/assist.ts'
+import { PlainExcludedError, PlainRequestError } from '../plain.ts'
+import {
+  DraftDecisionExcludedError,
+  DraftDecisionExistsError,
+  DraftDecisionRequestError,
+} from '../draft-decision.ts'
+import type { DraftActor } from '../drafts.ts'
+import { sameOrigin } from '../guards.ts'
+import { refused } from './drafts.ts'
+import type { ConsoleReports, ConsoleRoute } from './route.ts'
+
+/** Answers the routes of src/assist.ts. */
+async function serveAssist(
+  reports: ConsoleReports,
+  path: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+  warn: (message: string) => void,
+  actor: DraftActor | undefined
+): Promise<void> {
+  const send = (status: number, body: unknown) => {
+    response.statusCode = status
+    response.setHeader('content-type', 'application/json')
+    response.setHeader('cache-control', 'no-store')
+    response.end(JSON.stringify(body))
+  }
+  const { plain, draftDecision } = reports
+  if (plain === undefined && draftDecision === undefined) {
+    send(404, { error: 'The console does not ask the assist service' })
+    return
+  }
+  if (path === ASSIST_API) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      response.setHeader('allow', 'GET, HEAD')
+      send(405, { error: 'Method not allowed' })
+    } else {
+      send(200, {
+        plain: plain !== undefined,
+        draft: draftDecision !== undefined,
+      })
+    }
+    return
+  }
+  if (path === KEPT_DRAFTS_API) {
+    await serveKeptDrafts(draftDecision, request, response, send, warn)
+    return
+  }
+  const drafting = /^\/([^/]+)\/draft$/.exec(path.slice(ASSIST_API.length))
+  if (drafting !== null) {
+    await serveDraftDecision(
+      draftDecision,
+      drafting[1]!,
+      request,
+      response,
+      send,
+      warn,
+      actor
+    )
+    return
+  }
+  const match = /^\/([^/]+)\/plain\/(\d{1,4})$/.exec(
+    path.slice(ASSIST_API.length)
+  )
+  if (match === null || plain === undefined) {
+    send(404, { error: 'Not found' })
+    return
+  }
+  let id: string
+  try {
+    id = decodeURIComponent(match[1]!)
+  } catch {
+    send(404, { error: 'Not found' })
+    return
+  }
+  const decision = Number(match[2])
+  const asks = request.method === 'POST'
+  if (!asks && request.method !== 'GET' && request.method !== 'HEAD') {
+    response.setHeader('allow', 'GET, HEAD, POST')
+    send(405, { error: 'Method not allowed' })
+    return
+  }
+  // A new version costs: only a page of the console asks for one.
+  if (asks && !sameOrigin(request)) {
+    send(403, { error: 'The request does not come from the console' })
+    return
+  }
+  try {
+    const version = asks
+      ? await plain.read(id, decision)
+      : await plain.cached(id, decision)
+    if (version === undefined) {
+      send(404, {
+        error: asks
+          ? `No report ${id} of a repository`
+          : 'No version kept for this decision',
+      })
+    } else send(200, version)
+  } catch (error) {
+    const message = (error as Error).message
+    if (error instanceof PlainExcludedError) {
+      // The page shows no button for a record that never leaves.
+      send(403, { error: message, excluded: true })
+    } else if (error instanceof PlainRequestError) {
+      send(400, { error: message })
+    } else {
+      warn(message)
+      send(502, { error: message })
+    }
+  }
+}
+
+/** Answers what is kept for every branch of a repository, at once. */
+async function serveKeptDrafts(
+  drafting: ConsoleReports['draftDecision'],
+  request: IncomingMessage,
+  response: ServerResponse,
+  send: (status: number, body: unknown) => void,
+  warn: (message: string) => void
+): Promise<void> {
+  if (drafting?.keptAll === undefined) {
+    send(404, { error: 'The console does not draft decisions' })
+    return
+  }
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    response.setHeader('allow', 'GET, HEAD')
+    send(405, { error: 'Method not allowed' })
+    return
+  }
+  const id = new URL(request.url ?? '/', 'http://localhost').searchParams.get(
+    'report'
+  )
+  if (id === null || id === '') {
+    send(400, { error: 'The query names no report' })
+    return
+  }
+  try {
+    const branches = await drafting.keptAll(id)
+    if (branches === undefined) {
+      send(404, { error: `No report ${id} of a repository` })
+    } else send(200, { branches })
+  } catch (error) {
+    const message = (error as Error).message
+    warn(message)
+    send(502, { error: message })
+  }
+}
+
+/** Answers the draft of a decision from the change of a branch. */
+async function serveDraftDecision(
+  drafting: ConsoleReports['draftDecision'],
+  encodedId: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+  send: (status: number, body: unknown) => void,
+  warn: (message: string) => void,
+  actor: DraftActor | undefined
+): Promise<void> {
+  let id: string
+  try {
+    id = decodeURIComponent(encodedId)
+  } catch {
+    send(404, { error: 'Not found' })
+    return
+  }
+  if (drafting === undefined) {
+    send(404, { error: 'The console does not draft decisions' })
+    return
+  }
+  const asks = request.method === 'POST'
+  if (!asks && request.method !== 'GET' && request.method !== 'HEAD') {
+    response.setHeader('allow', 'GET, HEAD, POST')
+    send(405, { error: 'Method not allowed' })
+    return
+  }
+  // A new draft costs: only a page of the console asks for one.
+  if (asks && !sameOrigin(request)) {
+    send(403, { error: 'The request does not come from the console' })
+    return
+  }
+  try {
+    const outcome = asks
+      ? await drafting.draft(id, actor)
+      : await drafting.cached(id)
+    if (outcome === undefined) {
+      send(404, {
+        error: asks
+          ? `No branch ahead of the reference for the report ${id}`
+          : 'No draft kept for this change',
+      })
+    } else send(200, outcome)
+  } catch (error) {
+    const message = (error as Error).message
+    if (error instanceof DraftDecisionExcludedError) {
+      // The page shows no button for a change that never leaves.
+      send(403, { error: message, excluded: true })
+    } else if (error instanceof DraftDecisionExistsError) {
+      // Nor for a branch whose draft waits for review.
+      send(409, { error: message })
+    } else if (
+      error instanceof DraftDecisionRequestError ||
+      error instanceof ProposeCommandError ||
+      refused(error)
+    ) {
+      send(400, { error: message })
+    } else {
+      warn(message)
+      send(502, { error: message })
+    }
+  }
+}
+
+export const assistRoute: ConsoleRoute = {
+  path: ASSIST_API,
+  handle: ({ reports, path, request, response, warn, actor }) =>
+    serveAssist(reports, path, request, response, warn, actor()),
+}
