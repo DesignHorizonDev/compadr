@@ -2,6 +2,10 @@ import { useEffect, useId, useState } from 'react'
 import { parseNextSteps, type NextStepList } from '@compadr/format'
 import type { PortalOverview, RepositoryOverview } from '../portal.ts'
 import { Button, Card, StatusPill } from '../ui/index.ts'
+import {
+  FirstRecordButton,
+  type FirstRecordAction,
+} from './FirstRecordButton.tsx'
 import { fetchNextSteps } from './next-steps.ts'
 import {
   nextStepTexts,
@@ -55,6 +59,11 @@ export interface NextStepsSectionProps {
   loadSteps?: (reportId: string) => Promise<NextStepList | null>
   /** Opens a view of a repository, on a decision when the step names one. */
   onAction: (reportId: string, action: StepAction) => void
+  /**
+   * Writes the first record in a draft, or undefined when the server does
+   * not accept it. The step of a first record then shows no button for it.
+   */
+  firstRecord?: FirstRecordAction
 }
 
 /**
@@ -66,6 +75,7 @@ export function NextStepsSection({
   overview,
   loadSteps = readSteps,
   onAction,
+  firstRecord,
 }: NextStepsSectionProps) {
   // The steps read for one overview. A new overview, after a new report,
   // reads them again, and shows them as loading until then.
@@ -109,6 +119,8 @@ export function NextStepsSection({
       {overview.repositories.map(r => (
         <Card key={r.reportId} title={r.name}>
           <RepositorySteps
+            reportId={r.reportId}
+            firstRecord={firstRecord}
             name={r.name}
             state={
               stepsInOverview(r) ?? steps[r.reportId] ?? { state: 'loading' }
@@ -130,10 +142,14 @@ export function NextStepsSection({
 }
 
 function RepositorySteps({
+  reportId,
+  firstRecord,
   name,
   state,
   onAction,
 }: {
+  reportId: string
+  firstRecord: FirstRecordAction | undefined
   name: string
   state: StepsState
   onAction: (action: StepAction) => void
@@ -167,6 +183,18 @@ function RepositorySteps({
             </div>
           ) : (
             <StepBody step={step} onAction={onAction} />
+          )}
+          {step.firstRecord && firstRecord && (
+            <>
+              {' '}
+              <FirstRecordButton
+                reportId={reportId}
+                action={firstRecord}
+                onWritten={() =>
+                  onAction({ view: 'draft', label: 'Open the draft' })
+                }
+              />
+            </>
           )}
         </li>
       ))}
