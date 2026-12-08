@@ -30,10 +30,23 @@ export interface ReportSummary {
 
 export interface ReportList {
   reports: ReportSummary[]
+  /**
+   * The repositories whose report the server could not compute, by report
+   * identifier. The reason stays in the log of the server.
+   */
+  unreadable?: string[]
+  /**
+   * The reports of the followed references of the repositories, by
+   * identifier: the other reports are those of drafts or branches. Without
+   * it, every listed report is the report of a repository.
+   */
+  repositories?: string[]
 }
 
 export interface ReportSource {
   list(): Promise<ReportSummary[]>
+  /** The list with the repositories that the server could not read. */
+  listing?(): Promise<Required<ReportList>>
   get(id: string): Promise<DriftReport>
   /** The findings of a semantic check on the report, or null when there are none. */
   findings?(id: string): Promise<SemanticFindings | null>
@@ -81,11 +94,20 @@ export function httpReportSource(
     return response.json()
   }
 
+  async function listing(): Promise<Required<ReportList>> {
+    const body = (await getJson(REPORTS_API)) as ReportList
+    return {
+      reports: body.reports,
+      unreadable: body.unreadable ?? [],
+      repositories: body.repositories ?? body.reports.map(r => r.id),
+    }
+  }
+
   return {
     async list() {
-      const body = (await getJson(REPORTS_API)) as ReportList
-      return body.reports
+      return (await listing()).reports
     },
+    listing,
     async get(id) {
       return DriftReportSchema.parse(
         await getJson(`${REPORTS_API}/${encodeURIComponent(id)}`)

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import logoUrl from '@compadr/tokens/logo-light.svg'
 import type { DriftReport } from '@compadr/format'
 import {
@@ -26,6 +26,7 @@ import {
   type ViewContext,
 } from './view-content.tsx'
 import { withRetry } from './retry.ts'
+import { withLocalOverview } from './local-overview.ts'
 import { AccountSummary } from './account/AccountSummary.tsx'
 import {
   SIGNED_OUT_PATH,
@@ -123,6 +124,16 @@ export function App({
   const [unknownPath, setUnknownPath] = useState(initialPlace.unknown)
   const unknown = chosenView === undefined ? unknownPath : undefined
   const [overview, setOverview] = useState<PortalOverview | null>(null)
+  // Whether the server said that it is not a portal: its overview then comes
+  // from the reports that it serves. Undefined until the server answers.
+  const [notPortal, setNotPortal] = useState<boolean>()
+  const localOverview = useMemo(
+    () =>
+      portal !== undefined && notPortal === true
+        ? withLocalOverview(portal, source)
+        : undefined,
+    [portal, notPortal, source]
+  )
   const [me, setMe] = useState<Me | null>(null)
   const [signOutFailure, setSignOutFailure] = useState<string>()
   // The plan and the credits are read again each time the Account view
@@ -210,8 +221,12 @@ export function App({
       () => portal.overview(),
       () => active
     ).then(
-      value => active && setOverview(value),
-      () => {}
+      value => {
+        if (!active) return
+        setOverview(value)
+        setNotPortal(value === null)
+      },
+      () => active && setNotPortal(false)
     )
     return () => {
       active = false
@@ -381,6 +396,8 @@ export function App({
     drafting: draftingReady ? drafting : undefined,
     portal,
     overview,
+    localOverview,
+    overviewPending: portal !== undefined && notPortal === undefined,
     me,
     account,
     signOut,

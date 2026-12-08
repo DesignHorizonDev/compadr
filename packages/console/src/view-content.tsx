@@ -14,6 +14,7 @@ import { FeaturesView } from './features/FeaturesView.tsx'
 import { FilesView } from './files/FilesView.tsx'
 import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
 import { GitHubAppPanel } from './integrations/GitHubAppPanel.tsx'
+import { LoadOverview } from './LoadOverview.tsx'
 import { OverviewView } from './overview/OverviewView.tsx'
 import { PeopleView } from './people/PeopleView.tsx'
 import type { Me, PortalOverview, PortalSource } from './portal.ts'
@@ -45,6 +46,13 @@ export interface ViewContext {
   drafting: DraftDecisionSource | undefined
   portal: PortalSource | undefined
   overview: PortalOverview | null
+  /**
+   * A console without portal: the source of the portal, with the overview
+   * read from the reports that the console serves.
+   */
+  localOverview: PortalSource | undefined
+  /** Whether the server has not yet said if it is a portal. */
+  overviewPending: boolean
   me: Me | null
   account: AccountState
   signOut: () => void
@@ -77,10 +85,18 @@ const NEEDS = {
     c.report?.state === 'ready'
       ? { report: c.report.value, reportId: c.selectedId }
       : undefined,
-  overview: (c: ViewContext) =>
+  overview: (
+    c: ViewContext
+  ):
+    | { portal: PortalSource | undefined; overview: PortalOverview | null }
+    | undefined =>
     c.portal && c.overview
       ? { portal: c.portal, overview: c.overview }
-      : undefined,
+      : c.localOverview
+        ? { portal: c.localOverview, overview: null }
+        : c.overviewPending
+          ? { portal: undefined, overview: null }
+          : undefined,
   member: (c: ViewContext) =>
     c.portal && c.me ? { portal: c.portal, me: c.me } : undefined,
   admin: (c: ViewContext) =>
@@ -105,20 +121,32 @@ function content<N extends ViewNeed>(
 
 /** The content of the views. A view without an entry has no page yet. */
 export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
-  overview: content('overview', (c, { portal, overview }) => (
-    <OverviewView
-      overview={overview}
-      portal={portal}
-      onOpenRepository={id => {
-        c.openReport(id)
-        c.go('drift', { decision: undefined })
-      }}
-      onOpenDecision={(id, number) => {
-        c.openReport(id)
-        c.go('decisions', { decision: number })
-      }}
-    />
-  )),
+  overview: content('overview', (c, { portal, overview }) => {
+    // Until the server says whether it is a portal, the view waits.
+    if (portal === undefined) {
+      return <p className="muted">Reading the overview…</p>
+    }
+    const view = (value: PortalOverview) => (
+      <OverviewView
+        overview={value}
+        portal={portal}
+        onOpenRepository={id => {
+          c.openReport(id)
+          c.go('drift', { decision: undefined })
+        }}
+        onOpenDecision={(id, number) => {
+          c.openReport(id)
+          c.go('decisions', { decision: number })
+        }}
+      />
+    )
+    // A console without portal reads its overview when the view opens.
+    return overview ? (
+      view(overview)
+    ) : (
+      <LoadOverview portal={portal}>{view}</LoadOverview>
+    )
+  }),
   account: content('member', (c, { portal, me }) => (
     <AccountView
       portal={portal}

@@ -1,0 +1,209 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
+import { Button } from './Button.tsx'
+import { DataTable, type DataColumn } from './DataTable.tsx'
+
+interface Decision {
+  number: number
+  title: string
+  status: string
+}
+
+const ROWS: Decision[] = [
+  { number: 2, title: 'Use Postgres', status: 'Accepted' },
+  { number: 10, title: 'Cache the reports', status: 'Proposed' },
+  { number: 1, title: 'Record decisions', status: 'Accepted' },
+]
+
+const COLUMNS: DataColumn<Decision>[] = [
+  { id: 'number', header: 'Number', value: d => d.number, align: 'end' },
+  { id: 'title', header: 'Title', value: d => d.title, hideable: false },
+  { id: 'status', header: 'Status', value: d => d.status, filter: true },
+]
+
+function titles(): string[] {
+  const table = screen.getByRole('table', { name: 'Decisions' })
+  return within(table)
+    .getAllByRole('row')
+    .slice(1)
+    .map(row => within(row).getAllByRole('cell').at(-2)?.textContent ?? '')
+}
+
+describe('DataTable', () => {
+  afterEach(cleanup)
+
+  it('sorts by a column, numbers as numbers, and says the order', () => {
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        initialSort={{ id: 'number' }}
+      />
+    )
+    expect(titles()).toEqual([
+      'Record decisions',
+      'Use Postgres',
+      'Cache the reports',
+    ])
+    const header = screen.getByRole('columnheader', { name: /Number/ })
+    expect(header.getAttribute('aria-sort')).toBe('ascending')
+    fireEvent.click(within(header).getByRole('button'))
+    expect(header.getAttribute('aria-sort')).toBe('descending')
+    expect(titles()[0]).toBe('Cache the reports')
+  })
+
+  it('searches every column and filters one column by its values', () => {
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        search="Search the decisions"
+      />
+    )
+    fireEvent.change(screen.getByLabelText('Search the decisions'), {
+      target: { value: 'postgres' },
+    })
+    expect(titles()).toEqual(['Use Postgres'])
+    fireEvent.change(screen.getByLabelText('Search the decisions'), {
+      target: { value: '' },
+    })
+    fireEvent.change(screen.getByLabelText('Filter by status'), {
+      target: { value: 'Proposed' },
+    })
+    expect(titles()).toEqual(['Cache the reports'])
+  })
+
+  it('shows its empty message when no row matches', () => {
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        search="Search"
+        empty="No decision matches the search."
+      />
+    )
+    fireEvent.change(screen.getByLabelText('Search'), {
+      target: { value: 'nothing like it' },
+    })
+    expect(screen.getByText('No decision matches the search.')).toBeTruthy()
+  })
+
+  it('splits the rows into pages', () => {
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        pageSize={2}
+        initialSort={{ id: 'number' }}
+      />
+    )
+    const pages = screen.getByRole('navigation', { name: 'Pages of Decisions' })
+    expect(pages.textContent).toContain('1–2 of 3')
+    fireEvent.click(within(pages).getByRole('button', { name: 'Next' }))
+    expect(titles()).toEqual(['Cache the reports'])
+    expect(pages.textContent).toContain('3–3 of 3')
+  })
+
+  it('shows every row on one page without a page size, as rows arrive', () => {
+    const table = (rows: Decision[]) => (
+      <DataTable
+        label="Decisions"
+        rows={rows}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        initialSort={{ id: 'number' }}
+      />
+    )
+    const { rerender } = render(table([]))
+    rerender(table(ROWS))
+    expect(titles()).toEqual([
+      'Record decisions',
+      'Use Postgres',
+      'Cache the reports',
+    ])
+  })
+
+  it('gives its actions the selected rows that it shows, and no other', () => {
+    const acted: string[][] = []
+    const table = (rows: Decision[]) => (
+      <DataTable
+        label="Decisions"
+        rows={rows}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        selectionActions={ids => (
+          <Button onClick={() => acted.push(ids)}>Mark as checked</Button>
+        )}
+      />
+    )
+    const { rerender } = render(table(ROWS))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select 2' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select 10' }))
+    // A filter hides the proposed decision: it leaves the selection.
+    fireEvent.change(screen.getByLabelText('Filter by status'), {
+      target: { value: 'Accepted' },
+    })
+    expect(screen.getByRole('status').textContent).toContain('1 selected')
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as checked' }))
+    expect(acted).toEqual([['2']])
+    // A row gone from the rows leaves it too.
+    rerender(table(ROWS.filter(d => d.number !== 2)))
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('hides a column that the person unticks, but not a fixed one', () => {
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+      />
+    )
+    expect(screen.queryByRole('checkbox', { name: 'Title' })).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Status' }))
+    expect(screen.queryByRole('columnheader', { name: /Status/ })).toBeNull()
+  })
+
+  it('gives the selected rows to its actions, then clears them', () => {
+    const acted: string[][] = []
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        selectionActions={(ids, clear) => (
+          <Button
+            onClick={() => {
+              acted.push(ids)
+              clear()
+            }}
+          >
+            Mark as checked
+          </Button>
+        )}
+      />
+    )
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select 2' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select 10' }))
+    expect(screen.getByRole('status').textContent).toContain('2 selected')
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as checked' }))
+    expect(acted).toEqual([['2', '10']])
+    expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBeNull()
+  })
+})

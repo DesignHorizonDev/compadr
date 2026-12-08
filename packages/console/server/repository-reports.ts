@@ -103,9 +103,14 @@ export interface RepositoryReports extends ReportFolder {
   warm(): void
   /**
    * The branches that propose decisions, and those that change the code
-   * without proposing one, in every repository.
+   * without proposing one, in every repository. With `repositoryId`, the
+   * branches of that repository only: the branches of the others stay as
+   * the last list found them, so that a host can keep one list per
+   * repository.
    */
-  reviews(): Promise<Required<ReviewList> & { problems: string[] }>
+  reviews(
+    repositoryId?: string
+  ): Promise<Required<ReviewList> & { problems: string[] }>
   /**
    * A branch of a branch report, compared with the reference, when it is
    * still ahead of it. Undefined for another report.
@@ -252,7 +257,9 @@ export function repositoryReports(
   const unknown = new Set<string>()
 
   async function reviews(
-    only?: (typeof repositories)[number]
+    only?: (typeof repositories)[number],
+    // A lookup of one report needs the branches, not their pull request.
+    withPullRequests = only === undefined
   ): Promise<Required<ReviewList> & { problems: string[] }> {
     unknown.clear()
     const found: ReviewSummary[] = []
@@ -268,8 +275,7 @@ export function repositoryReports(
           o.adrDir ?? (await repository.cache.get()).repository.adrDir
         const [branches, pullRequests] = await Promise.all([
           findReviews(o.repository, adrDir, base),
-          // A lookup of one report needs the branches, not their pull request.
-          only === undefined
+          withPullRequests
             ? (sources.pullRequests?.(o.repository) ?? Promise.resolve([]))
             : Promise.resolve([]),
         ])
@@ -324,11 +330,15 @@ export function repositoryReports(
     async list() {
       const reports: ReportList['reports'] = []
       const problems: string[] = []
+      const unreadable: string[] = []
+      const followed: string[] = []
       for (const { id, cache } of repositories) {
         try {
           reports.push(summarize(id, await cache.get()))
+          followed.push(id)
         } catch (error) {
           problems.push(`${id}: ${(error as Error).message}`)
+          unreadable.push(id)
         }
       }
       // The draft of a repository follows it, under the same name.
@@ -339,10 +349,20 @@ export function repositoryReports(
       } catch (error) {
         problems.push(`drafts: ${(error as Error).message}`)
       }
-      return { reports, problems }
+      return { reports, problems, unreadable, repositories: followed }
     },
     drafts,
-    reviews: () => reviews(),
+    reviews: repositoryId => {
+      if (repositoryId === undefined) return reviews()
+      const repository = repositories.find(r => r.id === repositoryId)
+      return repository === undefined
+        ? Promise.resolve({
+            reviews: [],
+            changes: [],
+            problems: [`${repositoryId}: no repository with this identifier`],
+          })
+        : reviews(repository, true)
+    },
     async branchSource(id) {
       // The report first: it looks the branch up when no list did yet.
       const report = await this.get(id)

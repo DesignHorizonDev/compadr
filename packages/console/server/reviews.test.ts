@@ -3,7 +3,11 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { ghCommandEnvironment, openPullRequests } from './pull-requests.ts'
+import {
+  ghCommandEnvironment,
+  listOpenPullRequests,
+  openPullRequests,
+} from './pull-requests.ts'
 import { repositoryReports } from './repository-reports.ts'
 import { branchesOf, findReviews } from './reviews.ts'
 
@@ -154,8 +158,9 @@ describe('the reviews of the console server', () => {
     })
     expect(await reports.branchSource(review.baseReportId)).toBeUndefined()
     // The list of reports keeps the followed reference only.
-    const { reports: listed } = await reports.list()
+    const { reports: listed, repositories } = await reports.list()
     expect(listed.map(r => r.repository.ref)).toEqual(['main'])
+    expect(repositories).toEqual([review.baseReportId])
   })
 
   it('finds the report of a branch before the list of reviews', async () => {
@@ -193,6 +198,66 @@ describe('the reviews of the console server', () => {
   })
 })
 
+describe('the reviews of one repository', () => {
+  const twice = () =>
+    repositoryReports(
+      [
+        { repository: fixture.path, ref: 'main', generatorVersion: '0.0.0' },
+        { repository: fixture.path, ref: 'main', generatorVersion: '0.0.0' },
+      ],
+      {
+        ids: ['one', 'two'],
+        pullRequests: () =>
+          Promise.resolve([
+            {
+              number: 12,
+              title: 'Reply-to of team mails',
+              url: 'https://github.com/o/r/pull/12',
+              draft: false,
+              branch: 'feat/reply-to',
+            },
+          ]),
+      }
+    )
+
+  it('lists the branches of every repository without an identifier', async () => {
+    const { reviews, problems } = await twice().reviews()
+    expect(problems).toEqual([])
+    expect(new Set(reviews.map(r => r.baseReportId))).toEqual(
+      new Set(['one', 'two'])
+    )
+  })
+
+  it('lists the branches of one repository, and keeps those of the others', async () => {
+    const reports = twice()
+    const one = await reports.reviews('one')
+    expect(one.problems).toEqual([])
+    expect(new Set(one.reviews.map(r => r.baseReportId))).toEqual(
+      new Set(['one'])
+    )
+    expect(
+      one.reviews.find(r => r.branch === 'feat/reply-to')?.pullRequest?.number
+    ).toBe(12)
+    const branch = one.changes[0]!.reportId
+    const two = await reports.reviews('two')
+    expect(new Set(two.changes.map(r => r.baseReportId))).toEqual(
+      new Set(['two'])
+    )
+    // The list of the second repository leaves the branches of the first.
+    expect(await reports.branchSource(branch)).toMatchObject({
+      branch: 'fix/code',
+    })
+  })
+
+  it('names an unknown repository as a problem', async () => {
+    expect(await twice().reviews('three')).toEqual({
+      reviews: [],
+      changes: [],
+      problems: ['three: no repository with this identifier'],
+    })
+  })
+})
+
 describe('openPullRequests', () => {
   it('reads the open pull requests that gh lists', async () => {
     const prs = await openPullRequests('/repo', (_repository, args) => {
@@ -220,6 +285,31 @@ describe('openPullRequests', () => {
         throw new Error('no gh')
       })
     ).resolves.toEqual([])
+  })
+})
+
+describe('listOpenPullRequests', () => {
+  it('tells a failure of gh from a repository without pull requests', async () => {
+    expect(
+      await listOpenPullRequests('/repo', () => Promise.resolve('[]'))
+    ).toEqual({ ok: true, pullRequests: [] })
+    const warned: string[] = []
+    expect(
+      await listOpenPullRequests(
+        '/repo',
+        () => Promise.reject(new Error('/usr/local/bin/gh: no gh')),
+        message => warned.push(message)
+      )
+    ).toEqual({
+      ok: false,
+      problem: 'gh could not list the open pull requests',
+    })
+    // The page never sees a local path: the server log does.
+    expect(warned).toEqual(['gh pr list failed: /usr/local/bin/gh: no gh'])
+    const unreadable = await listOpenPullRequests('/repo', () =>
+      Promise.resolve('not json')
+    )
+    expect(unreadable.ok).toBe(false)
   })
 })
 
