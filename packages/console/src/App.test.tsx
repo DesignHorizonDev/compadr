@@ -1,4 +1,4 @@
-import type { DriftReport } from '@compadr/format'
+import type { DriftReport, PlainSuggestion } from '@compadr/format'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -433,6 +433,64 @@ describe('person signed in to a portal', () => {
     await user.click(await screen.findByRole('button', { name: 'Sign out' }))
     expect(signOut).toHaveBeenCalled()
     expect(await screen.findByText('down')).toBeTruthy()
+  })
+
+  it('reads the credits again once a request to the assist service ends', async () => {
+    const user = userEvent.setup()
+    let current = {
+      month: '2026-12',
+      included: 50,
+      cap: 150,
+      capSet: false,
+      used: 12,
+      byKind: {},
+      byRepository: {},
+      packBalance: 100,
+    }
+    const suggestion: PlainSuggestion = {
+      kind: 'plain',
+      schemaVersion: 1,
+      status: 'suggested',
+      provenance: {
+        model: 'compadr-assist-1',
+        promptVersion: 'plain-2',
+        inputHash: 'd'.repeat(64),
+        createdAt: '2026-12-08T10:00:00Z',
+      },
+      summary: 'Storage goes to one place.',
+    }
+    const plain: PlainSource = {
+      available: () => Promise.resolve(true),
+      cached: () => Promise.resolve(null),
+      read: () => {
+        current = { ...current, used: current.used + 2 }
+        return Promise.resolve(suggestion)
+      },
+    }
+    render(
+      <App
+        source={memorySource({ cited: makeCitedReport() })}
+        plain={plain}
+        portal={fakePortal({
+          me: () =>
+            Promise.resolve({
+              login: 'boss',
+              name: 'Boss',
+              role: 'admin',
+              signsIn: true,
+            }),
+          usage: () => Promise.resolve(current),
+        })}
+      />
+    )
+    expect(await screen.findByText('12 of 150')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Decisions' }))
+    await user.click(await screen.findByRole('button', { name: /Storage/ }))
+    await user.click(
+      await screen.findByRole('button', { name: /^Read in plain language/ })
+    )
+    expect(await screen.findByText('Storage goes to one place.')).toBeTruthy()
+    expect(await screen.findByText('14 of 150')).toBeTruthy()
   })
 
   it('counts the sidebar credits against the cap that an administrator sets', async () => {
