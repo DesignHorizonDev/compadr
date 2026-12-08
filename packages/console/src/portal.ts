@@ -19,9 +19,12 @@ export interface RepositoryOverview {
   signals: Record<DriftLevel, number>
   /** Zones of code with a strong or partial coverage, or null without zones. */
   zones: { total: number; covered: number } | null
-  /** Last scheduled computation, or null before the first one. */
+  /**
+   * Last scheduled check of the reference, or null before the first one. A
+   * check computes a new report only when the commit of the reference changed.
+   */
   refreshedAt: string | null
-  /** Why the last scheduled computation failed, or null. */
+  /** Why the last scheduled check failed, or null. */
   refreshError: string | null
 }
 
@@ -29,7 +32,7 @@ export interface PortalOverview {
   repositories: RepositoryOverview[]
   /** Repositories whose report could not be read. */
   problems: { reportId: string; message: string }[]
-  /** Seconds between two scheduled computations, or 0 when none runs. */
+  /** Seconds between two scheduled checks, or 0 when none runs. */
   refreshIntervalSeconds: number
   /**
    * Repositories that the hosted service does not serve because of a quota.
@@ -220,6 +223,19 @@ export interface UsageInfo {
    * assist service counts no packs.
    */
   packBalance?: number
+  /**
+   * The credits of the month by GitHub login, the largest first, for the
+   * administrators. The line with `login: null` holds the calls that named
+   * no person, such as those of a CI token. Absent when the service does not
+   * count by login. The console reads it with `readByLogin`.
+   */
+  byLogin?: LoginCredits[]
+}
+
+/** The credits that the calls of one person used, or of no person. */
+export interface LoginCredits {
+  login: string | null
+  credits: number
 }
 
 /** The invitations of a customer of the hosted service, for its administrators. */

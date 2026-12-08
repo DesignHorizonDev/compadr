@@ -55,9 +55,11 @@ describe('AccountView', () => {
     expect(screen.getByText('Administrator')).toBeTruthy()
     expect(screen.getByText('Pro trial')).toBeTruthy()
     expect(screen.getByText('Until Dec 31, 2026')).toBeTruthy()
-    expect(screen.getByText('12 of 100 included')).toBeTruthy()
+    expect(screen.getByText('12 of 150')).toBeTruthy()
     expect(
-      screen.getByText('An administrator set the cap at 150 credits.')
+      screen.getByText(
+        'The license includes 100 credits each month. An administrator set the cap at 150 credits.'
+      )
     ).toBeTruthy()
     expect(
       screen.getByRole('link', { name: 'Billing' }).getAttribute('href')

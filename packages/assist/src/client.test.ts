@@ -447,6 +447,44 @@ describe('httpAssistUsage', () => {
     expect(await without.usage()).not.toHaveProperty('outcomes')
   })
 
+  it('keeps the credits by login when the service gives them', async () => {
+    const byLogin = httpAssistUsage({
+      url: 'https://assist.test',
+      token: 'secret',
+      fetch: fetchAnswering(
+        200,
+        JSON.stringify({
+          ...usage,
+          byLogin: [
+            { login: 'ann', credits: 9 },
+            { login: 'bad login', credits: 4 },
+            { login: 'bob', credits: -1 },
+            null,
+            { login: 'cid-2', credits: 3 },
+            { login: 'dan_acme', credits: 3 },
+            { login: 'eve\u001b[31m', credits: 1 },
+            { login: null, credits: 2 },
+          ],
+        })
+      ),
+    })
+    expect(await byLogin.usage()).toEqual({
+      ...usage,
+      byLogin: [
+        { login: 'ann', credits: 9 },
+        { login: 'cid-2', credits: 3 },
+        { login: 'dan_acme', credits: 3 },
+        { login: null, credits: 2 },
+      ],
+    })
+    const without = httpAssistUsage({
+      url: 'https://assist.test',
+      token: 'secret',
+      fetch: fetchAnswering(200, JSON.stringify({ ...usage, byLogin: {} })),
+    })
+    expect(await without.usage()).not.toHaveProperty('byLogin')
+  })
+
   it('keeps the credits of the packs when the service gives them', async () => {
     const withPacks = httpAssistUsage({
       url: 'https://assist.test',

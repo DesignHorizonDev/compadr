@@ -41,6 +41,10 @@ const USAGE = {
   byKind: { check: 12 },
   byRepository: { billing: 12 },
   packBalance: 5,
+  byLogin: [
+    { login: 'ann', credits: 10 },
+    { login: null, credits: 2 },
+  ],
 }
 
 /**

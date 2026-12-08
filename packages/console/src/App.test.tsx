@@ -384,6 +384,47 @@ describe('person signed in to a portal', () => {
     expect(await screen.findByText('down')).toBeTruthy()
   })
 
+  it('counts the sidebar credits against the cap that an administrator sets', async () => {
+    const user = userEvent.setup()
+    let current = {
+      month: '2026-12',
+      included: 50,
+      cap: 150,
+      capSet: false,
+      used: 12,
+      byKind: {},
+      byRepository: {},
+      packBalance: 100,
+    }
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          me: () =>
+            Promise.resolve({
+              login: 'boss',
+              name: 'Boss',
+              role: 'admin',
+              signsIn: true,
+            }),
+          usage: () => Promise.resolve(current),
+          setUsageCap: cap => {
+            current = { ...current, cap: cap ?? 150, capSet: cap !== null }
+            return Promise.resolve(current)
+          },
+        })}
+      />
+    )
+    expect(await screen.findByText('12 of 150')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'AI credits' }))
+    const field = await screen.findByLabelText('Cap of the month')
+    await user.clear(field)
+    await user.type(field, '20')
+    await user.click(screen.getByRole('button', { name: 'Set the cap' }))
+    expect(await screen.findByText('12 of 20')).toBeTruthy()
+    expect(screen.queryByText('12 of 150')).toBeNull()
+  })
+
   it('shows the plan and the credits, and opens the Account view', async () => {
     const user = userEvent.setup()
     render(
@@ -424,7 +465,9 @@ describe('person signed in to a portal', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Account' })
     ).toBeTruthy()
-    expect(await screen.findByText('12 of 100 included')).toBeTruthy()
+    expect(
+      await screen.findByText(/The license includes 100 credits each month/)
+    ).toBeTruthy()
     expect(
       screen.getByRole('link', { name: 'Billing' }).getAttribute('href')
     ).toBe('/billing')
@@ -519,6 +562,17 @@ describe('a link to a view', () => {
     }
   })
 
+  it('says that the first computation of a repository can take minutes', () => {
+    const pending: ReportSource = {
+      list: () => new Promise(() => {}),
+      get: () => new Promise(() => {}),
+    }
+    render(<App source={pending} />)
+    expect(screen.getByRole('status').textContent).toBe(
+      'Loading the reports… The first computation of a repository can take a few minutes.'
+    )
+  })
+
   it('gives each chosen view its path', async () => {
     window.history.pushState({}, '', '/')
     try {
@@ -551,6 +605,32 @@ describe('a link to a view', () => {
         await screen.findByRole('heading', { level: 1, name: 'Drift' })
       ).toBeTruthy()
       expect(window.location.pathname).toBe('/')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('shows a page of its own for an address that names no view', async () => {
+    window.history.pushState({}, '', '/no-such-page?repository=billing-api')
+    try {
+      render(<App source={memorySource(REPORTS)} />)
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' })
+      expect(screen.getByRole('alert').textContent).toContain('/no-such-page')
+      expect(window.location.pathname).toBe('/no-such-page')
+      await userEvent.click(screen.getByRole('button', { name: 'Open Drift' }))
+      await screen.findByRole('heading', { level: 1, name: 'Drift' })
+      expect(window.location.pathname).toBe('/drift')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('reads a former name of a view and writes the address of the view', async () => {
+    window.history.pushState({}, '', '/ai-credits')
+    try {
+      render(<App source={memorySource(REPORTS)} />)
+      await screen.findByRole('heading', { level: 1, name: 'AI credits' })
+      expect(window.location.pathname).toBe('/usage')
     } finally {
       window.history.pushState({}, '', '/')
     }

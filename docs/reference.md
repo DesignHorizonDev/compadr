@@ -547,9 +547,9 @@ In each group, the decisions linked to the file itself come before those that re
 
 The console shows the same answer in its Files view. The view lists the paths that a record or a citation links to a decision, with a search. A path opens the decisions of the file, and a decision opens its page in the Decisions view. That page shows the status, the feature and the relations of the decision, then three parts:
 
+- the text of its `Decision` section, where a rule that a later decision replaces is struck through;
 - the code links of the record, each with the date of its citation and its drift state;
-- the files that cite the decision;
-- the text of its `Decision` section, where a rule that a later decision replaces is struck through.
+- the files that cite the decision.
 
 ## Coverage of the code
 
@@ -641,6 +641,8 @@ compadr assist accept path/to/repo --decision 53
 - Outcome signal. When the assist service records outcomes, the server of the console tells it what became of a suggestion, without any of its text. An outcome names the suggestion by the hash of its request (`provenance.inputHash`), its kind, an optional item such as `finding:2`, and `shown`, `followed` or `dismissed`. It goes to `POST <url>/v1/outcome`, with the same address and token as the requests. `compadr-console` sends `shown` when a person reads a new plain version or gets a new draft. A server that publishes the drafts itself also sends `followed` when a person publishes a drafted record, and `dismissed` when the draft disappears without a publication. The console of the command line sends `shown` only: its drafts are published by `compadr draft publish`, so it cannot tell a draft published and then discarded from a draft set aside. A failure to send an outcome never stops a page. A service that records no outcome answers 404, and the client takes it as nothing to do.
 - The usage that the service gives may hold `outcomes`, the setting of the signal for the account. The page of the AI credits then shows the box "Send the outcome of each suggestion", which an administrator clears to turn the signal off (`PUT <url>/v1/usage/outcomes`). A service that records no outcome gives no setting, and the page shows no box.
 - The usage that the service gives may also hold `packBalance`, the credits that the prepaid packs of the account hold now. The page of the AI credits then shows this balance. Each call takes its credits from the included volume of the month first, then from the packs, up to the cap. A service that counts no packs gives no balance, and the page says nothing about packs.
+- The `cap` of the usage is the cap in force, and it already counts the packs. Without a cap set by an administrator, a portal with 50 credits included and a pack of 100 has a cap of 150 credits. The page of the AI credits, the Account view and the sidebar all count the credits used against this cap, as "12 of 150".
+- For an administrator, the usage may also hold `byLogin`, the credits of the month by GitHub login: a list of `{ "login": string | null, "credits": number }`, the largest first. The line with `login: null` comes last and holds the calls that named no person, such as those of a CI token or of the pages of the portal. The page of the AI credits then shows the table "By person", where this line reads "No GitHub account (CI tokens and portal pages)". A service that does not count by login gives no list, and the page shows no table. `compadr credits --json` keeps the list in its answer. The console and the command leave out an entry whose login is not a GitHub login (letters, digits, hyphens and underscores) or whose count is not a whole number.
 
 ## Rules in force
 

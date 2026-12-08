@@ -213,7 +213,7 @@ describe('the drafts of a repository', () => {
         (_, element) =>
           element?.tagName === 'P' &&
           element.textContent ===
-            'The actions of the pages fill the draft release.'
+            'A draft gathers the corrections made in the pages, such as “Mark as checked”, as commits. One pull request then publishes them together. The corrections go to the draft release.'
       )
     ).toBeTruthy()
     expect(asked).toContain('release')

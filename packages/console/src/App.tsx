@@ -54,6 +54,8 @@ export interface AppProps {
   drafting?: DraftDecisionSource
 }
 
+const NOT_FOUND = 'Page not found'
+
 // Without a review source, the Reviews view explains where to find them.
 const NO_REVIEWS: ReviewSource = { list: () => Promise.resolve(null) }
 
@@ -127,6 +129,10 @@ export function App({
   }>()
   // Until a view is chosen, a portal opens on its overview.
   const [chosenView, setView] = useState(initialPlace.view)
+  // An address that names no view shows a page of its own until a view is
+  // chosen.
+  const [unknownPath, setUnknownPath] = useState(initialPlace.unknown)
+  const unknown = chosenView === undefined ? unknownPath : undefined
   const [overview, setOverview] = useState<PortalOverview | null>(null)
   const [me, setMe] = useState<Me | null>(null)
   const [signOutFailure, setSignOutFailure] = useState<string>()
@@ -148,6 +154,7 @@ export function App({
       report: reportId,
       decision: openDecision,
       file: openFile,
+      unknown,
     },
     typeof window === 'undefined' ? '' : window.location.search
   )
@@ -169,6 +176,7 @@ export function App({
       const place = addressPlace()
       if (place.view === 'account') setAccountVersion(version => version + 1)
       setView(place.view)
+      setUnknownPath(place.unknown)
       setRepositoryName(place.repository)
       setReportId(place.report)
       setOpenDecision(place.decision)
@@ -396,7 +404,11 @@ export function App({
                       <button
                         type="button"
                         className="nav-item"
-                        aria-current={item.id === view ? 'page' : undefined}
+                        aria-current={
+                          unknown === undefined && item.id === view
+                            ? 'page'
+                            : undefined
+                        }
                         onClick={() => selectView(item.id)}
                       >
                         {item.label}
@@ -425,7 +437,9 @@ export function App({
                   <span aria-hidden="true">/</span>
                 </>
               )}
-              <span className="breadcrumb-current">{viewLabel(view)}</span>
+              <span className="breadcrumb-current">
+                {unknown === undefined ? viewLabel(view) : NOT_FOUND}
+              </span>
             </p>
             <label className="visually-hidden" htmlFor={refLabel}>
               Git reference
@@ -450,8 +464,24 @@ export function App({
             </select>
           </header>
           <main className="content">
-            <h1>{viewLabel(view)}</h1>
-            {view === 'overview' && portal && overview ? (
+            <h1>{unknown === undefined ? viewLabel(view) : NOT_FOUND}</h1>
+            {unknown !== undefined ? (
+              <div className="content-note" role="alert">
+                <p>
+                  The address <code>{unknown}</code> names no page of the
+                  console.
+                </p>
+                <p>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => selectView(view)}
+                  >
+                    Open {viewLabel(view)}
+                  </button>
+                </p>
+              </div>
+            ) : view === 'overview' && portal && overview ? (
               <OverviewView
                 overview={overview}
                 portal={portal}
@@ -477,7 +507,11 @@ export function App({
                 signOutFailure={signOutFailure}
               />
             ) : view === 'usage' && portal && me?.role === 'admin' ? (
-              <UsageView portal={portal} />
+              <UsageView
+                portal={portal}
+                // The sidebar counts the credits against the new cap.
+                onChange={() => setAccountVersion(version => version + 1)}
+              />
             ) : view === 'integrations' && portal && me?.role === 'admin' ? (
               <>
                 <GitHubAppPanel portal={portal} />
@@ -580,7 +614,12 @@ function Status({
   report: Loadable<DriftReport> | undefined
 }) {
   if (list.state === 'loading') {
-    return <p className="content-note">Loading the reports…</p>
+    return (
+      <p className="content-note" role="status">
+        Loading the reports… The first computation of a repository can take a
+        few minutes.
+      </p>
+    )
   }
   if (list.state === 'error') {
     return (
@@ -605,7 +644,12 @@ function Status({
     )
   }
   if (report.state === 'loading') {
-    return <p className="content-note">Loading the report…</p>
+    return (
+      <p className="content-note" role="status">
+        Loading the report… The first computation of a repository can take a few
+        minutes.
+      </p>
+    )
   }
   if (report.state === 'error') {
     return (
