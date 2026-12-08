@@ -88,29 +88,26 @@ describe('the draft in the console', () => {
     await user.click(
       await screen.findByRole('button', { name: /Payment provider/ })
     )
-    const boxes = screen.getAllByRole('checkbox', { name: 'Mark as checked' })
-    await user.click(boxes[0]!)
-    await user.click(
-      await screen.findByRole('button', { name: 'Add to the draft' })
-    )
-    expect((await screen.findByRole('status')).textContent).toContain(
-      'Added to the draft console, which now holds 1 commit.'
-    )
-    await user.click(
-      screen.getAllByRole('checkbox', { name: 'Mark as checked' })[1]!
-    )
-    await user.click(screen.getByRole('button', { name: 'Add to the draft' }))
-    expect((await screen.findByRole('status')).textContent).toContain(
-      'which now holds 2 commits.'
-    )
+    await user.click(screen.getByRole('tab', { name: /^Code links/ }))
+    const select = () =>
+      screen.getAllByRole('checkbox', { name: /^Select services/ })
+    await user.click(select()[0]!)
+    await user.click(screen.getByRole('button', { name: 'Mark as checked' }))
+    expect(await screen.findByText('Added to the draft console')).toBeTruthy()
+    expect(screen.getByText(/The draft now holds 1 commit\./)).toBeTruthy()
+    await user.click(select()[1]!)
+    await user.click(screen.getByRole('button', { name: 'Mark as checked' }))
+    expect(
+      await screen.findByText(/The draft now holds 2 commits\./)
+    ).toBeTruthy()
     expect(server.checks).toEqual([
       {
         reportId: 'shop',
-        request: { references: ['0037:services/billing.ts:116:1'] },
+        request: { references: ['0037:services/search.ts:20:1'] },
       },
       {
         reportId: 'shop',
-        request: { references: ['0037:services/search.ts:20:1'] },
+        request: { references: ['0037:services/billing.ts:116:1'] },
       },
     ])
 
@@ -151,12 +148,11 @@ describe('the draft in the console', () => {
     await user.click(
       await screen.findByRole('button', { name: /Payment provider/ })
     )
+    await user.click(screen.getByRole('tab', { name: /^Code links/ }))
     await user.click(
-      screen.getAllByRole('checkbox', { name: 'Mark as checked' })[0]!
+      screen.getAllByRole('checkbox', { name: /^Select services/ })[0]!
     )
-    expect(screen.queryByRole('button', { name: 'Add to the draft' })).toBe(
-      null
-    )
+    expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBe(null)
     expect(screen.getByText(/compadr mark-checked/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Draft' }))
     expect(screen.getByText(/This console keeps no draft/)).toBeTruthy()

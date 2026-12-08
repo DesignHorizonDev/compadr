@@ -241,3 +241,40 @@ export function decisionHistory(
     a.date === b.date ? 0 : a.date < b.date ? 1 : -1
   )
 }
+
+/** The number of code links of a decision at each level, and in sync. */
+export type LinkCounts = Record<DriftLevel | 'in-sync', number>
+
+export function linkCounts(page: DecisionPage): LinkCounts {
+  const counts: LinkCounts = { broken: 0, review: 0, order: 0, 'in-sync': 0 }
+  for (const link of page.links) counts[link.level ?? 'in-sync'] += 1
+  return counts
+}
+
+/**
+ * The next action of the page of a decision, as its banner shows it: the
+ * first case that applies, or null.
+ */
+export type DecisionBanner =
+  | { kind: 'applies'; files: number }
+  | { kind: 'broken'; links: number }
+  | { kind: 'review'; links: number }
+  | { kind: 'superseded'; by: number }
+  | null
+
+export function decisionBanner(page: DecisionPage): DecisionBanner {
+  const files = page.citedBy.filter(file => file.inCode).length
+  if (page.decision.status === 'proposed' && files > 0) {
+    return { kind: 'applies', files }
+  }
+  const counts = linkCounts(page)
+  if (counts.broken > 0) return { kind: 'broken', links: counts.broken }
+  if (counts.review > 0) return { kind: 'review', links: counts.review }
+  const by = page.decision.supersededBy[0]
+  return by === undefined ? null : { kind: 'superseded', by }
+}
+
+/** The label of the date of a decision: when it was proposed or decided. */
+export function dateLabel(decision: Decision): string {
+  return decision.status === 'proposed' ? 'Proposed on' : 'Decided on'
+}
