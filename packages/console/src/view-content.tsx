@@ -1,0 +1,238 @@
+// The content of each view of VIEWS. Each entry names the data that the view
+// needs, and renders the view from it. Without that data, or without an
+// entry, the console shows the state of the reports instead.
+import type { ReactNode } from 'react'
+import type { DriftReport } from '@compadr/format'
+import type { AccountState } from './account/account.ts'
+import { AccountView } from './account/AccountView.tsx'
+import { LinksView } from './anchor/LinksView.tsx'
+import type { DraftDecisionSource, PlainSource } from './assist.ts'
+import { DecisionsView } from './decisions/DecisionsView.tsx'
+import { DraftView } from './drafts/DraftView.tsx'
+import { DriftView } from './drift/DriftView.tsx'
+import { FeaturesView } from './features/FeaturesView.tsx'
+import { FilesView } from './files/FilesView.tsx'
+import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
+import { GitHubAppPanel } from './integrations/GitHubAppPanel.tsx'
+import { OverviewView } from './overview/OverviewView.tsx'
+import { PeopleView } from './people/PeopleView.tsx'
+import type { Me, PortalOverview, PortalSource } from './portal.ts'
+import type { ReportSource } from './reports.ts'
+import { ReviewsView } from './review/ReviewsView.tsx'
+import type { ReviewSource } from './reviews.ts'
+import { UsageView } from './usage/UsageView.tsx'
+import type { ViewId } from './views.ts'
+import { CoverageView } from './zones/CoverageView.tsx'
+
+export type Loadable<T> =
+  | { state: 'loading' }
+  | { state: 'ready'; value: T }
+  | { state: 'error'; message: string }
+
+/** The item that a view shows open, as its address names it. */
+export interface OpenItems {
+  decision?: number
+  file?: string
+}
+
+/** What the views read from the console, and how they move to another view. */
+export interface ViewContext {
+  source: ReportSource
+  reviews: ReviewSource
+  /** The versions in plain language, once the server says it asks for them. */
+  plain: PlainSource | undefined
+  /** The drafting of records, once the server says it drafts them. */
+  drafting: DraftDecisionSource | undefined
+  portal: PortalSource | undefined
+  overview: PortalOverview | null
+  me: Me | null
+  account: AccountState
+  signOut: () => void
+  signOutFailure: string | undefined
+  /** The report chosen in the top bar, and its state. */
+  selectedId: string | undefined
+  report: Loadable<DriftReport> | undefined
+  open: OpenItems
+  selectDecision: (decision: number | undefined) => void
+  /**
+   * Shows a view. The items that `items` names change, and the others stay,
+   * so that a decision opened from the Files view keeps its file.
+   */
+  go: (view: ViewId, items?: OpenItems) => void
+  /** Shows a view from the sidebar, without an open item. */
+  select: (view: ViewId) => void
+  /** Shows the report of a repository, by its identifier. */
+  openReport: (id: string) => void
+  /** Reads the plan and the credits again. */
+  refreshAccount: () => void
+}
+
+// The data that a view needs, read from the context. Undefined when the
+// console does not have it yet, or never has it, as a console without portal.
+const NEEDS = {
+  none: () => ({}),
+  'report-id': (c: ViewContext) =>
+    c.selectedId === undefined ? undefined : { reportId: c.selectedId },
+  report: (c: ViewContext) =>
+    c.report?.state === 'ready'
+      ? { report: c.report.value, reportId: c.selectedId }
+      : undefined,
+  overview: (c: ViewContext) =>
+    c.portal && c.overview
+      ? { portal: c.portal, overview: c.overview }
+      : undefined,
+  member: (c: ViewContext) =>
+    c.portal && c.me ? { portal: c.portal, me: c.me } : undefined,
+  admin: (c: ViewContext) =>
+    c.portal && c.me?.role === 'admin' ? { portal: c.portal } : undefined,
+}
+
+export type ViewNeed = keyof typeof NEEDS
+
+type NeedData<N extends ViewNeed> = NonNullable<ReturnType<(typeof NEEDS)[N]>>
+
+interface ViewContent<N extends ViewNeed> {
+  needs: N
+  render: (context: ViewContext, data: NeedData<N>) => ReactNode
+}
+
+function content<N extends ViewNeed>(
+  needs: N,
+  render: ViewContent<N>['render']
+): ViewContent<N> {
+  return { needs, render }
+}
+
+/** The content of the views. A view without an entry has no page yet. */
+export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
+  overview: content('overview', (c, { portal, overview }) => (
+    <OverviewView
+      overview={overview}
+      portal={portal}
+      onOpenRepository={id => {
+        c.openReport(id)
+        c.go('drift', { decision: undefined })
+      }}
+      onOpenDecision={(id, number) => {
+        c.openReport(id)
+        c.go('decisions', { decision: number })
+      }}
+    />
+  )),
+  account: content('member', (c, { portal, me }) => (
+    <AccountView
+      portal={portal}
+      me={me}
+      account={c.account}
+      onOpenUsage={() => c.select('usage')}
+      onOpenPeople={() => c.select('people')}
+      onSignOut={c.signOut}
+      signOutFailure={c.signOutFailure}
+    />
+  )),
+  usage: content('admin', (c, { portal }) => (
+    <UsageView
+      portal={portal}
+      // The sidebar counts the credits against the new cap.
+      onChange={c.refreshAccount}
+    />
+  )),
+  integrations: content('admin', (_c, { portal }) => (
+    <>
+      <GitHubAppPanel portal={portal} />
+      <CiTokensPanel portal={portal} />
+    </>
+  )),
+  people: content('member', (_c, { portal, me }) => (
+    <PeopleView portal={portal} me={me} />
+  )),
+  drift: content('report', (c, { report, reportId }) => (
+    <DriftView
+      key={reportId}
+      report={report}
+      findingsOf={
+        c.source.findings === undefined || reportId === undefined
+          ? undefined
+          : { source: c.source, id: reportId }
+      }
+    />
+  )),
+  'links-to-repair': content('report', (_c, { report, reportId }) => (
+    <LinksView key={reportId} report={report} />
+  )),
+  'feature-map': content('report', (c, { report, reportId }) => (
+    <FeaturesView
+      key={reportId}
+      report={report}
+      consolidationOf={
+        c.source.consolidation === undefined || reportId === undefined
+          ? undefined
+          : { source: c.source, id: reportId }
+      }
+    />
+  )),
+  decisions: content('report', (c, { report, reportId }) => (
+    <DecisionsView
+      key={reportId}
+      report={report}
+      selected={c.open.decision}
+      onSelect={c.selectDecision}
+      recommendationOf={
+        c.source.recommendation === undefined || reportId === undefined
+          ? undefined
+          : { source: c.source, id: reportId }
+      }
+      plainOf={
+        c.plain === undefined || reportId === undefined
+          ? undefined
+          : { source: c.plain, id: reportId }
+      }
+    />
+  )),
+  reviews: content('report-id', (c, { reportId }) => (
+    <ReviewsView
+      key={reportId}
+      reviews={c.reviews}
+      reports={c.source}
+      baseReportId={reportId}
+      drafting={c.drafting}
+    />
+  )),
+  draft: content('none', c => (
+    <DraftView
+      reportId={c.selectedId}
+      portal={c.overview ? c.portal : undefined}
+      me={c.me}
+    />
+  )),
+  files: content('report', (c, { report, reportId }) => (
+    <FilesView
+      key={`${reportId}:${c.open.file ?? ''}`}
+      report={report}
+      initialPath={c.open.file}
+      onOpenDecision={number => c.go('decisions', { decision: number })}
+    />
+  )),
+  coverage: content('report', (c, { report, reportId }) => (
+    <CoverageView
+      key={reportId}
+      report={report}
+      onOpenDecision={number => c.go('decisions', { decision: number })}
+      onOpenFile={path => c.go('files', { file: path })}
+    />
+  )),
+}
+
+/**
+ * The content of a view, or undefined when the view has no page yet or
+ * when the console does not have the data that the view needs.
+ */
+export function viewContent(
+  view: ViewId,
+  context: ViewContext
+): ReactNode | undefined {
+  const entry = VIEW_CONTENT[view]
+  if (entry === undefined) return undefined
+  const data = NEEDS[entry.needs](context)
+  return data === undefined ? undefined : entry.render(context, data)
+}

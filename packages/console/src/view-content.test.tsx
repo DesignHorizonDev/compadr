@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import type { AccountState } from './account/account.ts'
+import type { Me, PortalSource } from './portal.ts'
+import type { ReportSource } from './reports.ts'
+import { VIEW_CONTENT, viewContent, type ViewContext } from './view-content.tsx'
+import { VIEWS } from './views.ts'
+
+const nothing = () => {}
+
+function context(change: Partial<ViewContext> = {}): ViewContext {
+  return {
+    source: {} as ReportSource,
+    reviews: { list: () => Promise.resolve(null) },
+    plain: undefined,
+    drafting: undefined,
+    portal: undefined,
+    overview: null,
+    me: null,
+    account: {} as AccountState,
+    signOut: nothing,
+    signOutFailure: undefined,
+    selectedId: undefined,
+    report: undefined,
+    open: {},
+    selectDecision: nothing,
+    go: nothing,
+    select: nothing,
+    openReport: nothing,
+    refreshAccount: nothing,
+    ...change,
+  }
+}
+
+describe('viewContent', () => {
+  it('gives each view of the sidebar a content, except the views without a page', () => {
+    const without = VIEWS.filter(view => VIEW_CONTENT[view.id] === undefined)
+    expect(without.map(view => view.id)).toEqual(['mcp'])
+  })
+
+  it('renders nothing while the data of the view is missing', () => {
+    expect(viewContent('decisions', context())).toBeUndefined()
+    expect(
+      viewContent('decisions', context({ report: { state: 'loading' } }))
+    ).toBeUndefined()
+    expect(viewContent('reviews', context())).toBeUndefined()
+    expect(viewContent('account', context())).toBeUndefined()
+    expect(viewContent('mcp', context())).toBeUndefined()
+  })
+
+  it('renders the pages of an administrator for an administrator only', () => {
+    const portal = {} as PortalSource
+    const member = { role: 'editor' } as unknown as Me
+    const admin = { role: 'admin' } as unknown as Me
+    expect(
+      viewContent('usage', context({ portal, me: member }))
+    ).toBeUndefined()
+    expect(viewContent('usage', context({ portal, me: admin }))).toBeDefined()
+    expect(viewContent('people', context({ portal, me: member }))).toBeDefined()
+  })
+
+  it('renders the Draft view without a report', () => {
+    expect(viewContent('draft', context())).toBeDefined()
+  })
+})

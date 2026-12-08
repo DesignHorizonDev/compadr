@@ -8,14 +8,7 @@ import {
   type ViewId,
 } from './navigation.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
-import { LinksView } from './anchor/LinksView.tsx'
-import { DriftView } from './drift/DriftView.tsx'
-import { DecisionsView } from './decisions/DecisionsView.tsx'
 import type { DraftDecisionSource, PlainSource } from './assist.ts'
-import { FeaturesView } from './features/FeaturesView.tsx'
-import { CoverageView } from './zones/CoverageView.tsx'
-import { FilesView } from './files/FilesView.tsx'
-import { ReviewsView } from './review/ReviewsView.tsx'
 import { count, shortCommit } from './format.ts'
 import type { ReportSource, ReportSummary } from './reports.ts'
 import type { ReviewSource } from './reviews.ts'
@@ -24,16 +17,15 @@ import {
   DraftContext,
   type DraftContextValue,
 } from './drafts/draft-context.tsx'
-import { DraftView } from './drafts/DraftView.tsx'
-import { OverviewView } from './overview/OverviewView.tsx'
-import { PeopleView } from './people/PeopleView.tsx'
-import { UsageView } from './usage/UsageView.tsx'
-import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
-import { GitHubAppPanel } from './integrations/GitHubAppPanel.tsx'
 import { useAccount } from './account/account.ts'
+import {
+  viewContent,
+  type Loadable,
+  type OpenItems,
+  type ViewContext,
+} from './view-content.tsx'
 import { withRetry } from './retry.ts'
 import { AccountSummary } from './account/AccountSummary.tsx'
-import { AccountView } from './account/AccountView.tsx'
 import {
   SIGNED_OUT_PATH,
   type Me,
@@ -59,11 +51,6 @@ const NOT_FOUND = 'Page not found'
 
 // Without a review source, the Reviews view explains where to find them.
 const NO_REVIEWS: ReviewSource = { list: () => Promise.resolve(null) }
-
-type Loadable<T> =
-  | { state: 'loading' }
-  | { state: 'ready'; value: T }
-  | { state: 'error'; message: string }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -380,6 +367,33 @@ export function App({
     setOpenFile(undefined)
   }
 
+  function go(id: ViewId, items: OpenItems = {}) {
+    if ('decision' in items) setOpenDecision(items.decision)
+    if ('file' in items) setOpenFile(items.file)
+    setView(id)
+  }
+
+  const context: ViewContext = {
+    source,
+    reviews,
+    plain: plainReady ? plain : undefined,
+    drafting: draftingReady ? drafting : undefined,
+    portal,
+    overview,
+    me,
+    account,
+    signOut,
+    signOutFailure,
+    selectedId,
+    report,
+    open: { decision: openDecision, file: openFile },
+    selectDecision: setOpenDecision,
+    go,
+    select: selectView,
+    openReport,
+    refreshAccount: () => setAccountVersion(version => version + 1),
+  }
+
   return (
     <DraftContext.Provider value={draftContext}>
       <div className="shell">
@@ -488,123 +502,10 @@ export function App({
                   </button>
                 </p>
               </div>
-            ) : view === 'overview' && portal && overview ? (
-              <OverviewView
-                overview={overview}
-                portal={portal}
-                onOpenRepository={id => {
-                  openReport(id)
-                  setOpenDecision(undefined)
-                  setView('drift')
-                }}
-                onOpenDecision={(id, number) => {
-                  openReport(id)
-                  setOpenDecision(number)
-                  setView('decisions')
-                }}
-              />
-            ) : view === 'account' && portal && me ? (
-              <AccountView
-                portal={portal}
-                me={me}
-                account={account}
-                onOpenUsage={() => selectView('usage')}
-                onOpenPeople={() => selectView('people')}
-                onSignOut={signOut}
-                signOutFailure={signOutFailure}
-              />
-            ) : view === 'usage' && portal && me?.role === 'admin' ? (
-              <UsageView
-                portal={portal}
-                // The sidebar counts the credits against the new cap.
-                onChange={() => setAccountVersion(version => version + 1)}
-              />
-            ) : view === 'integrations' && portal && me?.role === 'admin' ? (
-              <>
-                <GitHubAppPanel portal={portal} />
-                <CiTokensPanel portal={portal} />
-              </>
-            ) : view === 'people' && portal && me ? (
-              <PeopleView portal={portal} me={me} />
-            ) : view === 'drift' && report?.state === 'ready' ? (
-              <DriftView
-                key={selectedId}
-                report={report.value}
-                findingsOf={
-                  source.findings === undefined || selectedId === undefined
-                    ? undefined
-                    : { source, id: selectedId }
-                }
-              />
-            ) : view === 'links-to-repair' && report?.state === 'ready' ? (
-              <LinksView key={selectedId} report={report.value} />
-            ) : view === 'feature-map' && report?.state === 'ready' ? (
-              <FeaturesView
-                key={selectedId}
-                report={report.value}
-                consolidationOf={
-                  source.consolidation === undefined || selectedId === undefined
-                    ? undefined
-                    : { source, id: selectedId }
-                }
-              />
-            ) : view === 'decisions' && report?.state === 'ready' ? (
-              <DecisionsView
-                key={selectedId}
-                report={report.value}
-                selected={openDecision}
-                onSelect={setOpenDecision}
-                recommendationOf={
-                  source.recommendation === undefined ||
-                  selectedId === undefined
-                    ? undefined
-                    : { source, id: selectedId }
-                }
-                plainOf={
-                  plain === undefined || !plainReady || selectedId === undefined
-                    ? undefined
-                    : { source: plain, id: selectedId }
-                }
-              />
-            ) : view === 'reviews' && selectedId !== undefined ? (
-              <ReviewsView
-                key={selectedId}
-                reviews={reviews}
-                reports={source}
-                baseReportId={selectedId}
-                drafting={draftingReady ? drafting : undefined}
-              />
-            ) : view === 'draft' ? (
-              <DraftView
-                reportId={selectedId}
-                portal={overview ? portal : undefined}
-                me={me}
-              />
-            ) : view === 'files' && report?.state === 'ready' ? (
-              <FilesView
-                key={`${selectedId}:${openFile ?? ''}`}
-                report={report.value}
-                initialPath={openFile}
-                onOpenDecision={number => {
-                  setOpenDecision(number)
-                  setView('decisions')
-                }}
-              />
-            ) : view === 'coverage' && report?.state === 'ready' ? (
-              <CoverageView
-                key={selectedId}
-                report={report.value}
-                onOpenDecision={number => {
-                  setOpenDecision(number)
-                  setView('decisions')
-                }}
-                onOpenFile={path => {
-                  setOpenFile(path)
-                  setView('files')
-                }}
-              />
             ) : (
-              <Status list={list} report={report} />
+              (viewContent(view, context) ?? (
+                <Status list={list} report={report} />
+              ))
             )}
           </main>
         </div>
