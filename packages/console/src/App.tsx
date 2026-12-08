@@ -614,7 +614,12 @@ function Status({
   report: Loadable<DriftReport> | undefined
 }) {
   if (list.state === 'loading') {
-    return <p className="content-note">Loading the reports…</p>
+    return (
+      <p className="content-note" role="status">
+        Loading the reports… The first computation of a repository can take a
+        few minutes.
+      </p>
+    )
   }
   if (list.state === 'error') {
     return (
@@ -639,7 +644,12 @@ function Status({
     )
   }
   if (report.state === 'loading') {
-    return <p className="content-note">Loading the report…</p>
+    return (
+      <p className="content-note" role="status">
+        Loading the report… The first computation of a repository can take a few
+        minutes.
+      </p>
+    )
   }
   if (report.state === 'error') {
     return (

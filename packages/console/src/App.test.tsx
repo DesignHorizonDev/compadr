@@ -562,6 +562,17 @@ describe('a link to a view', () => {
     }
   })
 
+  it('says that the first computation of a repository can take minutes', () => {
+    const pending: ReportSource = {
+      list: () => new Promise(() => {}),
+      get: () => new Promise(() => {}),
+    }
+    render(<App source={pending} />)
+    expect(screen.getByRole('status').textContent).toBe(
+      'Loading the reports… The first computation of a repository can take a few minutes.'
+    )
+  })
+
   it('gives each chosen view its path', async () => {
     window.history.pushState({}, '', '/')
     try {

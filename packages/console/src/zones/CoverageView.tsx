@@ -39,7 +39,10 @@ export function CoverageView({
   onOpenDecision: (number: number) => void
   onOpenFile: (path: string) => void
 }) {
-  const [tab, setTab] = useState<CoverageTab>('covered')
+  // Without a covered zone, the useful list is the zones without decision.
+  const [tab, setTab] = useState<CoverageTab>(() =>
+    zonesOf(report, 'covered').length === 0 ? 'uncovered' : 'covered'
+  )
   const [selectedKey, setSelectedKey] = useState<string>()
   const panelId = useId()
   const zones = report.zones

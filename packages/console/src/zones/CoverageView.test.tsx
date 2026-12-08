@@ -137,6 +137,27 @@ describe('CoverageView', () => {
     expect(onOpenFile).toHaveBeenCalledWith('src/billing/charge.ts')
   })
 
+  it('opens on the zones without decision when no zone is covered', () => {
+    render(
+      <CoverageView
+        report={makeReport(
+          {},
+          { zones: [zone('web', { files: 20 }), zone('src', { files: 9 })] }
+        )}
+        onOpenDecision={vi.fn()}
+        onOpenFile={vi.fn()}
+      />
+    )
+    expect(
+      screen
+        .getByRole('tab', { name: /Without decision/ })
+        .getAttribute('aria-selected')
+    ).toBe('true')
+    expect(
+      within(screen.getByRole('tabpanel')).getAllByRole('row')
+    ).toHaveLength(1 + 2)
+  })
+
   it('says when the report has no zones', () => {
     render(
       <CoverageView
