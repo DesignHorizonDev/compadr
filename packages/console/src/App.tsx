@@ -8,7 +8,12 @@ import {
   type ViewId,
 } from './navigation.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
-import type { DraftDecisionSource, PlainSource } from './assist.ts'
+import {
+  draftingCalling,
+  plainCalling,
+  type DraftDecisionSource,
+  type PlainSource,
+} from './assist.ts'
 import { count, shortCommit } from './format.ts'
 import type { ReportSource, ReportSummary } from './reports.ts'
 import type { ReviewSource } from './reviews.ts'
@@ -178,6 +183,22 @@ export function App({
   // opens, so that a change of the cap or of the plan shows there.
   const [accountVersion, setAccountVersion] = useState(0)
   const account = useAccount(portal, me, accountVersion)
+  // Each request to the assist service can spend credits: the counter of
+  // the credits is read again once the request ends.
+  const countedPlain = useMemo(
+    () =>
+      plain &&
+      plainCalling(plain, () => setAccountVersion(version => version + 1)),
+    [plain]
+  )
+  const countedDrafting = useMemo(
+    () =>
+      drafting &&
+      draftingCalling(drafting, () =>
+        setAccountVersion(version => version + 1)
+      ),
+    [drafting]
+  )
   const view: ViewId = chosenView ?? (overview ? 'overview' : DEFAULT_VIEW)
   // The decision open in the Decisions view, which the Files view can set.
   const [openDecision, setOpenDecision] = useState(initialPlace.decision)
@@ -439,8 +460,8 @@ export function App({
   const context: ViewContext = {
     source,
     reviews,
-    plain: plainReady ? plain : undefined,
-    drafting: draftingReady ? drafting : undefined,
+    plain: plainReady ? countedPlain : undefined,
+    drafting: draftingReady ? countedDrafting : undefined,
     portal,
     overview,
     localOverview,

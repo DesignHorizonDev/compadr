@@ -372,3 +372,35 @@ export function httpPlainSource(
       fetchEstimate('plain', { report: id, decision }, fetch),
   }
 }
+
+/**
+ * The same source, calling `after` once each request to the service ends,
+ * answered or not: the page then reads the credits again.
+ */
+export function plainCalling(
+  source: PlainSource,
+  after: () => void
+): PlainSource {
+  return {
+    available: () => source.available(),
+    cached: (id, decision) => source.cached(id, decision),
+    read: (id, decision) => source.read(id, decision).finally(after),
+    ...(source.estimate === undefined ? {} : { estimate: source.estimate }),
+  }
+}
+
+/** `plainCalling` for the drafting of records. */
+export function draftingCalling(
+  source: DraftDecisionSource,
+  after: () => void
+): DraftDecisionSource {
+  return {
+    available: () => source.available(),
+    cached: id => source.cached(id),
+    draft: id => source.draft(id).finally(after),
+    ...(source.keptAll === undefined
+      ? {}
+      : { keptAll: (id: string) => source.keptAll!(id) }),
+    ...(source.estimate === undefined ? {} : { estimate: source.estimate }),
+  }
+}
