@@ -18,6 +18,7 @@ describe('httpDraftSource', () => {
     await source.anchor('a b', { references: ['x'], withLines: false })
     await source.accept('a b', { decision: 3 })
     await source.validateRules('a b', { feature: 'f' })
+    await source.init('a b', { kind: 'template' })
     expect(posted).toEqual(
       Object.keys(DRAFT_ACTIONS).map(action => `/api/drafts/a%20b/${action}`)
     )

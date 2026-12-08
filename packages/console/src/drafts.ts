@@ -5,7 +5,8 @@
 // - `POST /api/drafts/:id/checks` records checked references;
 // - `POST /api/drafts/:id/anchors` anchors references on their symbol;
 // - `POST /api/drafts/:id/accepts` accepts a proposed decision;
-// - `POST /api/drafts/:id/rules` validates the rules in force of a feature.
+// - `POST /api/drafts/:id/rules` validates the rules in force of a feature;
+// - `POST /api/drafts/:id/init` writes the first record of a repository.
 //
 // The publication stays an explicit command of the command line. The
 // development server has no drafts: the routes answer 404, and the console
@@ -79,6 +80,15 @@ export interface AcceptDecisionRequest {
   }
 }
 
+export interface InitDraftRequest {
+  /**
+   * `template`: a record with the status proposed, for a person to fill in.
+   * `classic`: the first record of adr-tools, with the status accepted.
+   */
+  kind: 'template' | 'classic'
+  draft?: string
+}
+
 export interface ValidateRulesRequest {
   /** Identifier of the feature. The server reads the consolidation itself. */
   feature: string
@@ -97,6 +107,7 @@ export interface DraftActionRequests {
   anchors: AnchorRequest
   accepts: AcceptDecisionRequest
   rules: ValidateRulesRequest
+  init: InitDraftRequest
 }
 
 export type DraftActionName = keyof DraftActionRequests
@@ -112,6 +123,7 @@ export const DRAFT_ACTIONS: Readonly<
   anchors: { origin: 'person' },
   accepts: { origin: 'person' },
   rules: { origin: 'person' },
+  init: { origin: 'person' },
 }
 
 export interface DraftSource {
@@ -127,6 +139,8 @@ export interface DraftSource {
     reportId: string,
     request: ValidateRulesRequest
   ): Promise<DraftState>
+  /** Writes the first record of a repository without records. */
+  init(reportId: string, request: InitDraftRequest): Promise<DraftState>
 }
 
 async function answer<T>(response: Response, route: string): Promise<T> {
@@ -179,6 +193,7 @@ export function httpDraftSource(
     anchor: (reportId, request) => act(reportId, 'anchors', request),
     accept: (reportId, request) => act(reportId, 'accepts', request),
     validateRules: (reportId, request) => act(reportId, 'rules', request),
+    init: (reportId, request) => act(reportId, 'init', request),
   }
 }
 
