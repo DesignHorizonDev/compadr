@@ -16,11 +16,30 @@ node packages/cli/dist/cli.js drift ../my-repo --ref main --adr-dir docs/adr --o
 | Option | Role | Default |
 |---|---|---|
 | `--ref` | Git reference to analyse | `HEAD` |
-| `--adr-dir` | Folder of the decision records | `docs/adr` |
+| `--adr-dir` | Folder of the decision records | See [Folder of the records](#folder-of-the-records) |
 | `--name` | Name shown in the report | Folder name |
 | `--out` | File to write, outside the analysed repository | Standard output |
 
 The command exits with 1 when git fails or the folder holds no decision record, and with 2 on a usage error.
+
+## Folder of the records
+
+Compadr finds the folder of the decision records in this order:
+
+1. The folder that the command names with `--adr-dir`, or that the server of the console or of the portal names.
+2. The key `decisions.dir` of the `compadr.yml` at the root of the repository.
+3. The first of these folders that holds a record: `docs/adr`, `docs/adrs`, `docs/decisions`, `docs/architecture/decisions`, `doc/adr`, `doc/decisions`, `architecture/decisions`, `adr`, `adrs`, `decisions`.
+4. `docs/adr`.
+
+```yaml
+# compadr.yml, at the root of the repository
+decisions:
+  dir: architecture/records
+```
+
+The settings file is `compadr.yml` at the root of the repository, or else `compadr.yml` in the folder of the records. When both exist, the file at the root applies, and the other one is not read. Only the file at the root can set `decisions.dir`.
+
+A record is a file named `NNNN-title.md`. Compadr reads only those files in the folder. The report lists the other files of the folder under `decisionsFolder.ignored`, without reading them: the first 50 by name, and their count. `README.md`, `compadr.yml`, `features.yml`, `INDEX.md` and `MAP.md` are not listed, since Compadr reads or writes them. `decisionsFolder.source` says where the folder comes from (`option`, `config`, `detected` or `default`), and `decisionsFolder.configFile` names the `compadr.yml` that was read.
 
 ## Console
 
@@ -42,7 +61,7 @@ The Reviews view lists those proposed decisions. The review of one shows its fea
 | Option | Role | Default |
 |---|---|---|
 | `--ref` | Git reference to follow | `HEAD` |
-| `--adr-dir` | Folder of the decision records | `docs/adr` |
+| `--adr-dir` | Folder of the decision records | See [Folder of the records](#folder-of-the-records) |
 | `--port`, `--host` | Address to listen on; another address than this machine asks for the token of the printed address | `4180`, `127.0.0.1` |
 | `--cache-dir` | Folder of the reports on disk, outside the repositories | `$XDG_CACHE_HOME/compadr` or `~/.cache/compadr` |
 | `--no-cache` | Keep the reports in memory only | |
@@ -272,7 +291,7 @@ The short token is a token of a CI, not of a person. `compadr auth status` shows
 | A decision in force without `compadr.rule`, under the policy `required` | `rule-missing` |
 | A setting of `compadr.yml` that cannot be read | `config-invalid` |
 
-The check also prints notices, which never fail it: a decision in force without a rule that stands alone (`rule-missing`, under the policy `preferred`), a declared rule too short to stand alone (`rule-weak`), a record of more than 400 lines (`record-too-long`), a Decision section of more than 12 000 characters (`decision-text-too-long`), validated rules in force whose chain changed (`consolidated-rule-stale`), and a proposed decision that files of the code already cite (`proposed-applied`). A person may have forgotten to accept such a decision: the console lists them under "Proposed but applied" on the Decisions page. The notices on length show whatever the rule policy. With `--base`, only the new notices appear. Each notice line says `warning`, and `--format github` writes the notices as warning annotations.
+The check also prints notices, which never fail it: a decision in force without a rule that stands alone (`rule-missing`, under the policy `preferred`), a declared rule too short to stand alone (`rule-weak`), a record of more than 400 lines (`record-too-long`), a Decision section of more than 12 000 characters (`decision-text-too-long`), validated rules in force whose chain changed (`consolidated-rule-stale`), a proposed decision that files of the code already cite (`proposed-applied`), and what the reading of the folder and of `compadr.yml` left aside, such as a second `compadr.yml` (`config-note`). A person may have forgotten to accept such a decision: the console lists them under "Proposed but applied" on the Decisions page. The notices on length show whatever the rule policy. With `--base`, only the new notices appear. Each notice line says `warning`, and `--format github` writes the notices as warning annotations.
 
 With `--base`, only the problems that the base reference does not have fail the check. A pull request then fails on what it adds, and not on the history it starts from. The comparison leaves line numbers out, so a line added above a reference does not make its problem new.
 
@@ -416,7 +435,7 @@ compadr:
 
 A record declares its rule in `compadr.rule`. Without it, the rule is the first sentence of the Decision section, when that sentence can stand alone. A sentence shorter than 30 characters, one that ends with a colon, or one about the record itself ("This ADR replaces…") cannot. A sentence that opens a list ("Four pieces: storage, …") keeps the part before the colon. A decision whose subsections are a list of topics then has no rule: the headings of its subsections tell where to read instead. The report gives each decision its `rule`, with its source (`declared` or `first-sentence`), or null.
 
-The team chooses how much the rules count in `compadr.yml`, in the folder of the records:
+The team chooses how much the rules count in `compadr.yml` (see [Folder of the records](#folder-of-the-records)):
 
 ```yaml
 rules:

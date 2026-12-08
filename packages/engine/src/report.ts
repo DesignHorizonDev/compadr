@@ -21,7 +21,10 @@ import { computeZones } from './zones.ts'
 export interface DriftReportOptions {
   /** Git reference to analyse. */
   ref?: string
-  /** Folder of the decision records in the repository. */
+  /**
+   * Folder of the decision records in the repository. Without it, the
+   * compadr.yml at the root and the usual folders give it.
+   */
   adrDir?: string
   /** Name shown in the report. Defaults to the last folder of the path. */
   name?: string
@@ -50,7 +53,7 @@ export async function createDriftReport(
   options: DriftReportOptions
 ): Promise<DriftReport> {
   const repo = await Repository.open(path, options.ref ?? 'HEAD')
-  const corpus = await readCorpus(repo, options.adrDir ?? 'docs/adr')
+  const corpus = await readCorpus(repo, options.adrDir)
   // The grammars load only when a reference names a symbol or cites lines.
   const index = corpus.references.some(
     reference =>
@@ -93,6 +96,7 @@ export async function createDriftReport(
     rulePolicy: corpus.config.rulePolicy,
     configProblems: corpus.config.problems,
     assist: corpus.config.assist,
+    decisionsFolder: corpus.decisionsFolder,
   }
   report.features = report.features?.map(feature =>
     feature.rules === undefined

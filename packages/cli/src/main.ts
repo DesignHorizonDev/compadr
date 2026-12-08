@@ -246,7 +246,9 @@ its drift report as JSON.
 
 Options:
   --ref <ref>        Git reference to analyse (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --name <name>      Name shown in the report (default: folder name)
   --out <file>       File to write, outside the repository (default: stdout)
   --draft <name>     Analyse the tip of a local draft instead of --ref
@@ -278,7 +280,8 @@ Options:
   --cache-dir <dir>  Folder of the drafts (default: $XDG_CACHE_HOME/compadr
                      or ~/.cache/compadr)
   --adr-dir <dir>    Folder of the decision records, for show
-                     (default: docs/adr)
+                     (default: decisions.dir of compadr.yml, else the first
+                     usual folder that holds a record, else docs/adr)
   --branch <name>    Branch to push, for publish (default: compadr/<name>)
   --title <text>     Pull request title, for publish (default: the subject of
                      a single commit, or a count of the corrections)
@@ -352,7 +355,9 @@ Options:
   --repository <owner/name>
                      With --semantic: repository that the hosted service
                      reads (default: from the origin remote on github.com)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --format <format>  text, or github for annotations in GitHub Actions
                      (default: text)
   -h, --help         Show this help
@@ -382,7 +387,9 @@ nothing. compadr check fails when the index no longer matches the records.
 
 Options:
   --ref <ref>        Git reference to start from (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --branch <name>    Name of the new branch
   --title <text>     Commit message and pull request title
   --body <text>      Rest of the commit message and pull request body
@@ -409,7 +416,9 @@ longer matches the records and the code.
 
 Options:
   --ref <ref>        Git reference to start from (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --branch <name>    Name of the new branch
   --title <text>     Commit message and pull request title
   --body <text>      Rest of the commit message and pull request body
@@ -436,7 +445,9 @@ Options:
   --file <path>      File that receives the excerpt (default: AGENTS.md, or
                      CLAUDE.md when only that one exists)
   --ref <ref>        Git reference to start from (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --branch <name>    Name of the new branch
   --title <text>     Commit message and pull request title
   --body <text>      Rest of the commit message and pull request body
@@ -461,7 +472,9 @@ and keeps nothing.
 Options:
   --reference <id>   Reference to anchor, as in the report (repeatable)
   --ref <ref>        Git reference to start from (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --with-lines       Also track the cited lines, when they were found
   --branch <name>    Name of the new branch
   --title <text>     Commit message and pull request title
@@ -490,7 +503,9 @@ Options:
   --reference <id>   Reference checked, as in the report (repeatable)
   --by <name>        Person who checked (default: git config user.name)
   --ref <ref>        Git reference that was checked (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --branch <name>    Name of the new branch
   --title <text>     Commit message and pull request title
   --body <text>      Rest of the commit message and pull request body
@@ -516,7 +531,9 @@ the change and keeps nothing.
 
 Options:
   --ref <ref>        Git reference to start from (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --out <file>       File for the plan, outside the repository (default: stdout)
   --plan <file>      Plan to write on a new branch
   --branch <name>    Name of the new branch
@@ -549,7 +566,9 @@ Options:
   --suggestion <file>
                      Output of compadr assist consolidate --decision <main>
   --ref <ref>        Git reference to start from (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --branch <name>    Name of the new branch
   --title <text>     Commit message and pull request title
   --body <text>      Rest of the commit message and pull request body
@@ -576,7 +595,9 @@ repository, or an absolute path inside its working copy.
 
 Options:
   --ref <ref>        Git reference to analyse (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --json             Write the answer as JSON
   -h, --help         Show this help`
 
@@ -601,7 +622,9 @@ also names the repository as owner/name.
 
 Options:
   --ref <ref>        Git reference to follow (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --cache-dir <dir>  Folder of the reports on disk, outside the repository
                      (default: $XDG_CACHE_HOME/compadr or ~/.cache/compadr)
   --no-cache         Keep the reports in memory only
@@ -627,7 +650,9 @@ decision is information, not a problem: the command always exits with 0.
 
 Options:
   --ref <ref>        Git reference to analyse (default: HEAD)
-  --adr-dir <dir>    Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
   --json             Write the zones as JSON
   -h, --help         Show this help`
 
@@ -652,7 +677,9 @@ the command says so and writes nothing.
 
 Options:
   --ref <ref>          Git reference to analyse (default: HEAD)
-  --adr-dir <dir>      Folder of the decision records (default: docs/adr)
+  --adr-dir <dir>      Folder of the decision records (default: decisions.dir
+                       of compadr.yml, else the first usual folder that
+                       holds a record, else docs/adr)
   --diff <file>        check, draft: unified diff against --ref, or - for the
                        standard input
   --base <ref>         check, draft: the change from where --ref leaves <ref>

@@ -2016,6 +2016,65 @@
         ],
         "additionalProperties": false
       }
+    },
+    "decisionsFolder": {
+      "description": "Where the folder of the records comes from, and the files that it holds besides the records",
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "option",
+            "config",
+            "detected",
+            "default"
+          ]
+        },
+        "configFile": {
+          "description": "Path of the compadr.yml that was read, or null without one",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ignored": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The first 50 of them, in path order"
+            }
+          },
+          "required": [
+            "count",
+            "files"
+          ],
+          "additionalProperties": false,
+          "description": "Files of the folder whose name is not the name of a record, left unread; the files that Compadr reads or writes there are not counted"
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What a person may want to know about the folder and the settings, such as a compadr.yml that is not read. A note never fails the check"
+        }
+      },
+      "required": [
+        "source",
+        "configFile",
+        "ignored",
+        "notes"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

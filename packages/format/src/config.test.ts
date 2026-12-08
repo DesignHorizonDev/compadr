@@ -4,6 +4,7 @@ import { excludedFromAssist, parseCompadrConfig } from './config.ts'
 describe('parseCompadrConfig', () => {
   it('reads the rule policy', () => {
     expect(parseCompadrConfig('rules:\n  policy: required\n')).toEqual({
+      decisionsDir: null,
       rulePolicy: 'required',
       assist: { semantic: false, exclude: [] },
       problems: [],
@@ -13,6 +14,7 @@ describe('parseCompadrConfig', () => {
   it('keeps the default without a file or a setting', () => {
     for (const text of ['', '# nothing yet\n', 'rules:\n', 'other: 1\n']) {
       expect(parseCompadrConfig(text)).toEqual({
+        decisionsDir: null,
         rulePolicy: 'preferred',
         assist: { semantic: false, exclude: [] },
         problems: [],
@@ -22,6 +24,7 @@ describe('parseCompadrConfig', () => {
 
   it('names a setting that it cannot read', () => {
     expect(parseCompadrConfig('rules:\n  policy: always\n')).toEqual({
+      decisionsDir: null,
       rulePolicy: 'preferred',
       assist: { semantic: false, exclude: [] },
       problems: [
@@ -39,11 +42,36 @@ describe('parseCompadrConfig', () => {
     )
   })
 
+  it('reads the folder of the decision records', () => {
+    expect(
+      parseCompadrConfig('decisions:\n  dir: ./architecture/decisions/\n')
+        .decisionsDir
+    ).toBe('architecture/decisions')
+    for (const dir of [
+      '""',
+      '.',
+      '/srv/adr',
+      '../adr',
+      'docs/../../adr',
+      '3',
+    ]) {
+      const config = parseCompadrConfig(`decisions:\n  dir: ${dir}\n`)
+      expect(config.decisionsDir).toBeNull()
+      expect(config.problems[0]).toMatch(
+        /^compadr\.yml: decisions\.dir is .+, not a folder of the repository$/
+      )
+    }
+    expect(parseCompadrConfig('decisions: docs/adr\n').problems).toEqual([
+      'compadr.yml: decisions is not a map',
+    ])
+  })
+
   it('turns the semantic check on, with the paths it never sends', () => {
     const config = parseCompadrConfig(
       'rules:\n  policy: required\nassist:\n  semantic: true\n  exclude:\n    - ./config/secrets/\n    - src/keys.ts\n'
     )
     expect(config).toEqual({
+      decisionsDir: null,
       rulePolicy: 'required',
       assist: { semantic: true, exclude: ['config/secrets', 'src/keys.ts'] },
       problems: [],

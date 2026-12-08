@@ -1,11 +1,9 @@
 import {
   checkedLines,
-  COMPADR_CONFIG,
   decisionRule,
   FEATURE_GLOSSARY,
   parseAdr,
   parseAdrIndex,
-  parseCompadrConfig,
   parseFeatureGlossary,
   readDecisionText,
   type AdrCitation,
@@ -13,9 +11,15 @@ import {
   type CodeReference,
   type CompadrConfig,
   type Decision,
+  type DecisionsFolder,
   type FeatureGlossary,
   type QuotedRule,
 } from '@compadr/format'
+import {
+  ignoredFiles,
+  isRecordPath,
+  resolveDecisionsFolder,
+} from './decisions-folder.ts'
 import { forEachGitLine, runGit } from './git.ts'
 import { extractReferences, resolvePath } from './references.ts'
 import type { Repository } from './repository.ts'
@@ -23,6 +27,8 @@ import type { Repository } from './repository.ts'
 /** What the engine reads in a repository before computing the signals. */
 export interface Corpus {
   adrDir: string
+  /** Where the folder comes from, and the files it holds besides the records. */
+  decisionsFolder: DecisionsFolder
   decisions: Decision[]
   references: CodeReference[]
   /** Citations of a decision outside the ADR folder. */
@@ -37,7 +43,7 @@ export interface Corpus {
   quotedRules: Map<number, QuotedRule[]>
   /** The glossary of the features, empty when the folder has none. */
   glossary: FeatureGlossary
-  /** The settings of `compadr.yml`, or their defaults. */
+  /** The settings of the `compadr.yml` that applies, or their defaults. */
   config: CompadrConfig
 }
 
@@ -269,9 +275,11 @@ export async function findDeclarations(
 }
 
 /**
- * Reads the decisions of `adrDir`, their references to the code, the
+ * Reads the decisions of the folder of the records, their references to the code, the
  * citations of decisions in the repository and the ADR index, all at the
- * commit of `repo`.
+ * commit of `repo`. `adrDir` names the folder; without it, the settings and
+ * the usual folders give it (see `resolveDecisionsFolder`). Only the files
+ * named like a record are read.
  *
  * Each reference is dated by the writing of its own line in the record (git
  * blame): a note added later to the record does not make an old reference
@@ -280,10 +288,13 @@ export async function findDeclarations(
  */
 export async function readCorpus(
   repo: Repository,
-  adrDir = 'docs/adr'
+  adrDir?: string
 ): Promise<Corpus> {
-  const dir = adrDir.replace(/\/+$/, '')
-  const files = [...repo.files].filter(f => f.startsWith(`${dir}/`)).sort()
+  const folder = await resolveDecisionsFolder(repo, adrDir)
+  const dir = folder.dir
+  const files = [...repo.files]
+    .filter(f => f.startsWith(`${dir}/`) && isRecordPath(f))
+    .sort()
 
   const read = await mapWithLimit(files, CONCURRENCY, async file => {
     // git blame splits lines on \n only: a lone \r stays inside its line, so
@@ -406,11 +417,7 @@ export async function readCorpus(
   const glossary = repo.files.has(`${dir}/${FEATURE_GLOSSARY}`)
     ? parseFeatureGlossary(await repo.read(`${dir}/${FEATURE_GLOSSARY}`))
     : { features: [], problems: [] }
-  const config = parseCompadrConfig(
-    repo.files.has(`${dir}/${COMPADR_CONFIG}`)
-      ? await repo.read(`${dir}/${COMPADR_CONFIG}`)
-      : ''
-  )
+  const config = folder.config
   const texts = new Map(
     records.map(({ document, markdown }) => [
       document.number,
@@ -493,6 +500,12 @@ export async function readCorpus(
 
   return {
     adrDir: dir,
+    decisionsFolder: {
+      source: folder.source,
+      configFile: folder.configFile,
+      ignored: ignoredFiles(repo.files, dir),
+      notes: folder.notes,
+    },
     decisions,
     references,
     citations,

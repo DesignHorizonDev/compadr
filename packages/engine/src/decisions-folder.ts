@@ -1,0 +1,163 @@
+// Where the decision records of a repository are, and which settings file
+// applies. The folder comes from the command or the server, then from
+// `decisions.dir` of the `compadr.yml` at the root, then from the first usual
+// folder that holds a record, and last from `docs/adr`.
+import {
+  COMPADR_CONFIG,
+  FEATURE_GLOSSARY,
+  IGNORED_FILES_LISTED,
+  normalizeRepositoryPath,
+  parseAdrFileName,
+  parseCompadrConfig,
+  type CompadrConfig,
+  type DecisionsFolder,
+  type DecisionsDirSource,
+} from '@compadr/format'
+import { INDEX_FILE, MAP_FILE } from './generated.ts'
+
+export const DEFAULT_DECISIONS_DIR = 'docs/adr'
+
+/** The folders where teams usually keep their records, in the order tried. */
+export const USUAL_DECISIONS_DIRS = [
+  'docs/adr',
+  'docs/adrs',
+  'docs/decisions',
+  'docs/architecture/decisions',
+  'doc/adr',
+  'doc/decisions',
+  'architecture/decisions',
+  'adr',
+  'adrs',
+  'decisions',
+] as const
+
+/** The files of the folder that Compadr reads or writes besides the records. */
+const KNOWN_FILES = [
+  'README.md',
+  COMPADR_CONFIG,
+  FEATURE_GLOSSARY,
+  INDEX_FILE,
+  MAP_FILE,
+]
+
+/** The files that the folder resolution reads. */
+interface FolderSource {
+  readonly files: ReadonlySet<string>
+  read(path: string): Promise<string>
+}
+
+export interface ResolvedDecisionsFolder {
+  dir: string
+  source: DecisionsDirSource
+  /** Path of the `compadr.yml` that applies, or null without one. */
+  configFile: string | null
+  /** The settings of that file, or their defaults. */
+  config: CompadrConfig
+  /** What a person may want to know about the folder and the settings. */
+  notes: string[]
+}
+
+/** Whether a path names a record: `NNNN-title.md`. */
+export function isRecordPath(path: string): boolean {
+  return parseAdrFileName(path.slice(path.lastIndexOf('/') + 1)) !== null
+}
+
+function holdsRecord(files: ReadonlySet<string>, dir: string): boolean {
+  for (const file of files) {
+    if (file.startsWith(`${dir}/`) && isRecordPath(file)) return true
+  }
+  return false
+}
+
+/**
+ * Finds the folder of the records and its settings. `option` is the folder
+ * that the command or the server names; it wins over the settings file.
+ */
+export async function resolveDecisionsFolder(
+  repo: FolderSource,
+  option?: string
+): Promise<ResolvedDecisionsFolder> {
+  const atRoot = repo.files.has(COMPADR_CONFIG)
+  const rootConfig = atRoot
+    ? parseCompadrConfig(await repo.read(COMPADR_CONFIG))
+    : null
+
+  let dir: string
+  let source: DecisionsDirSource
+  const named = option === undefined ? '' : normalizeRepositoryPath(option)
+  if (named !== '') {
+    dir = named
+    source = 'option'
+  } else if (rootConfig?.decisionsDir) {
+    dir = rootConfig.decisionsDir
+    source = 'config'
+  } else {
+    const found = USUAL_DECISIONS_DIRS.find(d => holdsRecord(repo.files, d))
+    dir = found ?? DEFAULT_DECISIONS_DIR
+    source = found === undefined ? 'default' : 'detected'
+  }
+
+  const inFolder = `${dir}/${COMPADR_CONFIG}`
+  const notes: string[] = []
+  if (rootConfig !== null) {
+    if (repo.files.has(inFolder)) {
+      notes.push(
+        `${COMPADR_CONFIG} exists at the root and in ${dir}: the file at the root applies, and ${inFolder} is not read`
+      )
+    }
+    if (
+      source === 'option' &&
+      rootConfig.decisionsDir !== null &&
+      rootConfig.decisionsDir !== dir
+    ) {
+      notes.push(
+        `${COMPADR_CONFIG}: decisions.dir names ${rootConfig.decisionsDir}, but the records are read in ${dir}, as the command asks`
+      )
+    }
+    return {
+      dir,
+      source,
+      configFile: COMPADR_CONFIG,
+      config: rootConfig,
+      notes,
+    }
+  }
+  if (repo.files.has(inFolder)) {
+    const config = parseCompadrConfig(await repo.read(inFolder))
+    if (config.decisionsDir !== null) {
+      notes.push(
+        `${inFolder}: decisions.dir is read only in the ${COMPADR_CONFIG} at the root of the repository`
+      )
+      config.decisionsDir = null
+    }
+    return { dir, source, configFile: inFolder, config, notes }
+  }
+  return {
+    dir,
+    source,
+    configFile: null,
+    config: parseCompadrConfig(''),
+    notes,
+  }
+}
+
+/**
+ * The files of the folder that are neither records nor files that Compadr
+ * reads or writes there. The engine does not read them.
+ */
+export function ignoredFiles(
+  files: ReadonlySet<string>,
+  dir: string
+): DecisionsFolder['ignored'] {
+  const known = new Set(KNOWN_FILES.map(name => `${dir}/${name}`))
+  const ignored = [...files]
+    .filter(
+      file =>
+        file.startsWith(`${dir}/`) && !isRecordPath(file) && !known.has(file)
+    )
+    .sort()
+  return {
+    count: ignored.length,
+    files: ignored.slice(0, IGNORED_FILES_LISTED),
+  }
+}
