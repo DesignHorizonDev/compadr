@@ -63,7 +63,7 @@ describe('localCapabilities', () => {
     ])
   })
 
-  it('offers each assist action that the server can serve', () => {
+  it('offers the assist actions that ask the service, not the files of recommendations', () => {
     const folder = reports({
       plain: {
         cached: () => Promise.resolve(undefined),
@@ -78,7 +78,6 @@ describe('localCapabilities', () => {
     expect(localCapabilities(folder, null).actions).toEqual([
       'assist:plain',
       'assist:draft',
-      'assist:recommend',
     ])
   })
 })

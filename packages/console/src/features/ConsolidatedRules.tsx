@@ -190,15 +190,17 @@ function Suggestion({
           />
         </div>
       ) : (
-        <>
+        <LocalCommand
+          kind="pull-request"
+          command={
+            <code>{`compadr rules . --feature ${feature.id} --suggestion ${file} --open-pr`}</code>
+          }
+        >
           <p className="hint">
             To validate these rules, write them into features.yml in a pull
             request:
           </p>
-          <pre className="code-block">
-            <code>{`compadr rules . --feature ${feature.id} --suggestion ${file} --open-pr`}</code>
-          </pre>
-        </>
+        </LocalCommand>
       )}
     </div>
   )

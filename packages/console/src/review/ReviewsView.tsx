@@ -428,7 +428,7 @@ function ReviewDetail({
   const page = useMemo(() => reviewPage(report, number), [report, number])
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [reason, setReason] = useState('')
-  const opensPullRequest = useLocalCommand('pull-request')
+  const pullRequestCommands = useLocalCommand('pull-request')
   const reasonId = useId()
   if (page === undefined) {
     return (
@@ -594,7 +594,7 @@ function ReviewDetail({
             <p className="hint">
               A decision is accepted, changed or rejected on its pull request.
               This branch has none yet
-              {opensPullRequest ? ': open one as a draft.' : '.'}
+              {pullRequestCommands ? ': open one as a draft.' : '.'}
             </p>
             <LocalCommand
               kind="pull-request"
@@ -613,34 +613,42 @@ function ReviewDetail({
               </a>
               . The merge of the pull request sets the date of acceptance.
             </p>
-            <dl className="facts review-actions">
-              <dt>Accept</dt>
-              <dd>
-                <pre className="code-block">{commands.accept}</pre>
-              </dd>
-              <dt>Request changes</dt>
-              <dd>
-                <pre className="code-block">{commands.requestChanges}</pre>
-              </dd>
-              <dt>
-                <label htmlFor={reasonId}>Reject</label>
-              </dt>
-              <dd>
-                <textarea
-                  id={reasonId}
-                  className="search"
-                  rows={2}
-                  placeholder="Reason of the rejection (required)"
-                  value={reason}
-                  onChange={event => setReason(event.target.value)}
-                />
-                {commands.reject === null ? (
-                  <p className="hint">A rejection carries its reason.</p>
-                ) : (
-                  <pre className="code-block">{commands.reject}</pre>
-                )}
-              </dd>
-            </dl>
+            {pullRequestCommands && (
+              <dl className="facts review-actions">
+                <dt>Accept</dt>
+                <dd>
+                  <LocalCommand kind="pull-request" command={commands.accept} />
+                </dd>
+                <dt>Request changes</dt>
+                <dd>
+                  <LocalCommand
+                    kind="pull-request"
+                    command={commands.requestChanges}
+                  />
+                </dd>
+                <dt>
+                  <label htmlFor={reasonId}>Reject</label>
+                </dt>
+                <dd>
+                  <textarea
+                    id={reasonId}
+                    className="search"
+                    rows={2}
+                    placeholder="Reason of the rejection (required)"
+                    value={reason}
+                    onChange={event => setReason(event.target.value)}
+                  />
+                  {commands.reject === null ? (
+                    <p className="hint">A rejection carries its reason.</p>
+                  ) : (
+                    <LocalCommand
+                      kind="pull-request"
+                      command={commands.reject}
+                    />
+                  )}
+                </dd>
+              </dl>
+            )}
           </>
         )}
         <p className="hint">

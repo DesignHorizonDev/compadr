@@ -28,7 +28,6 @@ export function localCapabilities(
   }
   if (reports.plain !== undefined) actions.push('assist:plain')
   if (reports.draftDecision !== undefined) actions.push('assist:draft')
-  if (reports.recommendation !== undefined) actions.push('assist:recommend')
   return {
     version: 1,
     mode: 'local',
