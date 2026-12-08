@@ -300,7 +300,8 @@ export function DecisionPageView({
   const markChecked = useLocalCommand('mark-checked')
   const { decision } = page
   const banner = decisionBanner(page)
-  const inDraft = useStepInDraft(draftReports, draft, number, banner)
+  const stepInDraft = useStepInDraft(draftReports, draft, number, banner)
+  const inDraft = stepInDraft === 'held'
   // The draft that already holds the next step: the one after the last
   // addition from this page, or the draft whose report no longer asks for it.
   const held =
@@ -355,8 +356,13 @@ export function DecisionPageView({
     cited,
     history: history.length,
   }
+  // While the report of the draft loads, the page cannot tell whether the
+  // draft already accepts the decision: it offers no acceptance yet.
   const accepting =
-    draft !== null && draft !== undefined && actions.has('accepts')
+    draft !== null &&
+    draft !== undefined &&
+    actions.has('accepts') &&
+    stepInDraft !== 'loading'
 
   return (
     <article className="decision-page" aria-label={decisionLabel(number)}>
@@ -729,16 +735,18 @@ function LinkSummary({
  * Whether the draft already holds the next step of the decision: the report
  * of the tip of the draft no longer asks to accept it or to check its links.
  * The report of the repository shows the draft only once it is published,
- * so a page loaded again reads the report of the draft.
+ * so a page loaded again reads the report of the draft. Each commit of the
+ * draft gives it a new report, which is `loading` until the server answers.
  */
 function useStepInDraft(
   reports: Pick<ReportSource, 'get'> | undefined,
   draft: DraftState | null | undefined,
   number: number,
   banner: DecisionBanner
-): boolean {
+): 'held' | 'open' | 'loading' {
   const id = draft?.reportId ?? null
-  const [read, setRead] = useState<{ id: string; report: DriftReport }>()
+  // The report of the draft, or null when it cannot be read.
+  const [read, setRead] = useState<{ id: string; report: DriftReport | null }>()
   useEffect(() => {
     if (reports === undefined || id === null) return
     let active = true
@@ -747,14 +755,20 @@ function useStepInDraft(
         if (active) setRead({ id, report })
       },
       // Without the report of the draft, the page offers the step as before.
-      () => {}
+      () => {
+        if (active) setRead({ id, report: null })
+      }
     )
     return () => {
       active = false
     }
   }, [reports, id])
-  if (banner?.kind !== 'applies' && banner?.kind !== 'review') return false
-  if (read === undefined || read.id !== id) return false
+  if (banner?.kind !== 'applies' && banner?.kind !== 'review') return 'open'
+  if (reports === undefined || id === null) return 'open'
+  if (read?.id !== id) return 'loading'
+  if (read.report === null) return 'open'
   const page = decisionPage(read.report, number)
   return page !== undefined && decisionBanner(page)?.kind !== banner.kind
+    ? 'held'
+    : 'open'
 }
