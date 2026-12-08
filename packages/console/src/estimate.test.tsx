@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   ESTIMATE_API,
@@ -102,6 +103,27 @@ describe('the cost of a call on its button', () => {
       })
     ).toBeTruthy()
     expect(screen.queryByText(/left$/)).toBeNull()
+  })
+
+  it('drops the cost shown when the estimate after a failed call gives none', async () => {
+    const answers = [estimate(), null]
+    const source: PlainSource = {
+      ...plainSource(undefined),
+      read: () => Promise.reject(new Error('The service is away')),
+      estimate: () => Promise.resolve(answers.shift() ?? null),
+    }
+    const user = userEvent.setup()
+    render(<PlainSection source={source} id="shop" decision={4} />)
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Read in plain language 2 credits',
+      })
+    )
+    expect(await screen.findByText(/The service is away/)).toBeTruthy()
+    expect(
+      await screen.findByRole('button', { name: 'Read in plain language' })
+    ).toBeTruthy()
+    expect(screen.queryByText('7 credits left')).toBeNull()
   })
 
   it('shows no cost when the server cannot tell', async () => {

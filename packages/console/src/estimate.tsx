@@ -17,11 +17,15 @@ export function useEstimate(
   useEffect(() => {
     if (read === undefined) return
     let active = true
+    // An answer without an estimate clears the one shown before: after a
+    // failed call, an old cost would be wrong.
     read().then(
       value => {
-        if (active && value !== null) setShown({ key, value })
+        if (active) setShown(value === null ? undefined : { key, value })
       },
-      () => {}
+      () => {
+        if (active) setShown(undefined)
+      }
     )
     return () => {
       active = false
