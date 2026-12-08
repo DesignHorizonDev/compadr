@@ -292,6 +292,19 @@
   align-items: stretch;
 }
 
+/* On a narrow screen, the buttons go under the text. */
+@media (max-width: 720px) {
+  .ui-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ui-banner-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
 /* Empty state */
 .ui-empty {
   padding: 20px;

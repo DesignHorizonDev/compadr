@@ -1,7 +1,7 @@
 // The page of one decision. The header gives its status and dates, the
 // banner its next action, and four tabs its text, its code links, the files
 // that cite it and its history.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Attribution, DriftReport, ReplacedRule } from '@compadr/format'
 import type { PlainSource } from '../assist.ts'
 import type { DraftState } from '../drafts.ts'
@@ -38,6 +38,7 @@ import {
   attributionLabel,
   dateLabel,
   decisionBanner,
+  type DecisionBanner,
   decisionHistory,
   decisionPage,
   describeAttribution,
@@ -267,6 +268,7 @@ export function DecisionPageView({
   recommendationOf,
   plainOf,
   fileOf,
+  draftReports,
 }: {
   report: DriftReport
   number: number
@@ -278,6 +280,8 @@ export function DecisionPageView({
   plainOf?: { source: PlainSource; id: string }
   /** Where the whole file of the decision comes from, when the server serves it. */
   fileOf?: { source: ReportSource; id: string }
+  /** Where the report of the tip of the draft comes from. */
+  draftReports?: Pick<ReportSource, 'get'>
 }) {
   const page = useMemo(() => decisionPage(report, number), [report, number])!
   const [tab, setTab] = useState<Tab>('decision')
@@ -296,12 +300,27 @@ export function DecisionPageView({
   const markChecked = useLocalCommand('mark-checked')
   const { decision } = page
   const banner = decisionBanner(page)
+  const inDraft = useStepInDraft(draftReports, draft, number, banner)
+  // The draft that already holds the next step: the one after the last
+  // addition from this page, or the draft whose report no longer asks for it.
+  const held =
+    added ??
+    (inDraft && draft
+      ? {
+          state: draft,
+          action:
+            banner?.kind === 'applies'
+              ? ('accepted' as const)
+              : ('checked' as const),
+        }
+      : undefined)
   // The next step stays once a person added to the draft, unless the
   // addition was that step: the report shows the draft only once published.
   const next =
-    added !== undefined &&
-    ((added.action === 'accepted' && banner?.kind === 'applies') ||
-      (added.action === 'checked' && banner?.kind === 'review'))
+    inDraft ||
+    (added !== undefined &&
+      ((added.action === 'accepted' && banner?.kind === 'applies') ||
+        (added.action === 'checked' && banner?.kind === 'review')))
       ? null
       : banner
   const counts = linkCounts(page)
@@ -363,13 +382,13 @@ export function DecisionPageView({
         }
       />
 
-      {added !== undefined && (
+      {held !== undefined && (
         <ActionBanner
           tone="in-sync"
           title={
-            added.action === 'accepted'
-              ? `Accepted in the draft ${added.state.name}`
-              : `Added to the draft ${added.state.name}`
+            held.action === 'accepted'
+              ? `Accepted in the draft ${held.state.name}`
+              : `Added to the draft ${held.state.name}`
           }
           actions={
             onOpenDraft && (
@@ -380,7 +399,7 @@ export function DecisionPageView({
           }
         >
           <p>
-            The draft now holds {count(added.state.commits.length, 'commit')}. A
+            The draft now holds {count(held.state.commits.length, 'commit')}. A
             person reviews it, then publishes it as one pull request.
           </p>
         </ActionBanner>
@@ -704,4 +723,38 @@ function LinkSummary({
       </ul>
     </>
   )
+}
+
+/**
+ * Whether the draft already holds the next step of the decision: the report
+ * of the tip of the draft no longer asks to accept it or to check its links.
+ * The report of the repository shows the draft only once it is published,
+ * so a page loaded again reads the report of the draft.
+ */
+function useStepInDraft(
+  reports: Pick<ReportSource, 'get'> | undefined,
+  draft: DraftState | null | undefined,
+  number: number,
+  banner: DecisionBanner
+): boolean {
+  const id = draft?.reportId ?? null
+  const [read, setRead] = useState<{ id: string; report: DriftReport }>()
+  useEffect(() => {
+    if (reports === undefined || id === null) return
+    let active = true
+    reports.get(id).then(
+      report => {
+        if (active) setRead({ id, report })
+      },
+      // Without the report of the draft, the page offers the step as before.
+      () => {}
+    )
+    return () => {
+      active = false
+    }
+  }, [reports, id])
+  if (banner?.kind !== 'applies' && banner?.kind !== 'review') return false
+  if (read === undefined || read.id !== id) return false
+  const page = decisionPage(read.report, number)
+  return page !== undefined && decisionBanner(page)?.kind !== banner.kind
 }
