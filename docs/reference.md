@@ -221,8 +221,9 @@ jobs:
       - uses: actions/setup-node@<sha>
         with:
           node-version: 24
+      - run: npm install --global @compadr/cli
       - run: >-
-          npx compadr check . --base origin/${{ github.base_ref }} --format github
+          compadr check . --base origin/${{ github.base_ref }} --format github
           --semantic --comment "$RUNNER_TEMP/compadr-comment.md"
         env:
           COMPADR_PORTAL: <slug of the portal>
@@ -235,6 +236,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 ```
+
+The workflow installs `@compadr/cli` before it runs `compadr`. The npm package `compadr` does not contain the command line: on a runner without `@compadr/cli`, `npx compadr` downloads that package, which prints where the command line is and exits with 1.
 
 The repository must be one that the portal serves, under the account of the portal. The AI also needs `assist.semantic: true` in `compadr.yml`, as the [semantic check](#semantic-check) describes.
 
@@ -277,8 +280,14 @@ With `--base`, only the problems that the base reference does not have fail the 
 - uses: actions/checkout@<sha> # fetch-depth: 0 gives the base reference
   with:
     fetch-depth: 0
-- run: npx compadr check . --base origin/${{ github.base_ref }} --format github
+- uses: actions/setup-node@<sha>
+  with:
+    node-version: 24
+- run: npm install --global @compadr/cli
+- run: compadr check . --base origin/${{ github.base_ref }} --format github
 ```
+
+The workflow installs `@compadr/cli` before it runs `compadr`. The npm package `compadr` does not contain the command line: on a runner without `@compadr/cli`, `npx compadr` downloads that package, which prints where the command line is and exits with 1.
 
 `--format github` writes each problem as an annotation on the file and line of the pull request. The command exits with 2 on a usage error.
 
@@ -695,8 +704,12 @@ steps:
   - uses: actions/checkout@<sha>
     with:
       fetch-depth: 0
+  - uses: actions/setup-node@<sha>
+    with:
+      node-version: 24
+  - run: npm install --global @compadr/cli
   - run: >-
-      npx compadr check . --base origin/${{ github.base_ref }} --format github
+      compadr check . --base origin/${{ github.base_ref }} --format github
       --semantic --comment "$RUNNER_TEMP/compadr-comment.md"
     env:
       COMPADR_ASSIST_URL: ${{ vars.COMPADR_ASSIST_URL }}
@@ -720,19 +733,20 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 steps:
-  - run: npx compadr check . --base origin/${{ github.base_ref }} --format github
+  - run: npm install --global @compadr/cli
+  - run: compadr check . --base origin/${{ github.base_ref }} --format github
   - if: >-
       github.event.action == 'ready_for_review' ||
       (github.event.action == 'opened' && !github.event.pull_request.draft)
     run: >-
-      npx compadr check . --base origin/${{ github.base_ref }} --format github
+      compadr check . --base origin/${{ github.base_ref }} --format github
       --semantic --comment "$RUNNER_TEMP/compadr-comment.md"
     env:
       COMPADR_ASSIST_URL: ${{ vars.COMPADR_ASSIST_URL }}
       COMPADR_ASSIST_TOKEN: ${{ secrets.COMPADR_ASSIST_TOKEN }}
 ```
 
-The step that posts the comment stays as above. With this variant, a commit pushed after the pull request opened for review gets the deterministic check only. To ask the service about the last commit, pass the pull request back to draft, then to ready for review.
+The steps that check out the repository, set up Node and post the comment stay as above. With this variant, a commit pushed after the pull request opened for review gets the deterministic check only. To ask the service about the last commit, pass the pull request back to draft, then to ready for review.
 
 `--findings <file>` writes the findings as JSON, when the service answered. The JSON Schema is in [`packages/format/schema/semantic-findings.schema.json`](../packages/format/schema/semantic-findings.schema.json). The Drift page of the console shows them under the signals, as "Suggested by a model", with the quoted rule, the place in the change and the explanation. The console reads them on the optional route `GET /api/reports/:id/findings`. The development server reads `<id>.findings.json` next to the report `<id>.json`, and `compadr console` reads the files of `--findings-dir`, named after each repository. When the findings are for another commit than the report, the page says so.
 
