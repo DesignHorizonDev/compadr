@@ -34,7 +34,8 @@ describe('UsageView', () => {
       },
     })
     const user = userEvent.setup()
-    render(<UsageView portal={portal} />)
+    let changes = 0
+    render(<UsageView portal={portal} onChange={() => (changes += 1)} />)
     expect(
       await screen.findByText(/November 2026: 12 of 100 credits used/)
     ).toBeTruthy()
@@ -53,6 +54,7 @@ describe('UsageView', () => {
     await user.click(screen.getByRole('button', { name: 'Remove the cap' }))
     expect(await screen.findByText(/12 of 100 credits used/)).toBeTruthy()
     expect(caps).toEqual([150, null])
+    expect(changes).toBe(2)
   })
 
   it('offers the outcome signal only when the service records outcomes, and sets it', async () => {
@@ -176,6 +178,42 @@ describe('UsageView', () => {
     expect(
       await screen.findByText(/The organization holds no pack of credits\./)
     ).toBeTruthy()
+  })
+
+  it('shows the credits by person only when the service gives them', async () => {
+    render(
+      <UsageView
+        portal={fakePortal({
+          usage: () =>
+            Promise.resolve({
+              ...USAGE,
+              byLogin: [
+                { login: null, credits: 9 },
+                { login: 'ann', credits: 2 },
+                { login: 'bob', credits: 'many' },
+                { login: '', credits: 4 },
+                null,
+                { login: 'cid', credits: 7 },
+              ] as never,
+            }),
+        })}
+      />
+    )
+    const table = await screen.findByRole('table', { name: 'By person' })
+    const cells = [...table.querySelectorAll('tbody tr')].map(row =>
+      [...row.querySelectorAll('td')].map(cell => cell.textContent)
+    )
+    expect(cells).toEqual([
+      ['cid', '7'],
+      ['ann', '2'],
+      ['No GitHub account (CI tokens and portal pages)', '9'],
+    ])
+    cleanup()
+    render(
+      <UsageView portal={fakePortal({ usage: () => Promise.resolve(USAGE) })} />
+    )
+    await screen.findByText(/November 2026/)
+    expect(screen.queryByRole('table', { name: 'By person' })).toBeNull()
   })
 
   it('says when the portal asks no service, and when the service fails', async () => {

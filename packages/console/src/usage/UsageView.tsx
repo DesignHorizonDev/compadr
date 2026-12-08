@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import type { PortalSource, UsageInfo } from '../portal.ts'
+import { NO_PERSON, readByLogin } from './logins.ts'
 
 type Loadable<T> =
   | { state: 'loading' }
@@ -45,10 +46,18 @@ function credits(count: number): string {
 /**
  * The AI credits of the month, for the administrators: the volume that the
  * license includes, the credits that the prepaid packs hold when the service
- * gives them, the cap, the credits used by kind and by repository.
+ * gives them, the cap, the credits used by kind, by repository and, when
+ * the service counts them, by person.
  * An administrator sets the cap; the assist service stops at it.
  */
-export function UsageView({ portal }: { portal: PortalSource }) {
+export function UsageView({
+  portal,
+  onChange,
+}: {
+  portal: PortalSource
+  /** Called once the service holds a new cap or a new setting. */
+  onChange?: () => void
+}) {
   const [usage, setUsage] = useState<Loadable<UsageInfo | null>>({
     state: 'loading',
   })
@@ -94,6 +103,7 @@ export function UsageView({ portal }: { portal: PortalSource }) {
   }
   const value = usage.value
   const packs = value.packBalance
+  const byLogin = readByLogin(value.byLogin)
 
   function saveOutcomes(on: boolean) {
     setBusy(true)
@@ -101,7 +111,10 @@ export function UsageView({ portal }: { portal: PortalSource }) {
     portal
       .setUsageOutcomes(on)
       .then(
-        updated => setUsage({ state: 'ready', value: updated }),
+        updated => {
+          setUsage({ state: 'ready', value: updated })
+          onChange?.()
+        },
         (error: unknown) => setFailure(errorMessage(error))
       )
       .finally(() => setBusy(false))
@@ -116,6 +129,7 @@ export function UsageView({ portal }: { portal: PortalSource }) {
         updated => {
           setUsage({ state: 'ready', value: updated })
           setCap(String(updated.cap))
+          onChange?.()
         },
         (error: unknown) => setFailure(errorMessage(error))
       )
@@ -217,6 +231,16 @@ export function UsageView({ portal }: { portal: PortalSource }) {
         heading="Repository"
         rows={rows(value.byRepository)}
       />
+      {byLogin !== null && (
+        <UsageTable
+          caption="By person"
+          heading="GitHub account"
+          rows={byLogin.map(({ login, credits }) => [
+            login ?? NO_PERSON,
+            credits,
+          ])}
+        />
+      )}
     </div>
   )
 }

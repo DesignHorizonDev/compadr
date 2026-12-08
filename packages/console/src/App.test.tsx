@@ -384,6 +384,47 @@ describe('person signed in to a portal', () => {
     expect(await screen.findByText('down')).toBeTruthy()
   })
 
+  it('counts the sidebar credits against the cap that an administrator sets', async () => {
+    const user = userEvent.setup()
+    let current = {
+      month: '2026-12',
+      included: 50,
+      cap: 150,
+      capSet: false,
+      used: 12,
+      byKind: {},
+      byRepository: {},
+      packBalance: 100,
+    }
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          me: () =>
+            Promise.resolve({
+              login: 'boss',
+              name: 'Boss',
+              role: 'admin',
+              signsIn: true,
+            }),
+          usage: () => Promise.resolve(current),
+          setUsageCap: cap => {
+            current = { ...current, cap: cap ?? 150, capSet: cap !== null }
+            return Promise.resolve(current)
+          },
+        })}
+      />
+    )
+    expect(await screen.findByText('12 of 150')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'AI credits' }))
+    const field = await screen.findByLabelText('Cap of the month')
+    await user.clear(field)
+    await user.type(field, '20')
+    await user.click(screen.getByRole('button', { name: 'Set the cap' }))
+    expect(await screen.findByText('12 of 20')).toBeTruthy()
+    expect(screen.queryByText('12 of 150')).toBeNull()
+  })
+
   it('shows the plan and the credits, and opens the Account view', async () => {
     const user = userEvent.setup()
     render(
@@ -424,7 +465,9 @@ describe('person signed in to a portal', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Account' })
     ).toBeTruthy()
-    expect(await screen.findByText('12 of 100 included')).toBeTruthy()
+    expect(
+      await screen.findByText(/The license includes 100 credits each month/)
+    ).toBeTruthy()
     expect(
       screen.getByRole('link', { name: 'Billing' }).getAttribute('href')
     ).toBe('/billing')
