@@ -79,24 +79,33 @@ export function queueRows(reportId: string, report: DriftReport): QueueRow[] {
   }))
 }
 
+/** The text of a repository whose report the server could not compute. */
+export const UNREADABLE =
+  'The server could not compute the report. Its log gives the reason.'
+
 /**
- * The overview and the queue of the reports of a console without portal.
- * Each repository counts once, with the first report of the list that has
- * its name: the report of its followed reference, before its drafts.
+ * The reports of the repositories in a list: a report whose identifier
+ * continues the identifier of another report, after `--`, is the report of
+ * a draft or of a branch of that repository.
+ */
+export function repositoryReportIds(ids: readonly string[]): string[] {
+  return ids.filter(id => !ids.some(other => id.startsWith(`${other}--`)))
+}
+
+/**
+ * The overview and the queue of the reports of a console without portal:
+ * one line for each repository, from the report of its followed reference.
  */
 export function localOverview(reports: ReportSource): {
   overview: () => Promise<PortalOverview>
   queue: () => Promise<DriftQueue>
 } {
   async function read() {
-    const seen = new Set<string>()
-    const ids: string[] = []
-    for (const summary of await reports.list()) {
-      if (seen.has(summary.repository.name)) continue
-      seen.add(summary.repository.name)
-      ids.push(summary.id)
-    }
-    return Promise.all(
+    const listing = reports.listing
+      ? await reports.listing()
+      : { reports: await reports.list(), unreadable: [] }
+    const ids = repositoryReportIds(listing.reports.map(r => r.id))
+    const found = await Promise.all(
       ids.map(id =>
         reports.get(id).then(
           report => ({ id, report, problem: null }),
@@ -108,22 +117,32 @@ export function localOverview(reports: ReportSource): {
         )
       )
     )
+    return {
+      found,
+      unreadable: listing.unreadable.map(id => ({
+        reportId: id,
+        message: UNREADABLE,
+      })),
+    }
   }
   return {
     async overview() {
-      const found = await read()
+      const { found, unreadable } = await read()
       return {
         repositories: found.flatMap(({ id, report }) =>
           report === null ? [] : [repositoryOverview(id, report)]
         ),
-        problems: found.flatMap(({ id, problem }) =>
-          problem === null ? [] : [{ reportId: id, message: problem }]
-        ),
+        problems: [
+          ...unreadable,
+          ...found.flatMap(({ id, problem }) =>
+            problem === null ? [] : [{ reportId: id, message: problem }]
+          ),
+        ],
         refreshIntervalSeconds: 0,
       }
     },
     async queue() {
-      const found = await read()
+      const { found } = await read()
       return {
         rows: found.flatMap(({ id, report }) =>
           report === null ? [] : queueRows(id, report)

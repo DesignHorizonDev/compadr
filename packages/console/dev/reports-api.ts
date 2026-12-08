@@ -235,9 +235,14 @@ export async function handleReportRequest(
   const path = new URL(request.url ?? '/', 'http://localhost').pathname
   try {
     if (path === '/' || path === '') {
-      const { reports, problems } = await folder.list()
+      const { reports, problems, unreadable } = await folder.list()
       for (const problem of problems) warn(problem)
-      send(response, 200, { reports } satisfies ReportList)
+      send(response, 200, {
+        reports,
+        ...(unreadable === undefined || unreadable.length === 0
+          ? {}
+          : { unreadable }),
+      } satisfies ReportList)
       return
     }
     const findingsOf = /^\/(.+)\/findings$/.exec(path)

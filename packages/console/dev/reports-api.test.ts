@@ -168,6 +168,32 @@ describe('handleReportRequest', () => {
     expect(warnings).toHaveLength(2)
   })
 
+  it('names the repositories that cannot be read, without the reason', async () => {
+    const warnings: string[] = []
+    const result = { body: undefined as unknown }
+    await handleReportRequest(
+      {
+        ...reportFolder(directory),
+        list: () => ({
+          reports: [],
+          problems: ['mail: /home/someone/mail cannot be read'],
+          unreadable: ['mail'],
+        }),
+      },
+      { method: 'GET', url: '/' } as IncomingMessage,
+      {
+        set statusCode(_status: number) {},
+        setHeader() {},
+        end(body: string) {
+          result.body = JSON.parse(body)
+        },
+      } as unknown as ServerResponse,
+      message => warnings.push(message)
+    )
+    expect(result.body).toEqual({ reports: [], unreadable: ['mail'] })
+    expect(warnings).toEqual(['mail: /home/someone/mail cannot be read'])
+  })
+
   it('answers one report', async () => {
     expect(await request('GET', '/api-main')).toMatchObject({
       status: 200,

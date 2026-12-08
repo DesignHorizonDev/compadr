@@ -125,11 +125,11 @@ export function App({
   const unknown = chosenView === undefined ? unknownPath : undefined
   const [overview, setOverview] = useState<PortalOverview | null>(null)
   // Whether the server said that it is not a portal: its overview then comes
-  // from the reports that it serves.
-  const [notPortal, setNotPortal] = useState(false)
+  // from the reports that it serves. Undefined until the server answers.
+  const [notPortal, setNotPortal] = useState<boolean>()
   const localOverview = useMemo(
     () =>
-      portal !== undefined && notPortal
+      portal !== undefined && notPortal === true
         ? withLocalOverview(portal, source)
         : undefined,
     [portal, notPortal, source]
@@ -226,7 +226,7 @@ export function App({
         setOverview(value)
         setNotPortal(value === null)
       },
-      () => {}
+      () => active && setNotPortal(false)
     )
     return () => {
       active = false
@@ -397,6 +397,7 @@ export function App({
     portal,
     overview,
     localOverview,
+    overviewPending: portal !== undefined && notPortal === undefined,
     me,
     account,
     signOut,

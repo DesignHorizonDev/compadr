@@ -51,6 +51,8 @@ export interface ViewContext {
    * read from the reports that the console serves.
    */
   localOverview: PortalSource | undefined
+  /** Whether the server has not yet said if it is a portal. */
+  overviewPending: boolean
   me: Me | null
   account: AccountState
   signOut: () => void
@@ -85,12 +87,16 @@ const NEEDS = {
       : undefined,
   overview: (
     c: ViewContext
-  ): { portal: PortalSource; overview: PortalOverview | null } | undefined =>
+  ):
+    | { portal: PortalSource | undefined; overview: PortalOverview | null }
+    | undefined =>
     c.portal && c.overview
       ? { portal: c.portal, overview: c.overview }
       : c.localOverview
         ? { portal: c.localOverview, overview: null }
-        : undefined,
+        : c.overviewPending
+          ? { portal: undefined, overview: null }
+          : undefined,
   member: (c: ViewContext) =>
     c.portal && c.me ? { portal: c.portal, me: c.me } : undefined,
   admin: (c: ViewContext) =>
@@ -116,6 +122,10 @@ function content<N extends ViewNeed>(
 /** The content of the views. A view without an entry has no page yet. */
 export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
   overview: content('overview', (c, { portal, overview }) => {
+    // Until the server says whether it is a portal, the view waits.
+    if (portal === undefined) {
+      return <p className="muted">Reading the overview…</p>
+    }
     const view = (value: PortalOverview) => (
       <OverviewView
         overview={value}

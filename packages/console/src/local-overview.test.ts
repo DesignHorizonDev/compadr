@@ -1,7 +1,12 @@
 import type { DriftReport, Zone } from '@compadr/format'
 import { describe, expect, it } from 'vitest'
 import { driftRows, indexReport } from './drift/signals.ts'
-import { localOverview, withLocalOverview } from './local-overview.ts'
+import {
+  localOverview,
+  repositoryReportIds,
+  UNREADABLE,
+  withLocalOverview,
+} from './local-overview.ts'
 import { summarize, type ReportSource } from './reports.ts'
 import { fakePortal } from './testing/portal.ts'
 import { makeDecision, makeDriftReport, makeReport } from './testing/report.ts'
@@ -83,13 +88,36 @@ describe('localOverview', () => {
     expect(billing.zones).toBeNull()
   })
 
-  it('reads each repository once, from the first report of its name', async () => {
-    const followed = makeReport({ ref: 'main' })
-    const draft = makeReport({ ref: 'compadr/draft' })
+  it('reads each repository once, from the report of its followed reference', async () => {
     const overview = await localOverview(
-      source({ billing: followed, 'billing--draft': draft })
+      source({
+        billing: makeReport({ ref: 'main' }),
+        'billing--draft.console': makeReport({ ref: 'compadr/console' }),
+        'billing--feat-mail': makeReport({ ref: 'refs/heads/feat/mail' }),
+        // Two repositories with the same folder name keep their own line.
+        'billing-2': makeReport({ ref: 'main' }),
+      })
     ).overview()
+    expect(overview.repositories.map(r => r.reportId)).toEqual([
+      'billing',
+      'billing-2',
+    ])
+  })
+
+  it('lists the repositories that the server could not read as problems', async () => {
+    const reports: ReportSource = {
+      ...source({ billing: makeReport(), broken: new Error('no report') }),
+      listing: () =>
+        Promise.resolve({
+          reports: [summarize('billing', makeReport())],
+          unreadable: ['mail'],
+        }),
+    }
+    const overview = await localOverview(reports).overview()
     expect(overview.repositories.map(r => r.reportId)).toEqual(['billing'])
+    expect(overview.problems).toEqual([
+      { reportId: 'mail', message: UNREADABLE },
+    ])
   })
 
   it('lists a report that cannot be read as a problem', async () => {
@@ -131,5 +159,13 @@ describe('withLocalOverview', () => {
     )
     expect((await local.overview())?.repositories).toHaveLength(1)
     await expect(local.license()).resolves.toBeNull()
+  })
+})
+
+describe('repositoryReportIds', () => {
+  it('keeps the reports of the repositories, without their drafts and branches', () => {
+    expect(
+      repositoryReportIds(['shop', 'shop--draft.x', 'shop--fix', 'shop-2'])
+    ).toEqual(['shop', 'shop-2'])
   })
 })

@@ -16,6 +16,7 @@ function context(change: Partial<ViewContext> = {}): ViewContext {
     portal: undefined,
     overview: null,
     localOverview: undefined,
+    overviewPending: false,
     me: null,
     account: {} as AccountState,
     signOut: nothing,

@@ -330,11 +330,13 @@ export function repositoryReports(
     async list() {
       const reports: ReportList['reports'] = []
       const problems: string[] = []
+      const unreadable: string[] = []
       for (const { id, cache } of repositories) {
         try {
           reports.push(summarize(id, await cache.get()))
         } catch (error) {
           problems.push(`${id}: ${(error as Error).message}`)
+          unreadable.push(id)
         }
       }
       // The draft of a repository follows it, under the same name.
@@ -345,7 +347,7 @@ export function repositoryReports(
       } catch (error) {
         problems.push(`drafts: ${(error as Error).message}`)
       }
-      return { reports, problems }
+      return { reports, problems, unreadable }
     },
     drafts,
     reviews: repositoryId => {
