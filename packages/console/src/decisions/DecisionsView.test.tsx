@@ -112,14 +112,14 @@ describe('DecisionsView', () => {
     }
     render(<Controlled report={report} />)
     const applied = within(
-      screen.getByRole('region', { name: 'Proposed but applied' })
+      screen.getByRole('region', { name: 'Proposed but applied 1' })
     )
     expect(applied.getAllByRole('listitem')).toHaveLength(1)
     expect(
       applied.getByText('· cited by 1 file of the code · proposed 2026-10-29')
     ).toBeTruthy()
 
-    await user.click(applied.getByRole('button', { name: /Payment provider/ }))
+    await user.click(applied.getByRole('button', { name: 'Review ADR-0037' }))
     const page = within(screen.getByRole('article', { name: 'ADR-0037' }))
     expect(
       page.getByText(
@@ -724,6 +724,77 @@ describe('DecisionsView', () => {
     expect(await screen.findByText('Added to the draft console')).toBeTruthy()
     // The broken link still needs a repair: its banner stays.
     expect(screen.getByText('1 link no longer matches the code')).toBeTruthy()
+  })
+
+  it('says when a card selects no decision, apart from a search that finds none', async () => {
+    const user = userEvent.setup()
+    // No decision of this report is proposed.
+    render(<Controlled report={makeCitedReport()} />)
+    const cards = within(screen.getByRole('group', { name: 'Show' }))
+    await user.click(cards.getByRole('button', { name: /Proposed/ }))
+    expect(screen.getByText('No decision is proposed.')).toBeTruthy()
+    await user.click(cards.getByRole('button', { name: /All decisions/ }))
+    await user.type(screen.getByLabelText('Search the decisions'), 'zzz')
+    expect(screen.getByText('No decision matches the search.')).toBeTruthy()
+  })
+
+  it('filters the list from its cards and searches the text of the decisions', async () => {
+    const user = userEvent.setup()
+    const cited = makeCitedReport()
+    const report: DriftReport = {
+      ...cited,
+      decisions: cited.decisions.map(d =>
+        d.number === 37
+          ? { ...d, status: 'proposed' }
+          : d.number === 27
+            ? {
+                ...d,
+                text: {
+                  relations: [],
+                  sections: [
+                    {
+                      heading: null,
+                      line: 5,
+                      markdown: 'Files go to object storage with replication.',
+                    },
+                  ],
+                },
+              }
+            : d
+      ),
+    }
+    render(<Controlled report={report} />)
+    const cards = within(screen.getByRole('group', { name: 'Show' }))
+    expect(
+      cards.getAllByRole('button').map(button => button.textContent)
+    ).toEqual(['5 All decisions', '3 In force', '1 Proposed', '5 With drift'])
+    const table = () => within(screen.getByRole('table', { name: 'Decisions' }))
+    expect(table().getAllByRole('row')).toHaveLength(1 + 5)
+
+    await user.click(cards.getByRole('button', { name: /Proposed/ }))
+    expect(
+      cards
+        .getByRole('button', { name: /Proposed/ })
+        .getAttribute('aria-pressed')
+    ).toBe('true')
+    expect(table().getAllByRole('row')).toHaveLength(1 + 1)
+    expect(table().getByText('Payment provider')).toBeTruthy()
+
+    // The search covers the text of a decision, beyond its title.
+    await user.click(cards.getByRole('button', { name: /All decisions/ }))
+    const words = 'replication'
+    await user.type(screen.getByLabelText('Search the decisions'), words)
+    expect(table().getAllByRole('row')).toHaveLength(1 + 1)
+    expect(table().getByText('Storage')).toBeTruthy()
+
+    // The search and the card are the same when a person comes back.
+    await user.click(table().getByRole('button', { name: /Storage/ }))
+    await user.click(screen.getByRole('button', { name: '← Decisions' }))
+    expect(
+      screen.getByRole<HTMLInputElement>('searchbox', {
+        name: 'Search the decisions',
+      }).value
+    ).toBe(words)
   })
 
   it('starts the page of another decision afresh', async () => {
