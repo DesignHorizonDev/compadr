@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   driftReportJsonSchema,
   DriftReportSchema,
@@ -56,6 +57,19 @@ const SCHEMA_DIGEST = hash(JSON.stringify(driftReportJsonSchema()))
 
 // The commits of the reports kept for each reference, most recent first.
 type ReferenceList = Record<string, string[]>
+
+/** The commits of a reference with `commit` first, KEPT_REPORTS at most. */
+const listed = (commits: string[] | undefined, commit: string) =>
+  [commit, ...(commits ?? []).filter(other => other !== commit)].slice(
+    0,
+    KEPT_REPORTS
+  )
+
+// The lock of the list: 100 attempts 20 ms apart, and a lock older than
+// 30 seconds belongs to a server that stopped.
+const LOCK_ATTEMPTS = 100
+const LOCK_WAIT = 20
+const STALE_LOCK = 30 * 1000
 
 // The time of the last check of the references, by folder.
 const checked = new Map<string, number>()
@@ -139,6 +153,62 @@ class DiskReports {
   }
 
   /**
+   * Changes the list of the references under a lock: two servers or two
+   * threads that write reports of the same repository do not overwrite
+   * each other's entries. Returns the list written, or null when the lock
+   * stays taken (the list then waits for the next report).
+   */
+  async #withList(
+    change: (references: ReferenceList) => void
+  ): Promise<ReferenceList | null> {
+    mkdirSync(this.#folder, { recursive: true })
+    const lock = `${this.#list}.lock`
+    let held = false
+    for (let attempt = 0; attempt < LOCK_ATTEMPTS && !held; attempt++) {
+      try {
+        writeFileSync(lock, String(process.pid), { flag: 'wx' })
+        held = true
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+        // A lock left by a server that stopped while it held it.
+        try {
+          if (Date.now() - statSync(lock).mtimeMs > STALE_LOCK) {
+            rmSync(lock, { force: true })
+            continue
+          }
+        } catch {
+          continue
+        }
+        await sleep(LOCK_WAIT)
+      }
+    }
+    if (!held) return null
+    try {
+      const references = this.#references()
+      change(references)
+      this.#replace(this.#list, JSON.stringify(references))
+      return references
+    } finally {
+      rmSync(lock, { force: true })
+    }
+  }
+
+  /**
+   * Lists a report that a reference read from the disk: the report may
+   * have been written for another reference, and must stay while this one
+   * uses it.
+   */
+  async remember(commit: string, ref: string): Promise<void> {
+    try {
+      await this.#withList(references => {
+        references[ref] = listed(references[ref], commit)
+      })
+    } catch {
+      // The disk only saves time: the report is computed again if it goes.
+    }
+  }
+
+  /**
    * Writes the report of a reference, then keeps the last reports of each
    * reference only. `exists` tells whether a reference is still in the
    * repository: the reports of a reference that no longer exists go.
@@ -152,20 +222,23 @@ class DiskReports {
       mkdirSync(this.#folder, { recursive: true })
       const commit = report.repository.commit
       this.#replace(this.#file(commit), JSON.stringify(report))
-      const references = this.#references()
-      references[ref] = [
-        commit,
-        ...(references[ref] ?? []).filter(other => other !== commit),
-      ].slice(0, KEPT_REPORTS)
+      // The references that the repository no longer has, checked before
+      // the lock: the lock is held only while the list changes.
+      const gone = new Set<string>()
       const now = Date.now()
       if (now - (checked.get(this.#folder) ?? 0) >= CHECK_EVERY) {
         checked.set(this.#folder, now)
-        for (const other of Object.keys(references)) {
-          if (other !== ref && !(await exists(other))) delete references[other]
+        for (const other of Object.keys(this.#references())) {
+          if (other !== ref && !(await exists(other))) gone.add(other)
         }
       }
-      this.#replace(this.#list, JSON.stringify(references))
-      this.#prune(new Set(Object.values(references).flat()))
+      const references = await this.#withList(list => {
+        list[ref] = listed(list[ref], commit)
+        for (const other of gone) delete list[other]
+      })
+      if (references !== null) {
+        this.#prune(new Set(Object.values(references).flat()))
+      }
     } catch {
       // The disk only saves time: a server that cannot write keeps serving.
     }
@@ -241,7 +314,10 @@ export class ReportCache {
 
   async #compute(commit: string): Promise<DriftReport> {
     const saved = this.#disk?.read(commit)
-    if (saved) return saved
+    if (saved) {
+      await this.#disk?.remember(commit, this.#options.ref)
+      return saved
+    }
     const { repository, adrDir, generatorVersion, locateWasm } = this.#options
     const report = await createDriftReport(repository, {
       ref: commit,

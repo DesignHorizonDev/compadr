@@ -1,6 +1,7 @@
 import {
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -214,5 +215,47 @@ describe('ReportCache on disk, by reference', () => {
     hoursLater(2)
     await at('next', commits[1]!)
     expect(reported().sort()).toEqual([commits[1], commits.at(-1)].sort())
+  })
+
+  it('keeps a report that a reference read from the disk, once its writer goes', async () => {
+    await at('writer', commits[2]!)
+    // Another reference on the same commit reads the report from the disk.
+    fixture.git('update-ref', 'refs/heads/followed', commits[2]!)
+    await new ReportCache({
+      ...options,
+      ref: 'followed',
+      locateWasm: unavailable,
+    }).get()
+    fixture.git('update-ref', '-d', 'refs/heads/writer')
+    hoursLater(3)
+    await at('another', commits[3]!)
+    expect(reported()).toContain(commits[2])
+  })
+
+  it('lists the reports of two references written at once', async () => {
+    hoursLater(4)
+    await Promise.all([at('p', commits[4]!), at('q', commits[5]!)])
+    const [list] = readdirSync(cacheDir, {
+      recursive: true,
+      encoding: 'utf8',
+    }).filter(name => name.endsWith('.refs'))
+    const references = JSON.parse(
+      readFileSync(join(cacheDir, list!), 'utf8')
+    ) as Record<string, string[]>
+    expect(references.p).toEqual([commits[4]])
+    expect(references.q).toEqual([commits[5]])
+  })
+
+  it('takes over a lock that a stopped server left', async () => {
+    const [list] = readdirSync(cacheDir, {
+      recursive: true,
+      encoding: 'utf8',
+    }).filter(name => name.endsWith('.refs'))
+    const lock = join(cacheDir, `${list!}.lock`)
+    writeFileSync(lock, '1')
+    utimesSync(lock, new Date(2020, 0, 1), new Date(2020, 0, 1))
+    await at('late', commits[0]!)
+    expect(reported()).toContain(commits[0])
+    expect(readdirSync(join(lock, '..'))).not.toContain(basename(lock))
   })
 })
