@@ -40,8 +40,14 @@ Each command explains its options with `--help`. The command line needs Node 24 
 - uses: actions/checkout@<sha>
   with:
     fetch-depth: 0
-- run: npx compadr check . --base origin/${{ github.base_ref }} --format github
+- uses: actions/setup-node@<sha>
+  with:
+    node-version: 24
+- run: npm install --global @compadr/cli
+- run: compadr check . --base origin/${{ github.base_ref }} --format github
 ```
+
+The workflow installs `@compadr/cli` before it runs `compadr`. The npm package `compadr` does not contain the command line: on a runner without `@compadr/cli`, `npx compadr` downloads that package, which prints where the command line is and exits with 1.
 
 ## License
 
