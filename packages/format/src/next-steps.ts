@@ -28,13 +28,19 @@ export const NEXT_STEP_KINDS = {
   acceptDecision: 'accept-decision',
   /** Signals say that decisions no longer match the code. */
   fixBroken: 'fix-broken',
-  /** Cited code changed after its citation. */
+  /**
+   * Signals ask for a review, such as cited code that changed after its
+   * citation or an anchor that names more than one symbol.
+   */
   reviewSignals: 'review-signals',
   /** Proposed decisions wait for acceptance, next to accepted ones. */
   acceptProposed: 'accept-proposed',
   /** Fewer than half of the zones of the code are covered. */
   readCoverage: 'read-coverage',
-  /** The command line proposes to run `compadr check` in CI. */
+  /**
+   * Reserved: the command line will propose to run `compadr check` in CI
+   * once the first record exists. The engine does not compute it.
+   */
   addCheckToCi: 'add-check-to-ci',
   /** Reserved: the features of the repository wait for a declaration. */
   declareFeatures: 'declare-features',
