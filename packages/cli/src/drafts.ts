@@ -20,6 +20,14 @@ export {
   CheckedCommandError,
 } from './checked-command.ts'
 export {
+  buildInitCorrection,
+  INIT_FILES,
+  InitCommandError,
+  templateZone,
+  type InitKind,
+  type InitRequest,
+} from './init-command.ts'
+export {
   buildProposeCorrection,
   ProposeCommandError,
   type ProposeChange,

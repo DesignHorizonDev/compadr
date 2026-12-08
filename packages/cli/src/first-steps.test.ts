@@ -218,12 +218,12 @@ describe('compadr init', () => {
     )
     expect(again.code).toBe(1)
     expect(again.err).toEqual([
-      'compadr init: docs/adr already holds 1 decision record: compadr init writes the first one only',
+      'compadr init: docs/adr already holds 1 decision record, and Compadr writes the first record only in a folder without records',
     ])
     const filledRun = await run('init', filled.path)
     expect(filledRun.code).toBe(1)
     expect(filledRun.err[0]).toBe(
-      'compadr init: decisions already holds 2 decision records: compadr init writes the first one only'
+      'compadr init: decisions already holds 2 decision records, and Compadr writes the first record only in a folder without records'
     )
   })
 })
