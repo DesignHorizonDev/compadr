@@ -153,6 +153,12 @@ export interface ConsoleDrafts {
       commit: string
       /** The branch that the pull request of the draft goes into. */
       branch: string
+      /**
+       * The report of the branch at `commit`, when the caller has it. The
+       * draft starts at that commit, so it reuses the report instead of
+       * computing it again.
+       */
+      report?: DriftReport
     },
     correct: (
       report: DriftReport,
@@ -572,6 +578,23 @@ export function consoleDrafts(
         if (!created) {
           throw new DraftRequestError(
             `the draft ${name} exists already: review it on the Draft page, then publish or discard it`
+          )
+        }
+        const known = request.report
+        if (
+          known !== undefined &&
+          known.repository.commit === request.commit &&
+          // Without a folder set, both reports find the same one at that commit.
+          (repository.adrDir === undefined ||
+            known.repository.adrDir === repository.adrDir) &&
+          !tips.has(request.commit)
+        ) {
+          tips.set(
+            request.commit,
+            Promise.resolve({
+              ...known,
+              repository: { ...known.repository, ref: draft.branch },
+            })
           )
         }
         try {
