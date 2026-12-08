@@ -5,8 +5,10 @@ import { ProposeCommandError } from '@compadr/cli/drafts'
 import {
   ASSIST_API,
   ESTIMATE_API,
+  ESTIMATED_KINDS,
   KEPT_DRAFTS_API,
   type AssistEstimate,
+  type EstimatedKind,
 } from '../../src/assist.ts'
 import { PlainExcludedError, PlainRequestError } from '../plain.ts'
 import {
@@ -143,10 +145,13 @@ async function serveEstimate(
   send: (status: number, body: unknown) => void,
   warn: (message: string) => void
 ): Promise<void> {
+  const known = (ESTIMATED_KINDS as readonly string[]).includes(kind)
+    ? (kind as EstimatedKind)
+    : undefined
   const estimate =
-    kind === 'plain'
+    known === 'plain'
       ? reports.plain?.estimate
-      : kind === 'draft'
+      : known === 'draft'
         ? reports.draftDecision?.estimate
         : undefined
   if (estimate === undefined) {
