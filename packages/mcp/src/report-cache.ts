@@ -34,22 +34,42 @@ export interface ReportOptions {
   cacheDir?: string
 }
 
-/** Reports kept on disk for each repository. */
+/** Reports kept on disk for each reference of a repository. */
 export const KEPT_REPORTS = 5
 
 // A temporary file older than this belongs to a server that stopped.
 const HOUR = 60 * 60 * 1000
+// A report that no reference lists stays this long: another server may have
+// written it while this one wrote the list of the references.
+const UNLISTED = 10 * 60 * 1000
+// The files of another key (another version of Compadr or another ADR
+// folder) stay a day, while a server of that version may still run.
+const DAY = 24 * HOUR
+// The references of a folder are checked against the repository once a
+// minute at most: a page of 30 branches writes 30 reports at once.
+const CHECK_EVERY = 60 * 1000
 
 const hash = (value: string) =>
   createHash('sha256').update(value).digest('hex').slice(0, 16)
 
 const SCHEMA_DIGEST = hash(JSON.stringify(driftReportJsonSchema()))
 
+// The commits of the reports kept for each reference, most recent first.
+type ReferenceList = Record<string, string[]>
+
+// The time of the last check of the references, by folder.
+const checked = new Map<string, number>()
+
 /**
  * The reports of one repository on disk. A file name depends on the commit,
  * the ADR folder, the generator version and the schema version: a new
  * version of Compadr never reads a report of an older one. A file that cannot
  * be read or does not match the schema counts as missing.
+ *
+ * A list next to the reports, `<key>.refs`, keeps the commits of the last
+ * reports of each reference. The reports of the branches under review thus
+ * never push out the reports of the reference that the server follows, and
+ * the reports of a branch that no longer exists go.
  */
 class DiskReports {
   readonly #folder: string
@@ -79,6 +99,10 @@ class DiskReports {
     return join(this.#folder, `${commit}-${this.#key}.json`)
   }
 
+  get #list(): string {
+    return join(this.#folder, `${this.#key}.refs`)
+  }
+
   read(commit: string): DriftReport | null {
     try {
       const report = DriftReportSchema.parse(
@@ -90,31 +114,80 @@ class DiskReports {
     }
   }
 
-  /** Writes the report, then keeps the most recent files only. */
-  write(report: DriftReport): void {
+  #references(): ReferenceList {
+    try {
+      const list: unknown = JSON.parse(readFileSync(this.#list, 'utf8'))
+      if (typeof list !== 'object' || list === null) return {}
+      return Object.fromEntries(
+        Object.entries(list).filter(
+          (entry): entry is [string, string[]] =>
+            Array.isArray(entry[1]) &&
+            entry[1].every(commit => typeof commit === 'string')
+        )
+      )
+    } catch {
+      return {}
+    }
+  }
+
+  // A server that stops halfway leaves a temporary file, never a broken
+  // file.
+  #replace(file: string, content: string): void {
+    const partial = `${file}.${process.pid}.tmp`
+    writeFileSync(partial, content)
+    renameSync(partial, file)
+  }
+
+  /**
+   * Writes the report of a reference, then keeps the last reports of each
+   * reference only. `exists` tells whether a reference is still in the
+   * repository: the reports of a reference that no longer exists go.
+   */
+  async write(
+    report: DriftReport,
+    ref: string,
+    exists: (ref: string) => Promise<boolean>
+  ): Promise<void> {
     try {
       mkdirSync(this.#folder, { recursive: true })
-      const file = this.#file(report.repository.commit)
-      // A server that stops halfway leaves a temporary file, never a broken
-      // report.
-      const partial = `${file}.${process.pid}.tmp`
-      writeFileSync(partial, JSON.stringify(report))
-      renameSync(partial, file)
-      const files = readdirSync(this.#folder)
-        .filter(name => name.endsWith('.json') || name.endsWith('.tmp'))
-        .map(name => join(this.#folder, name))
-        .map(path => ({ path, time: statSync(path).mtimeMs }))
-        .sort((a, b) => b.time - a.time)
-      const reports = files.filter(file => file.path.endsWith('.json'))
-      // A temporary file left by a server that stopped halfway goes too.
-      const stale = files.filter(
-        file => file.path.endsWith('.tmp') && file.time < Date.now() - HOUR
-      )
-      for (const old of [...reports.slice(KEPT_REPORTS), ...stale]) {
-        rmSync(old.path, { force: true })
+      const commit = report.repository.commit
+      this.#replace(this.#file(commit), JSON.stringify(report))
+      const references = this.#references()
+      references[ref] = [
+        commit,
+        ...(references[ref] ?? []).filter(other => other !== commit),
+      ].slice(0, KEPT_REPORTS)
+      const now = Date.now()
+      if (now - (checked.get(this.#folder) ?? 0) >= CHECK_EVERY) {
+        checked.set(this.#folder, now)
+        for (const other of Object.keys(references)) {
+          if (other !== ref && !(await exists(other))) delete references[other]
+        }
       }
+      this.#replace(this.#list, JSON.stringify(references))
+      this.#prune(new Set(Object.values(references).flat()))
     } catch {
       // The disk only saves time: a server that cannot write keeps serving.
+    }
+  }
+
+  #prune(listed: Set<string>): void {
+    const now = Date.now()
+    const suffix = `-${this.#key}.json`
+    for (const name of readdirSync(this.#folder)) {
+      const path = join(this.#folder, name)
+      const age = now - statSync(path).mtimeMs
+      const old =
+        // A temporary file left by a server that stopped halfway.
+        name.endsWith('.tmp')
+          ? age > HOUR
+          : name.endsWith(suffix)
+            ? !listed.has(name.slice(0, -suffix.length)) && age > UNLISTED
+            : // A report or a list of another key.
+              (name.endsWith('.json') || name.endsWith('.refs')) &&
+              name !== `${this.#key}.refs` &&
+              age > DAY
+      if (old) rmSync(path, { force: true })
     }
   }
 }
@@ -176,8 +249,23 @@ export class ReportCache {
       generatorVersion,
       locateWasm,
     })
-    this.#disk?.write(report)
+    await this.#disk?.write(report, this.#options.ref, ref => this.#exists(ref))
     return report
+  }
+
+  async #exists(ref: string): Promise<boolean> {
+    try {
+      const commit = await runGit(
+        this.#options.repository,
+        'rev-parse',
+        ['--verify', '--quiet', '--end-of-options', `${ref}^{commit}`],
+        { okExitCodes: [1] }
+      )
+      return commit.trim() !== ''
+    } catch {
+      // A repository that cannot be read keeps its reports.
+      return true
+    }
   }
 
   /** Reads a file of the repository at a commit. */
