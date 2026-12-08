@@ -25,7 +25,11 @@ export interface DraftContextValue {
    * need not be the report on screen, into the selected draft.
    */
   init: (reportId: string, request: InitDraftRequest) => Promise<DraftState>
-  /** The actions of correction that the server accepts. */
+  /**
+   * The actions of correction that the pages offer: every action when the
+   * console has a draft source, none otherwise. The capabilities of the
+   * server will fill it.
+   */
   actions: ReadonlySet<DraftActionName>
   /** Shows a report, such as the report of the draft. */
   showReport: (id: string) => void

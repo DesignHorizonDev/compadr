@@ -305,7 +305,8 @@ export function App({
 
   // The React compiler memoizes the value.
   const changed = (id: string) => (state: DraftState) => {
-    setDraftState({ id, name: draftName, value: state })
+    // A change to another repository leaves the draft on screen as it is.
+    if (id === selectedId) setDraftState({ id, name: draftName, value: state })
     setListVersion(version => version + 1)
     if (id === state.reportId) setReportVersion(version => version + 1)
     return state
