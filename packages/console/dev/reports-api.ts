@@ -147,13 +147,22 @@ export function consolidationInFolder(
 }
 
 export function reportFolder(directory: string | undefined): FolderReports {
-  function read(id: string): DriftReport | string {
+  // A file that cannot be read, or that is not JSON, is an unreadable
+  // report. A JSON file of another shape is another file of the folder.
+  function read(
+    id: string
+  ): DriftReport | { problem: string; unreadable: boolean } {
     try {
       const content = readFileSync(join(directory!, `${id}.json`), 'utf8')
       const result = DriftReportSchema.safeParse(JSON.parse(content))
-      return result.success ? result.data : `${id}.json is not a drift report`
+      return result.success
+        ? result.data
+        : { problem: `${id}.json is not a drift report`, unreadable: false }
     } catch (error) {
-      return `${id}.json cannot be read: ${(error as Error).message}`
+      return {
+        problem: `${id}.json cannot be read: ${(error as Error).message}`,
+        unreadable: true,
+      }
     }
   }
 
@@ -183,17 +192,20 @@ export function reportFolder(directory: string | undefined): FolderReports {
     list() {
       const reports: ReportList['reports'] = []
       const problems: string[] = []
+      const unreadable: string[] = []
       for (const id of ids()) {
         const report = read(id)
-        if (typeof report === 'string') problems.push(report)
-        else reports.push(summarize(id, report))
+        if ('problem' in report) {
+          problems.push(report.problem)
+          if (report.unreadable) unreadable.push(id)
+        } else reports.push(summarize(id, report))
       }
-      return { reports, problems }
+      return { reports, problems, unreadable }
     },
     get(id) {
       if (!ids().includes(id)) return undefined
       const report = read(id)
-      return typeof report === 'string' ? undefined : report
+      return 'problem' in report ? undefined : report
     },
     findings(id) {
       return ids().includes(id) ? findingsInFolder(directory, id) : undefined
@@ -235,9 +247,16 @@ export async function handleReportRequest(
   const path = new URL(request.url ?? '/', 'http://localhost').pathname
   try {
     if (path === '/' || path === '') {
-      const { reports, problems } = await folder.list()
+      const { reports, problems, unreadable, repositories } =
+        await folder.list()
       for (const problem of problems) warn(problem)
-      send(response, 200, { reports } satisfies ReportList)
+      send(response, 200, {
+        reports,
+        ...(unreadable === undefined || unreadable.length === 0
+          ? {}
+          : { unreadable }),
+        ...(repositories === undefined ? {} : { repositories }),
+      } satisfies ReportList)
       return
     }
     const findingsOf = /^\/(.+)\/findings$/.exec(path)

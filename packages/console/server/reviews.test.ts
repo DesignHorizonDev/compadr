@@ -158,8 +158,9 @@ describe('the reviews of the console server', () => {
     })
     expect(await reports.branchSource(review.baseReportId)).toBeUndefined()
     // The list of reports keeps the followed reference only.
-    const { reports: listed } = await reports.list()
+    const { reports: listed, repositories } = await reports.list()
     expect(listed.map(r => r.repository.ref)).toEqual(['main'])
+    expect(repositories).toEqual([review.baseReportId])
   })
 
   it('finds the report of a branch before the list of reviews', async () => {

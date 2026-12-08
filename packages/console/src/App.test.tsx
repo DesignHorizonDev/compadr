@@ -344,6 +344,21 @@ describe('console of a portal', () => {
     expect(select('Repository').value).toBe('billing-web')
   })
 
+  it('waits for the server, then shows the overview of the local reports', async () => {
+    window.history.replaceState(null, '', '/overview')
+    let answer: (value: null) => void = () => {}
+    const portal: PortalSource = fakePortal({
+      overview: () => new Promise(resolve => (answer = resolve)),
+    })
+    render(<App source={memorySource(REPORTS)} portal={portal} />)
+    expect(await screen.findByText('Reading the overview…')).toBeTruthy()
+    answer(null)
+    expect(
+      await screen.findByRole('columnheader', { name: 'Repository' })
+    ).toBeTruthy()
+    expect(screen.queryByText(/available in a later version/)).toBeNull()
+  })
+
   it('stays on the Drift view when the server is not a portal', async () => {
     const portal: PortalSource = fakePortal({
       overview: () => Promise.resolve(null),
