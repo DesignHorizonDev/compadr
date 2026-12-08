@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import { parseNextSteps } from '@compadr/format'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { nextStepLines } from './first-steps.ts'
+import { nextStepLines, shellArgument } from './first-steps.ts'
 import { main } from './main.ts'
 
 async function run(...argv: string[]) {
@@ -58,6 +58,10 @@ beforeAll(() => {
       },
     },
   ])
+  for (const repo of [empty, filled]) {
+    repo.git('config', 'user.name', 'Init Author')
+    repo.git('config', 'user.email', 'init@example.com')
+  }
   cacheDir = mkdtempSync(join(tmpdir(), 'compadr-cache-'))
 })
 
@@ -114,6 +118,40 @@ describe('compadr check without a record', () => {
   })
 })
 
+describe('the other commands without a record', () => {
+  it('fails a command that writes records, and says what to do', async () => {
+    const { code, err } = await run(
+      'anchor',
+      empty.path,
+      '--reference',
+      'src/jobs/queue.ts'
+    )
+    expect(code).toBe(1)
+    expect(err[0]).toBe(
+      'compadr anchor: no decision record in docs/adr at HEAD'
+    )
+    expect(err.at(-1)).toContain('compadr init')
+    expect(empty.git('status', '--porcelain', '--ignored')).toBe(status)
+  })
+
+  it('goes on with a command that only reads, and says what to do', async () => {
+    const { code, err } = await run('coverage', empty.path)
+    expect(code).toBe(0)
+    expect(err[0]).toBe(
+      'compadr coverage: no decision record in docs/adr at HEAD'
+    )
+    expect(err.at(-1)).toContain('compadr init')
+  })
+})
+
+describe('shellArgument', () => {
+  it('keeps a plain path, and quotes one with a space or a quote', () => {
+    expect(shellArgument('../my-repo')).toBe('../my-repo')
+    expect(shellArgument('/tmp/my repo')).toBe(`'/tmp/my repo'`)
+    expect(shellArgument("it's")).toBe(`'it'\\''s'`)
+  })
+})
+
 describe('compadr init', () => {
   it('shows a template that cites the largest folder without decision', async () => {
     const { code, out, err } = await run('init', empty.path)
@@ -161,11 +199,20 @@ describe('compadr init', () => {
   })
 
   it('refuses a folder that already holds a record, at the tip of the draft', async () => {
+    const first = await run(
+      'init',
+      empty.path,
+      '--draft',
+      'again',
+      '--cache-dir',
+      cacheDir
+    )
+    expect(first.code).toBe(0)
     const again = await run(
       'init',
       empty.path,
       '--draft',
-      'first',
+      'again',
       '--cache-dir',
       cacheDir
     )
