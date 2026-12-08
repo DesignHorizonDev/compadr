@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   CAPABILITIES_API,
   capabilitiesOf,
+  draftActionsOf,
+  type Action,
   httpCapabilitySource,
 } from './capabilities.ts'
 
@@ -80,5 +82,26 @@ describe('httpCapabilitySource', () => {
       )
     )
     expect(await page.read()).toBeNull()
+  })
+})
+
+describe('draftActionsOf', () => {
+  it('names the actions of correction by their route, without the publication', () => {
+    expect([
+      ...draftActionsOf({
+        actions: [
+          'draft:checks',
+          'draft:init',
+          'draft:publish',
+          'assist:plain',
+        ],
+      }),
+    ]).toEqual(['checks', 'init'])
+  })
+
+  it('ignores a name that is no action of correction', () => {
+    // A server may send names that this console does not know yet.
+    const actions = ['draft:unknown', 'draft:toString'] as unknown as Action[]
+    expect([...draftActionsOf({ actions })]).toEqual([])
   })
 })
