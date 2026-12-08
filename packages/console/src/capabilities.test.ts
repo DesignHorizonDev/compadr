@@ -3,6 +3,7 @@ import {
   CAPABILITIES_API,
   capabilitiesOf,
   draftActionsOf,
+  type Action,
   httpCapabilitySource,
 } from './capabilities.ts'
 
@@ -96,5 +97,11 @@ describe('draftActionsOf', () => {
         ],
       }),
     ]).toEqual(['checks', 'init'])
+  })
+
+  it('ignores a name that is no action of correction', () => {
+    // A server may send names that this console does not know yet.
+    const actions = ['draft:unknown', 'draft:toString'] as unknown as Action[]
+    expect([...draftActionsOf({ actions })]).toEqual([])
   })
 })
