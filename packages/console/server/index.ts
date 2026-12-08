@@ -21,7 +21,11 @@ export {
   type DraftActor,
 } from './drafts.ts'
 export type { DraftState } from '../src/drafts.ts'
-export { openPullRequests } from './pull-requests.ts'
+export {
+  listOpenPullRequests,
+  openPullRequests,
+  type PullRequestListing,
+} from './pull-requests.ts'
 export { consolePlain } from './plain.ts'
 export { consoleDraftDecision, keptDrafts } from './draft-decision.ts'
 export {

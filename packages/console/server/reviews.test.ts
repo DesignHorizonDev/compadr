@@ -3,7 +3,11 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { ghCommandEnvironment, openPullRequests } from './pull-requests.ts'
+import {
+  ghCommandEnvironment,
+  listOpenPullRequests,
+  openPullRequests,
+} from './pull-requests.ts'
 import { repositoryReports } from './repository-reports.ts'
 import { branchesOf, findReviews } from './reviews.ts'
 
@@ -220,6 +224,31 @@ describe('openPullRequests', () => {
         throw new Error('no gh')
       })
     ).resolves.toEqual([])
+  })
+})
+
+describe('listOpenPullRequests', () => {
+  it('tells a failure of gh from a repository without pull requests', async () => {
+    expect(
+      await listOpenPullRequests('/repo', () => Promise.resolve('[]'))
+    ).toEqual({ ok: true, pullRequests: [] })
+    const warned: string[] = []
+    expect(
+      await listOpenPullRequests(
+        '/repo',
+        () => Promise.reject(new Error('/usr/local/bin/gh: no gh')),
+        message => warned.push(message)
+      )
+    ).toEqual({
+      ok: false,
+      problem: 'gh could not list the open pull requests',
+    })
+    // The page never sees a local path: the server log does.
+    expect(warned).toEqual(['gh pr list failed: /usr/local/bin/gh: no gh'])
+    const unreadable = await listOpenPullRequests('/repo', () =>
+      Promise.resolve('not json')
+    )
+    expect(unreadable.ok).toBe(false)
   })
 })
 
