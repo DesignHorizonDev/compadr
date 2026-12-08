@@ -29,7 +29,8 @@
     "./drift-report.schema.json": "./schema/drift-report.schema.json",
     "./assist-request.schema.json": "./schema/assist-request.schema.json",
     "./assist-suggestion.schema.json": "./schema/assist-suggestion.schema.json",
-    "./semantic-findings.schema.json": "./schema/semantic-findings.schema.json"
+    "./semantic-findings.schema.json": "./schema/semantic-findings.schema.json",
+    "./next-steps.schema.json": "./schema/next-steps.schema.json"
   },
   "scripts": {
     "schema": "node scripts/write-json-schema.ts",

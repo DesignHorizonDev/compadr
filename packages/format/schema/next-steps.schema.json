@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "repository": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "decisionsDir": {
+          "type": "string",
+          "description": "Folder where Compadr reads the decision records"
+        }
+      },
+      "required": [
+        "name",
+        "ref",
+        "commit",
+        "decisionsDir"
+      ],
+      "additionalProperties": false
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "description": "Kind of the step. A reader ignores a kind that it does not know"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "repository"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "decision"
+                  },
+                  "number": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9999
+                  }
+                },
+                "required": [
+                  "kind",
+                  "number"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "zone"
+                  },
+                  "path": {
+                    "type": "string",
+                    "description": "Path of the zone, as the report names it"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "document-section"
+                  },
+                  "path": {
+                    "type": "string",
+                    "description": "Path of the document in the repository"
+                  },
+                  "section": {
+                    "description": "Heading of the section, if any",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "section"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "feature"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "description": "What the step acts on"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "automatic",
+              "ai"
+            ],
+            "description": "automatic: Compadr or a person does it without AI"
+          },
+          "cost": {
+            "description": "Highest cost of the step in AI credits, for the method ai",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "verification": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+            "description": "Condition that closes the step on a later report, such as no-broken-signal"
+          },
+          "data": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "description": "Values that a reader puts in its text, such as counts"
+          }
+        },
+        "required": [
+          "kind",
+          "target",
+          "method",
+          "verification",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Steps of the repository, the first one to take first"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "repository",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "title": "Compadr next steps",
+  "description": "What a person can do now in one repository, computed from its drift report."
+}
