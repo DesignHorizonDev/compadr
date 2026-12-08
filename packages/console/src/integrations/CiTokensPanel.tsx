@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { formatDate } from '../drift/signals.ts'
 import type { CiToken, CiTokensInfo, PortalSource } from '../portal.ts'
+import './integrations.css'
 
 type Loadable<T> =
   | { state: 'loading' }

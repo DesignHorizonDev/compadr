@@ -1,0 +1,25 @@
+/* Styles of the proposals of an anchor. The layout of the shell and the classes that
+   several views share are in styles/shell.css. */
+
+/* Anchor proposals */
+
+.proposal {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--compadr-border-subtle);
+}
+
+.proposal p {
+  margin: 0 0 10px;
+}
+
+.proposal-option {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.proposal .code-block {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

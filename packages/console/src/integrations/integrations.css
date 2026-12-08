@@ -1,0 +1,32 @@
+/* Styles of the Integrations view. The layout of the shell and the classes that
+   several views share are in styles/shell.css. */
+
+/* The CI tokens of a portal, under its GitHub App: the token shown once,
+   the form of a new token, and the list. */
+.ci-token-created {
+  margin: 12px 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-md);
+}
+
+.ci-token-created p {
+  margin: 0;
+}
+
+.ci-token-created .code-block {
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ci-token-repositories {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-md);
+}

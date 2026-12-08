@@ -1,0 +1,205 @@
+/* Styles of the account, in the sidebar and in the Account view. The layout of the shell and the classes that
+   several views share are in styles/shell.css. */
+
+/* The person signed in to a portal, under the navigation: the name and
+   the role, the plan, and the AI credits of the month. */
+.sidebar-account {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--compadr-border);
+  font-size: 13px;
+}
+
+.sidebar-account p {
+  margin: 0;
+}
+
+.account-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 6px;
+  font: inherit;
+  text-align: left;
+  color: var(--compadr-text);
+  background: none;
+  border: 0;
+  border-radius: var(--compadr-radius-md);
+  cursor: pointer;
+}
+
+.account-card:hover,
+.account-card[aria-current='page'] {
+  background: var(--compadr-selected);
+}
+
+.account-card:focus-visible {
+  outline: 2px solid var(--compadr-cobalt);
+  outline-offset: 1px;
+}
+
+.account-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--compadr-paper);
+  background: var(--compadr-ink);
+  border-radius: 50%;
+}
+
+.account-avatar.large {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+}
+
+.account-who {
+  display: grid;
+  min-width: 0;
+}
+
+.account-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-role {
+  font-size: 12px;
+  color: var(--compadr-text-muted);
+}
+
+.account-plan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.account-plan.large {
+  margin: 12px 0;
+  padding: 0;
+  font-size: 13.5px;
+}
+
+.plan-badge {
+  padding: 2px 9px;
+  font-family: var(--compadr-font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--compadr-cobalt);
+  background: var(--compadr-selected);
+  border-radius: var(--compadr-radius-full);
+}
+
+.account-credits {
+  display: grid;
+  gap: 5px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+
+.account-credits > p:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--compadr-text-secondary);
+}
+
+.account-credits.large {
+  max-width: 420px;
+  margin: 16px 0 4px;
+  padding: 0;
+  font-size: 13.5px;
+}
+
+.credits-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  background: var(--compadr-border-subtle);
+  border-radius: var(--compadr-radius-full);
+}
+
+.credits-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--compadr-cobalt);
+  border-radius: inherit;
+}
+
+.account-section {
+  padding: 20px 22px;
+  font-size: 13.5px;
+  background: var(--compadr-surface);
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-xl);
+}
+
+.account-section p {
+  margin: 0;
+}
+
+.account-section > .hint {
+  margin-top: 10px;
+}
+
+.account-section-title {
+  margin: 0 0 14px;
+  font-family: var(--compadr-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--compadr-text-muted);
+}
+
+.account-person {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.account-person-name {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.account-facts {
+  margin-bottom: 0;
+}
+
+.button-primary {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--compadr-paper);
+  text-decoration: none;
+  background: var(--compadr-ink);
+  border-radius: var(--compadr-radius-md);
+}
+
+.button-primary:hover {
+  background: var(--compadr-cobalt);
+}
+
+.button-primary:focus-visible {
+  outline: 2px solid var(--compadr-cobalt);
+  outline-offset: 2px;
+}
+
+.account-section .table-wrap {
+  margin-top: 12px;
+}

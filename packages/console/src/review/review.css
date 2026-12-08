@@ -1,0 +1,23 @@
+/* Styles of the Reviews view. The layout of the shell and the classes that
+   several views share are in styles/shell.css. */
+
+.overlaps {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.overlaps > li {
+  margin-bottom: 8px;
+}
+.overlaps .hint {
+  padding-left: 16px;
+}
+.criteria {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+}
+.review-actions .code-block {
+  margin: 0;
+}

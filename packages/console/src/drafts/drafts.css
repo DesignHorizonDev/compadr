@@ -1,0 +1,53 @@
+/* Styles of the Draft view and the review of a draft. The layout of the shell and the classes that
+   several views share are in styles/shell.css. */
+
+/* The review of a draft in a portal: the patch, its comments and the forms. */
+.patch-file {
+  margin: 16px 0;
+}
+
+.patch-path {
+  margin: 0 0 4px;
+}
+
+.patch {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.patch-add {
+  color: var(--compadr-state-in-sync-text);
+  background: var(--compadr-state-in-sync-bg);
+}
+
+.patch-del {
+  color: var(--compadr-state-broken-text);
+  background: var(--compadr-state-broken-bg);
+}
+
+.patch-hunk,
+.patch-meta {
+  color: var(--compadr-text-muted);
+}
+
+.review-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.review-line {
+  width: 64px;
+}
+
+.review-text {
+  flex: 1 1 100%;
+  min-height: 64px;
+  padding: 8px;
+  font: inherit;
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-md);
+}

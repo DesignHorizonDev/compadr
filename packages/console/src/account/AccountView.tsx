@@ -4,6 +4,7 @@ import { InvitationsPanel } from '../people/InvitationsPanel.tsx'
 import type { Me, PortalSource } from '../portal.ts'
 import { capNote, creditsLine, planDate, type AccountState } from './account.ts'
 import { CreditsBar, initialOf, ROLE_LABELS } from './AccountSummary.tsx'
+import './account.css'
 
 const RIGHTS = {
   reader: 'You read every page of the portal.',

@@ -16,6 +16,7 @@ import { openPullRequestCommand, reviewCommands } from './commands.ts'
 import { reviewPage, type OverlapReason } from './overlaps.ts'
 import { safeHref } from '../links.ts'
 import { placeAddress, readPlace } from '../place.ts'
+import './review.css'
 
 type Loadable<T> =
   | { state: 'loading' }
