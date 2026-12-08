@@ -32,6 +32,7 @@ export function DecisionsView({
   recommendationOf,
   plainOf,
   fileOf,
+  draftReports,
   onOpenDraft,
 }: {
   report: DriftReport
@@ -45,6 +46,8 @@ export function DecisionsView({
   plainOf?: { source: PlainSource; id: string }
   /** Where the whole file of a decision comes from, when the server serves it. */
   fileOf?: { source: ReportSource; id: string }
+  /** Where the report of the tip of the draft comes from. */
+  draftReports?: Pick<ReportSource, 'get'>
 }) {
   // The search and the card outlive the page of a decision, so that Back
   // finds the same list again.
@@ -64,6 +67,7 @@ export function DecisionsView({
       recommendationOf={recommendationOf}
       plainOf={plainOf}
       fileOf={fileOf}
+      draftReports={draftReports}
     />
   ) : (
     <DecisionList

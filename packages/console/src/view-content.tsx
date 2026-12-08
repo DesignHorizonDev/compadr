@@ -225,6 +225,7 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
           ? undefined
           : { source: c.source, id: reportId }
       }
+      draftReports={c.source}
     />
   )),
   reviews: content('report-id', (c, { reportId }) => (

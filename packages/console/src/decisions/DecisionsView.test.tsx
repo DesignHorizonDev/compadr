@@ -590,6 +590,175 @@ describe('DecisionsView', () => {
     expect(opened).toBe(1)
   })
 
+  it('does not offer again a decision that the draft already accepts, after a reload', async () => {
+    const cited = makeCitedReport()
+    const report: DriftReport = {
+      ...cited,
+      decisions: cited.decisions.map(d =>
+        d.number === 37 ? { ...d, status: 'proposed' } : d
+      ),
+    }
+    // The draft already holds a commit from an earlier visit of the page.
+    const draft = {
+      name: 'console',
+      repository: '/repo',
+      baseReportId: 'shop',
+      reportId: 'shop--draft.console',
+      base: 'c'.repeat(40),
+      baseBranch: 'main',
+      commits: [
+        {
+          commit: 'a'.repeat(40),
+          subject: 'accept',
+          author: 'Ana',
+          authorEmail: 'ana@example.com',
+        },
+      ],
+      drafts: [],
+    } satisfies DraftState
+    const reject = () => Promise.reject(new Error('not in this test'))
+    const value = {
+      draft,
+      check: reject,
+      anchor: reject,
+      init: reject,
+      accept: reject,
+      validateRules: reject,
+      actions: new Set(['accepts'] as const),
+      showReport: () => {},
+      selectDraft: () => {},
+    }
+    const asked: string[] = []
+    const view = (tip: DriftReport) => (
+      <DraftContext.Provider value={value}>
+        <DecisionsView
+          report={report}
+          selected={37}
+          onSelect={() => {}}
+          draftReports={{
+            get: id => {
+              asked.push(id)
+              return Promise.resolve(tip)
+            },
+          }}
+        />
+      </DraftContext.Provider>
+    )
+
+    // In the report of the draft, the decision is accepted.
+    const { unmount } = render(view(cited))
+    expect(
+      await screen.findByText('Accepted in the draft console')
+    ).toBeTruthy()
+    expect(screen.getByText(/The draft now holds 1 commit\./)).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: 'Accept the decision' })
+    ).toBeNull()
+    expect(
+      screen.queryByText('The code already applies this decision')
+    ).toBeNull()
+    expect(asked).toEqual(['shop--draft.console'])
+    unmount()
+
+    // A draft whose commits leave the decision proposed keeps the step.
+    render(view(report))
+    await Promise.resolve()
+    expect(
+      await screen.findByRole('button', { name: 'Accept the decision' })
+    ).toBeTruthy()
+    expect(screen.queryByText('Accepted in the draft console')).toBeNull()
+  })
+
+  it('offers no acceptance while the report of the draft loads', async () => {
+    const cited = makeCitedReport()
+    const report: DriftReport = {
+      ...cited,
+      decisions: cited.decisions.map(d =>
+        d.number === 37 ? { ...d, status: 'proposed' } : d
+      ),
+    }
+    const commit = (n: number) => ({
+      commit: String(n).repeat(40),
+      subject: 'a correction',
+      author: 'Ana',
+      authorEmail: 'ana@example.com',
+    })
+    const draftAt = (reportId: string, commits: number) =>
+      ({
+        name: 'console',
+        repository: '/repo',
+        baseReportId: 'shop',
+        reportId,
+        base: 'c'.repeat(40),
+        baseBranch: 'main',
+        commits: Array.from({ length: commits }, (_, i) => commit(i + 1)),
+        drafts: [],
+      }) satisfies DraftState
+    const reject = () => Promise.reject(new Error('not in this test'))
+    // Each read of a report of the draft waits until the test answers it.
+    const pending = new Map<string, (report: DriftReport) => void>()
+    const draftReports: Pick<ReportSource, 'get'> = {
+      get: (id: string) =>
+        new Promise<DriftReport>(resolve => pending.set(id, resolve)),
+    }
+    const view = (draft: DraftState) => (
+      <DraftContext.Provider
+        value={{
+          draft,
+          check: reject,
+          anchor: reject,
+          init: reject,
+          accept: reject,
+          validateRules: reject,
+          actions: new Set(['accepts'] as const),
+          showReport: () => {},
+          selectDraft: () => {},
+        }}
+      >
+        <DecisionsView
+          report={report}
+          selected={37}
+          onSelect={() => {}}
+          draftReports={draftReports}
+        />
+      </DraftContext.Provider>
+    )
+
+    const { rerender } = render(view(draftAt('shop--draft.1', 1)))
+    expect(
+      screen.getByText('The code already applies this decision')
+    ).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: 'Accept the decision' })
+    ).toBeNull()
+    // The draft leaves the decision proposed: the page offers the step.
+    pending.get('shop--draft.1')!(report)
+    expect(
+      await screen.findByRole('button', { name: 'Accept the decision' })
+    ).toBeTruthy()
+
+    // Another page adds a commit: the tip of the draft has a new report.
+    rerender(view(draftAt('shop--draft.2', 2)))
+    expect(
+      screen.queryByRole('button', { name: 'Accept the decision' })
+    ).toBeNull()
+    // In that report, the decision is accepted.
+    pending.get('shop--draft.2')!(cited)
+    expect(
+      await screen.findByText('Accepted in the draft console')
+    ).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: 'Accept the decision' })
+    ).toBeNull()
+
+    // A report of the draft that cannot be read leaves the step offered.
+    draftReports.get = () => Promise.reject(new Error('unreadable'))
+    rerender(view(draftAt('shop--draft.3', 3)))
+    expect(
+      await screen.findByRole('button', { name: 'Accept the decision' })
+    ).toBeTruthy()
+  })
+
   it('shows the whole file of the decision when the server serves it', async () => {
     const user = userEvent.setup()
     const asked: [string, number][] = []
