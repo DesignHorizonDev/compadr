@@ -138,6 +138,10 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
           c.openReport(id)
           c.go('decisions', { decision: number })
         }}
+        onOpenStep={(id, action) => {
+          c.openReport(id)
+          c.go(action.view, { decision: action.decision })
+        }}
       />
     )
     // A console without portal reads its overview when the view opens.
