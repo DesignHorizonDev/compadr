@@ -254,9 +254,10 @@ describe('decisions of a file', () => {
     await user.click(screen.getByRole('button', { name: 'Files' }))
     await user.click(screen.getByRole('button', { name: 'src/a.ts' }))
     await user.click(screen.getByRole('button', { name: /ADR-0027 Storage/ }))
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'Decisions'
-    )
+    // The page of the decision owns the title, in place of the view's.
+    expect(
+      screen.getAllByRole('heading', { level: 1 }).map(h => h.textContent)
+    ).toEqual(['ADR-0027 Storage'])
     expect(screen.getByRole('article', { name: 'ADR-0027' })).toBeTruthy()
     // Another view closes the decision: Decisions opens on its list.
     await user.click(screen.getByRole('button', { name: 'Drift' }))

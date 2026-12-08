@@ -398,6 +398,13 @@ export function App({
       : loaded?.id === selectedId
         ? loaded.report
         : { state: 'loading' }
+  // The page of a decision gives its own title: the decision it shows.
+  const decisionOpen =
+    unknown === undefined &&
+    view === 'decisions' &&
+    openDecision !== undefined &&
+    report?.state === 'ready' &&
+    report.value.decisions.some(d => d.number === openDecision)
 
   // A decision stays open only while its view and its report stay on screen.
   function selectRepository(name: string) {
@@ -544,9 +551,11 @@ export function App({
               </select>
             </header>
             <main className="content">
-              <PageHeader
-                title={unknown === undefined ? viewLabel(view) : NOT_FOUND}
-              />
+              {!decisionOpen && (
+                <PageHeader
+                  title={unknown === undefined ? viewLabel(view) : NOT_FOUND}
+                />
+              )}
               {unknown !== undefined ? (
                 <div className="content-note" role="alert">
                   <p>

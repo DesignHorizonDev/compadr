@@ -209,6 +209,7 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       report={report}
       selected={c.open.decision}
       onSelect={c.selectDecision}
+      onOpenDraft={() => c.select('draft')}
       recommendationOf={
         c.source.recommendation === undefined || reportId === undefined
           ? undefined
@@ -218,6 +219,11 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
         c.plain === undefined || reportId === undefined
           ? undefined
           : { source: c.plain, id: reportId }
+      }
+      fileOf={
+        c.source.decisionFile === undefined || reportId === undefined
+          ? undefined
+          : { source: c.source, id: reportId }
       }
     />
   )),

@@ -61,8 +61,14 @@ export interface DataTableProps<Row> {
   /** Rows per page. Without it, the table shows every row. */
   pageSize?: number
   initialSort?: { id: string; desc?: boolean }
+  /** The value that each filtered column shows first, by column. */
+  initialFilters?: Readonly<Record<string, string>>
   /** Lets the person select rows; the actions receive their identifiers. */
   selectionActions?: (ids: string[], clear: () => void) => ReactNode
+  /** The name of a row for its checkbox; its identifier by default. */
+  rowLabel?: (row: Row) => string
+  /** Which rows the person can select; every row by default. */
+  canSelect?: (row: Row) => boolean
   /** What the table shows without any row. */
   empty?: ReactNode
 }
@@ -123,7 +129,10 @@ export function DataTable<Row extends RowData>({
   search,
   pageSize,
   initialSort,
+  initialFilters,
   selectionActions,
+  canSelect,
+  rowLabel,
   empty,
 }: DataTableProps<Row>) {
   const searchId = useId()
@@ -137,7 +146,12 @@ export function DataTable<Row extends RowData>({
     getRowId: row => rowId(row),
     globalFilterFn: 'includesString',
     getColumnCanGlobalFilter: () => true,
-    enableRowSelection: selectionActions !== undefined,
+    enableRowSelection:
+      selectionActions === undefined
+        ? false
+        : canSelect === undefined
+          ? true
+          : row => canSelect(row.original),
     // A sorted column goes from ascending to descending and back.
     enableSortingRemoval: false,
     state: {
@@ -152,6 +166,9 @@ export function DataTable<Row extends RowData>({
       sorting: initialSort
         ? [{ id: initialSort.id, desc: !!initialSort.desc }]
         : [],
+      columnFilters: Object.entries(initialFilters ?? {}).map(
+        ([id, value]) => ({ id, value })
+      ),
       pagination: { pageIndex: 0, pageSize: pageSize ?? 1 },
       columnVisibility: Object.fromEntries(
         columns.filter(c => c.hidden).map(c => [c.id, false])
@@ -301,12 +318,14 @@ export function DataTable<Row extends RowData>({
               >
                 {selectionActions !== undefined && (
                   <td className="ui-table-check">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${row.id}`}
-                      checked={row.getIsSelected()}
-                      onChange={row.getToggleSelectedHandler()}
-                    />
+                    {row.getCanSelect() && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${rowLabel?.(row.original) ?? row.id}`}
+                        checked={row.getIsSelected()}
+                        onChange={row.getToggleSelectedHandler()}
+                      />
+                    )}
                   </td>
                 )}
                 {row.getVisibleCells().map(cell => (

@@ -185,6 +185,8 @@ export function markCheckedCommand(ref: string, references: string[]): string {
 }
 
 export interface HistoryEntry {
+  /** Unique in the history: the commit, or the reference checked. */
+  id: string
   date: string
   /** A commit of the record, or the check of one of its references. */
   kind: 'commit' | 'check'
@@ -222,6 +224,7 @@ export function decisionHistory(
 ): HistoryEntry[] {
   const decision = report.decisions.find(d => d.number === number)
   const commits: HistoryEntry[] = (decision?.history ?? []).map(entry => ({
+    id: `commit:${entry.commit}`,
     date: entry.date,
     kind: 'commit',
     commit: entry.commit,
@@ -231,6 +234,7 @@ export function decisionHistory(
   const checks: HistoryEntry[] = report.references
     .filter(r => r.decision === number && r.checkedAt)
     .map(r => ({
+      id: `check:${r.id}`,
       date: r.checkedAt!,
       kind: 'check',
       commit: null,
@@ -240,4 +244,41 @@ export function decisionHistory(
   return [...commits, ...checks].sort((a, b) =>
     a.date === b.date ? 0 : a.date < b.date ? 1 : -1
   )
+}
+
+/** The number of code links of a decision at each level, and in sync. */
+export type LinkCounts = Record<DriftLevel | 'in-sync', number>
+
+export function linkCounts(page: DecisionPage): LinkCounts {
+  const counts: LinkCounts = { broken: 0, review: 0, order: 0, 'in-sync': 0 }
+  for (const link of page.links) counts[link.level ?? 'in-sync'] += 1
+  return counts
+}
+
+/**
+ * The next action of the page of a decision, as its banner shows it: the
+ * first case that applies, or null.
+ */
+export type DecisionBanner =
+  | { kind: 'applies'; files: number }
+  | { kind: 'broken'; links: number }
+  | { kind: 'review'; links: number }
+  | { kind: 'superseded'; by: number }
+  | null
+
+export function decisionBanner(page: DecisionPage): DecisionBanner {
+  const files = page.citedBy.filter(file => file.inCode).length
+  if (page.decision.status === 'proposed' && files > 0) {
+    return { kind: 'applies', files }
+  }
+  const counts = linkCounts(page)
+  if (counts.broken > 0) return { kind: 'broken', links: counts.broken }
+  if (counts.review > 0) return { kind: 'review', links: counts.review }
+  const by = page.decision.supersededBy[0]
+  return by === undefined ? null : { kind: 'superseded', by }
+}
+
+/** The label of the date of a decision: when it was proposed or decided. */
+export function dateLabel(decision: Decision): string {
+  return decision.status === 'proposed' ? 'Proposed on' : 'Decided on'
 }

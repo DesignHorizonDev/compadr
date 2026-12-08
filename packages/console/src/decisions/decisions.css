@@ -1,0 +1,86 @@
+/* The page of a decision: its text beside the cards about it. */
+.decision-page {
+  max-width: 1120px;
+}
+
+.decision-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+
+/* The text of a decision keeps a width that reads well. */
+.decision-text {
+  max-width: 72ch;
+}
+
+.decision-facts {
+  grid-template-columns: 96px 1fr;
+  margin: 0;
+}
+
+.link-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  border-radius: var(--compadr-radius-sm);
+}
+
+.link-bar span {
+  flex-basis: 0;
+}
+
+.link-bar-broken {
+  background: var(--compadr-state-broken);
+}
+
+.link-bar-review {
+  background: var(--compadr-state-review);
+}
+
+.link-bar-order {
+  background: var(--compadr-state-order);
+}
+
+.link-bar-in-sync {
+  background: var(--compadr-state-in-sync);
+}
+
+.link-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.link-legend li + li {
+  margin-top: 6px;
+}
+
+@media (max-width: 900px) {
+  .decision-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.record-file summary {
+  cursor: pointer;
+  color: var(--compadr-text-muted);
+}
+
+.record-file pre {
+  margin: 12px 0 0;
+  max-height: 480px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+/* A long cited path wraps, so that the other columns keep their width. */
+.decision-page .ui-table-grid code {
+  overflow-wrap: anywhere;
+}
