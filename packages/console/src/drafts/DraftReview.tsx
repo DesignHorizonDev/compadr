@@ -130,7 +130,8 @@ export function DraftReview({
           ? current.rule.approvedBy.length > 0
             ? `You can publish the draft: ${current.rule.approvedBy.join(', ')} approved it.`
             : 'You can publish the draft: the repository needs no approval.'
-          : `You cannot publish the draft yet: ${current.rule.reason}. Your own approval does not count for you.`}
+          : // Only a rule that requires approvals makes the own approval matter.
+            `You cannot publish the draft yet: ${current.rule.reason}.${current.rule.required > 0 ? ' Your own approval does not count for you.' : ''}`}
       </p>
       {latest && (
         <p className="hint">
