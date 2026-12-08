@@ -118,6 +118,53 @@ describe('DataTable', () => {
     expect(pages.textContent).toContain('3–3 of 3')
   })
 
+  it('shows every row on one page without a page size, as rows arrive', () => {
+    const table = (rows: Decision[]) => (
+      <DataTable
+        label="Decisions"
+        rows={rows}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        initialSort={{ id: 'number' }}
+      />
+    )
+    const { rerender } = render(table([]))
+    rerender(table(ROWS))
+    expect(titles()).toEqual([
+      'Record decisions',
+      'Use Postgres',
+      'Cache the reports',
+    ])
+  })
+
+  it('gives its actions the selected rows that it shows, and no other', () => {
+    const acted: string[][] = []
+    const table = (rows: Decision[]) => (
+      <DataTable
+        label="Decisions"
+        rows={rows}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        selectionActions={ids => (
+          <Button onClick={() => acted.push(ids)}>Mark as checked</Button>
+        )}
+      />
+    )
+    const { rerender } = render(table(ROWS))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select 2' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select 10' }))
+    // A filter hides the proposed decision: it leaves the selection.
+    fireEvent.change(screen.getByLabelText('Filter by status'), {
+      target: { value: 'Accepted' },
+    })
+    expect(screen.getByRole('status').textContent).toContain('1 selected')
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as checked' }))
+    expect(acted).toEqual([['2']])
+    // A row gone from the rows leaves it too.
+    rerender(table(ROWS.filter(d => d.number !== 2)))
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
   it('hides a column that the person unticks, but not a fixed one', () => {
     render(
       <DataTable

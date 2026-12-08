@@ -140,23 +140,31 @@ export function DataTable<Row extends RowData>({
     enableRowSelection: selectionActions !== undefined,
     // A sorted column goes from ascending to descending and back.
     enableSortingRemoval: false,
-    state: { rowSelection },
+    state: {
+      rowSelection,
+      // Without a page size, one page holds every row, however many come.
+      ...(pageSize === undefined
+        ? { pagination: { pageIndex: 0, pageSize: Math.max(rows.length, 1) } }
+        : {}),
+    },
     onRowSelectionChange: setRowSelection,
     initialState: {
       sorting: initialSort
         ? [{ id: initialSort.id, desc: !!initialSort.desc }]
         : [],
-      pagination: {
-        pageIndex: 0,
-        pageSize: pageSize ?? Math.max(rows.length, 1),
-      },
+      pagination: { pageIndex: 0, pageSize: pageSize ?? 1 },
       columnVisibility: Object.fromEntries(
         columns.filter(c => c.hidden).map(c => [c.id, false])
       ),
     },
   })
   const align = new Map(columns.map(c => [c.id, c.align ?? 'start']))
-  const selected = Object.keys(rowSelection).filter(id => rowSelection[id])
+  // The selection counts the rows that the table shows: a row hidden by a
+  // filter, or gone from the rows, is not given to the actions.
+  const selected = table
+    .getFilteredRowModel()
+    .rows.filter(row => rowSelection[row.id])
+    .map(row => row.id)
   const shown = table.getFilteredRowModel().rows.length
   const page = table.state.pagination
   const first = shown === 0 ? 0 : page.pageIndex * page.pageSize + 1
