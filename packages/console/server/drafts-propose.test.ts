@@ -43,13 +43,14 @@ afterAll(() => {
 })
 
 /** The decisions that each correction received, and nothing written. */
-async function propose(name: string, report?: DriftReport) {
+async function propose(name: string, report?: DriftReport, adrDir?: string) {
   const drafts = consoleDrafts(
     [
       {
         id: 'repo',
         repository: fixture.path,
         ref: 'main',
+        ...(adrDir === undefined ? {} : { adrDir }),
         commit: () => Promise.resolve(main),
       },
     ],
@@ -93,5 +94,17 @@ it('computes the report when the one of the branch is for another commit', async
   }
   const seen = await propose('propose-d', other)
   expect(seen.repository.commit).toBe(tip)
+  expect(seen.decisions).toHaveLength(1)
+})
+
+it('computes the report when the one of the branch reads another folder', async () => {
+  const computed = await propose('propose-e', undefined, 'docs/adr')
+  const other: DriftReport = {
+    ...computed,
+    repository: { ...computed.repository, adrDir: 'adr' },
+    decisions: [],
+  }
+  const seen = await propose('propose-f', other, 'docs/adr')
+  expect(seen.repository.adrDir).toBe('docs/adr')
   expect(seen.decisions).toHaveLength(1)
 })

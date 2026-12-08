@@ -580,25 +580,23 @@ export function consoleDrafts(
             `the draft ${name} exists already: review it on the Draft page, then publish or discard it`
           )
         }
+        // The report of the branch serves this correction only. It may carry
+        // what the server added for the branch, such as its pull requests, so
+        // it never becomes the cached report of the tip of the draft.
         const known = request.report
-        if (
+        const reused =
           known !== undefined &&
           known.repository.commit === request.commit &&
           // Without a folder set, both reports find the same one at that commit.
           (repository.adrDir === undefined ||
-            known.repository.adrDir === repository.adrDir) &&
-          !tips.has(request.commit)
-        ) {
-          tips.set(
-            request.commit,
-            Promise.resolve({
-              ...known,
-              repository: { ...known.repository, ref: draft.branch },
-            })
-          )
-        }
+            known.repository.adrDir === repository.adrDir)
+            ? {
+                ...known,
+                repository: { ...known.repository, ref: draft.branch },
+              }
+            : undefined
         try {
-          const report = await tipReport(repository, draft)
+          const report = reused ?? (await tipReport(repository, draft))
           const tip = report.repository.commit
           const correction = await correct(report, file =>
             runGit(drafts.clone, 'show', [`${tip}:${file}`])
