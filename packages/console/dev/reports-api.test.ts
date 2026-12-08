@@ -136,6 +136,10 @@ describe('reportFolder', () => {
     ])
   })
 
+  it('names the reports that cannot be read, and not the other JSON files', () => {
+    expect(reportFolder(directory).list().unreadable).toEqual(['cut'])
+  })
+
   it('reads one report and nothing outside the listed ones', () => {
     const folder = reportFolder(directory)
     expect(folder.get('api-main')).toEqual(main)
@@ -148,6 +152,7 @@ describe('reportFolder', () => {
     expect(reportFolder(undefined).list()).toEqual({
       reports: [],
       problems: [],
+      unreadable: [],
     })
   })
 
@@ -178,6 +183,7 @@ describe('handleReportRequest', () => {
           reports: [],
           problems: ['mail: /home/someone/mail cannot be read'],
           unreadable: ['mail'],
+          repositories: ['shop'],
         }),
       },
       { method: 'GET', url: '/' } as IncomingMessage,
@@ -190,7 +196,11 @@ describe('handleReportRequest', () => {
       } as unknown as ServerResponse,
       message => warnings.push(message)
     )
-    expect(result.body).toEqual({ reports: [], unreadable: ['mail'] })
+    expect(result.body).toEqual({
+      reports: [],
+      unreadable: ['mail'],
+      repositories: ['shop'],
+    })
     expect(warnings).toEqual(['mail: /home/someone/mail cannot be read'])
   })
 

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { driftRows, indexReport } from './drift/signals.ts'
 import {
   localOverview,
-  repositoryReportIds,
   UNREADABLE,
   withLocalOverview,
 } from './local-overview.ts'
@@ -88,19 +87,30 @@ describe('localOverview', () => {
     expect(billing.zones).toBeNull()
   })
 
-  it('reads each repository once, from the report of its followed reference', async () => {
-    const overview = await localOverview(
-      source({
-        billing: makeReport({ ref: 'main' }),
-        'billing--draft.console': makeReport({ ref: 'compadr/console' }),
-        'billing--feat-mail': makeReport({ ref: 'refs/heads/feat/mail' }),
-        // Two repositories with the same folder name keep their own line.
-        'billing-2': makeReport({ ref: 'main' }),
-      })
-    ).overview()
+  it('reads the reports that the server names as those of the repositories', async () => {
+    const all = {
+      app: makeReport({ ref: 'main' }),
+      'app--api': makeReport({ ref: 'main' }),
+      'app--draft.console': makeReport({ ref: 'compadr/console' }),
+      'mail--draft.console': makeReport({ ref: 'compadr/console' }),
+    }
+    const reports: ReportSource = {
+      ...source(all),
+      listing: () =>
+        Promise.resolve({
+          reports: Object.entries(all).map(([id, r]) => summarize(id, r)),
+          // The report of mail cannot be computed: its draft is no line.
+          unreadable: ['mail'],
+          repositories: ['app', 'app--api'],
+        }),
+    }
+    const overview = await localOverview(reports).overview()
     expect(overview.repositories.map(r => r.reportId)).toEqual([
-      'billing',
-      'billing-2',
+      'app',
+      'app--api',
+    ])
+    expect(overview.problems).toEqual([
+      { reportId: 'mail', message: UNREADABLE },
     ])
   })
 
@@ -111,6 +121,7 @@ describe('localOverview', () => {
         Promise.resolve({
           reports: [summarize('billing', makeReport())],
           unreadable: ['mail'],
+          repositories: ['billing'],
         }),
     }
     const overview = await localOverview(reports).overview()
@@ -159,13 +170,5 @@ describe('withLocalOverview', () => {
     )
     expect((await local.overview())?.repositories).toHaveLength(1)
     await expect(local.license()).resolves.toBeNull()
-  })
-})
-
-describe('repositoryReportIds', () => {
-  it('keeps the reports of the repositories, without their drafts and branches', () => {
-    expect(
-      repositoryReportIds(['shop', 'shop--draft.x', 'shop--fix', 'shop-2'])
-    ).toEqual(['shop', 'shop-2'])
   })
 })

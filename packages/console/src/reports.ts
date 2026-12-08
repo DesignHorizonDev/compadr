@@ -35,6 +35,12 @@ export interface ReportList {
    * identifier. The reason stays in the log of the server.
    */
   unreadable?: string[]
+  /**
+   * The reports of the followed references of the repositories, by
+   * identifier: the other reports are those of drafts or branches. Without
+   * it, every listed report is the report of a repository.
+   */
+  repositories?: string[]
 }
 
 export interface ReportSource {
@@ -90,7 +96,11 @@ export function httpReportSource(
 
   async function listing(): Promise<Required<ReportList>> {
     const body = (await getJson(REPORTS_API)) as ReportList
-    return { reports: body.reports, unreadable: body.unreadable ?? [] }
+    return {
+      reports: body.reports,
+      unreadable: body.unreadable ?? [],
+      repositories: body.repositories ?? body.reports.map(r => r.id),
+    }
   }
 
   return {

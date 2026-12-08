@@ -84,15 +84,6 @@ export const UNREADABLE =
   'The server could not compute the report. Its log gives the reason.'
 
 /**
- * The reports of the repositories in a list: a report whose identifier
- * continues the identifier of another report, after `--`, is the report of
- * a draft or of a branch of that repository.
- */
-export function repositoryReportIds(ids: readonly string[]): string[] {
-  return ids.filter(id => !ids.some(other => id.startsWith(`${other}--`)))
-}
-
-/**
  * The overview and the queue of the reports of a console without portal:
  * one line for each repository, from the report of its followed reference.
  */
@@ -101,10 +92,12 @@ export function localOverview(reports: ReportSource): {
   queue: () => Promise<DriftQueue>
 } {
   async function read() {
+    // The server names the reports of the followed references. A source
+    // without that list lists the reports of the repositories only.
     const listing = reports.listing
       ? await reports.listing()
-      : { reports: await reports.list(), unreadable: [] }
-    const ids = repositoryReportIds(listing.reports.map(r => r.id))
+      : { reports: await reports.list(), unreadable: [], repositories: null }
+    const ids = listing.repositories ?? listing.reports.map(r => r.id)
     const found = await Promise.all(
       ids.map(id =>
         reports.get(id).then(
