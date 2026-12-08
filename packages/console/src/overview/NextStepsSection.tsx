@@ -3,7 +3,12 @@ import { parseNextSteps, type NextStepList } from '@compadr/format'
 import type { PortalOverview, RepositoryOverview } from '../portal.ts'
 import { Button, Card, StatusPill } from '../ui/index.ts'
 import { fetchNextSteps } from './next-steps.ts'
-import { nextStepTexts, noStepText, type StepAction } from './next-step-text.ts'
+import {
+  nextStepTexts,
+  noStepText,
+  type StepAction,
+  type StepText,
+} from './next-step-text.ts'
 
 type StepsState =
   | { state: 'loading' }
@@ -153,26 +158,47 @@ function RepositorySteps({
   return (
     <ol className="next-steps-list">
       {texts.map((step, i) => (
-        <li key={i} role={step.blocking ? 'status' : undefined}>
-          {step.pill && (
-            <>
-              <StatusPill tone={step.pill.tone}>
-                {step.pill.label}
-              </StatusPill>{' '}
-            </>
-          )}
-          {step.text}
-          {step.detail && <p className="muted">{step.detail}</p>}
-          {step.action && (
-            <>
-              {' '}
-              <Button size="small" onClick={() => onAction(step.action!)}>
-                {step.action.label}
-              </Button>
-            </>
+        <li key={i}>
+          {step.blocking ? (
+            // The live region sits inside the item, so that the list keeps
+            // only list items.
+            <div role="status">
+              <StepBody step={step} onAction={onAction} />
+            </div>
+          ) : (
+            <StepBody step={step} onAction={onAction} />
           )}
         </li>
       ))}
     </ol>
+  )
+}
+
+/** The pill, the text, the sentence of the server and the button of a step. */
+function StepBody({
+  step,
+  onAction,
+}: {
+  step: StepText
+  onAction: (action: StepAction) => void
+}) {
+  return (
+    <>
+      {step.pill && (
+        <>
+          <StatusPill tone={step.pill.tone}>{step.pill.label}</StatusPill>{' '}
+        </>
+      )}
+      {step.text}
+      {step.detail && <p className="muted">{step.detail}</p>}
+      {step.action && (
+        <>
+          {' '}
+          <Button size="small" onClick={() => onAction(step.action!)}>
+            {step.action.label}
+          </Button>
+        </>
+      )}
+    </>
   )
 }

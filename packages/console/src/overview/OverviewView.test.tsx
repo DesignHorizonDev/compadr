@@ -321,6 +321,8 @@ describe('OverviewView next steps', () => {
       )
     )
     const pending = await within(section()).findByRole('status')
+    // The live region sits inside a list item of the list of steps.
+    expect(pending.parentElement?.tagName).toBe('LI')
     expect(pending.textContent).toBe(
       'Computing Compadr is computing the report of billing-api. The steps appear once the report is ready.'
     )
