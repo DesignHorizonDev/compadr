@@ -1,7 +1,10 @@
-// The settings of Compadr for one repository: `compadr.yml` in the ADR
-// folder, next to `features.yml`. The file is optional; each setting has a
-// default.
+// The settings of Compadr for one repository: `compadr.yml` at the root of
+// the repository, or in the folder of the decision records, next to
+// `features.yml`. When both exist, the file at the root wins. The file is
+// optional; each setting has a default.
 //
+//   decisions:
+//     dir: architecture/decisions
 //   rules:
 //     policy: preferred
 //   assist:
@@ -11,7 +14,7 @@
 import { normalizeRepositoryPath } from './file-decisions.ts'
 import { parseYaml } from './yaml.ts'
 
-/** Name of the settings file, in the ADR folder. */
+/** Name of the settings file, at the root or in the ADR folder. */
 export const COMPADR_CONFIG = 'compadr.yml'
 
 /**
@@ -41,6 +44,11 @@ export interface AssistSettings {
 }
 
 export interface CompadrConfig {
+  /**
+   * `decisions.dir`: the folder of the decision records, as a path of the
+   * repository. Null when the file does not set it.
+   */
+  decisionsDir: string | null
   rulePolicy: RulePolicy
   assist: AssistSettings
   /** Settings left at their default, with the reason. */
@@ -69,6 +77,33 @@ function readRules(rules: unknown, config: CompadrConfig): void {
       `${COMPADR_CONFIG}: rules.policy is ${JSON.stringify(policy)}, not one of ${RULE_POLICIES.join(', ')}`
     )
   }
+}
+
+function readDecisions(decisions: unknown, config: CompadrConfig): void {
+  if (decisions === undefined || decisions === null) return
+  if (!isRecord(decisions)) {
+    config.problems.push(`${COMPADR_CONFIG}: decisions is not a map`)
+    return
+  }
+  const dir = decisions.dir
+  if (dir === undefined || dir === null) return
+  const path =
+    typeof dir === 'string' ? normalizeRepositoryPath(dir.trim()) : ''
+  // The folder is a path of the repository: neither its root, nor a path
+  // that leaves it, nor an absolute path.
+  if (
+    path === '' ||
+    path === '.' ||
+    path.startsWith('/') ||
+    /^[A-Za-z]:/.test(path) ||
+    path.split('/').includes('..')
+  ) {
+    config.problems.push(
+      `${COMPADR_CONFIG}: decisions.dir is ${JSON.stringify(dir)}, not a folder of the repository`
+    )
+    return
+  }
+  config.decisionsDir = path
 }
 
 // A setting of `assist` that cannot be read turns the semantic check off: an
@@ -122,6 +157,7 @@ function readAssist(assist: unknown, config: CompadrConfig): void {
 /** Reads `compadr.yml`. A setting that cannot be read keeps its default. */
 export function parseCompadrConfig(text: string): CompadrConfig {
   const config: CompadrConfig = {
+    decisionsDir: null,
     rulePolicy: DEFAULT_RULE_POLICY,
     assist: { semantic: false, exclude: [] },
     problems: [],
@@ -140,6 +176,7 @@ export function parseCompadrConfig(text: string): CompadrConfig {
     config.problems.push(`${COMPADR_CONFIG} is not a map`)
     return config
   }
+  readDecisions(data.decisions, config)
   readRules(data.rules, config)
   readAssist(data.assist, config)
   return config

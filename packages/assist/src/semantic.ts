@@ -179,7 +179,7 @@ export function notSent(
   what = 'the semantic check'
 ): string | null {
   if (report.assist?.semantic !== true) {
-    return `${what} is off for this repository: set assist.semantic to true in ${report.repository.adrDir}/compadr.yml`
+    return `${what} is off for this repository: set assist.semantic to true in ${report.decisionsFolder?.configFile ?? `${report.repository.adrDir}/compadr.yml`}`
   }
   if (options.unavailable !== undefined) return options.unavailable
   if (options.url === undefined || options.url === '') {

@@ -473,6 +473,46 @@ export const ZoneSchema = z.object({
   coverage: z.enum(ZONE_COVERAGES),
 })
 
+/**
+ * Where the folder of the decision records comes from:
+ * - `option`: the command or the server named it;
+ * - `config`: `decisions.dir` of the `compadr.yml` at the root;
+ * - `detected`: the first usual folder that holds a record;
+ * - `default`: `docs/adr`, when nothing else applies.
+ */
+export const DECISIONS_DIR_SOURCES = [
+  'option',
+  'config',
+  'detected',
+  'default',
+] as const
+
+/** How many files of the folder the report lists by name, at most. */
+export const IGNORED_FILES_LISTED = 50
+
+export const DecisionsFolderSchema = z.object({
+  source: z.enum(DECISIONS_DIR_SOURCES),
+  configFile: z
+    .string()
+    .nullable()
+    .describe('Path of the compadr.yml that was read, or null without one'),
+  ignored: z
+    .object({
+      count: z.int().min(0),
+      files: z
+        .array(z.string())
+        .describe(`The first ${IGNORED_FILES_LISTED} of them, in path order`),
+    })
+    .describe(
+      'Files of the folder whose name is not the name of a record, left unread; the files that Compadr reads or writes there are not counted'
+    ),
+  notes: z
+    .array(z.string())
+    .describe(
+      'What a person may want to know about the folder and the settings, such as a compadr.yml that is not read. A note never fails the check'
+    ),
+})
+
 export const DriftReportSchema = z
   .object({
     schemaVersion: z.literal(REPORT_SCHEMA_VERSION),
@@ -524,6 +564,9 @@ export const DriftReportSchema = z
       .describe(
         'Folders of code and how much the decisions in force reach them'
       ),
+    decisionsFolder: DecisionsFolderSchema.optional().describe(
+      'Where the folder of the records comes from, and the files that it holds besides the records'
+    ),
   })
   .meta({
     title: 'Compadr drift report',
@@ -547,6 +590,8 @@ export type DecisionText = z.infer<typeof DecisionTextSchema>
 export type DriftReport = z.infer<typeof DriftReportSchema>
 export type Zone = z.infer<typeof ZoneSchema>
 export type ZoneCoverage = (typeof ZONE_COVERAGES)[number]
+export type DecisionsDirSource = (typeof DECISIONS_DIR_SOURCES)[number]
+export type DecisionsFolder = z.infer<typeof DecisionsFolderSchema>
 
 /** JSON Schema of the drift report, as published in `schema/`. */
 export function driftReportJsonSchema(): Record<string, unknown> {

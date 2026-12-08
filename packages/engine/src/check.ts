@@ -49,6 +49,7 @@ export const CHECK_NOTICES = [
   'decision-text-too-long',
   'consolidated-rule-stale',
   'proposed-applied',
+  'config-note',
 ] as const
 
 /** A record longer than this, in lines, mixes the decision with other text. */
@@ -245,7 +246,9 @@ function ruleProblems(
     problems.push({
       rule: 'config-invalid',
       decision: null,
-      file: `${report.repository.adrDir}/${COMPADR_CONFIG}`,
+      file:
+        report.decisionsFolder?.configFile ??
+        `${report.repository.adrDir}/${COMPADR_CONFIG}`,
       line: null,
       message: problem,
       key: `config-invalid:${problem.replace(/\b(?:line|column|col) \d+|\d+:\d+/gi, '#')}`,
@@ -347,6 +350,20 @@ export function checkNotices(report: DriftReport): CheckProblem[] {
       line: null,
       message: `The rules in force of ${feature.label} were validated on ${feature.rules.validated}, and ${stale.map(n => `ADR ${pad(n)}`).join(', ')} changed since: consolidate them again (compadr assist consolidate, then compadr rules)`,
       key: `consolidated-rule-stale:${feature.id}`,
+    })
+  }
+  // What the reading of the folder and of compadr.yml left aside, such as a
+  // second compadr.yml.
+  for (const note of report.decisionsFolder?.notes ?? []) {
+    notices.push({
+      rule: 'config-note',
+      decision: null,
+      file:
+        report.decisionsFolder?.configFile ??
+        `${report.repository.adrDir}/${COMPADR_CONFIG}`,
+      line: null,
+      message: note,
+      key: `config-note:${note}`,
     })
   }
   return notices

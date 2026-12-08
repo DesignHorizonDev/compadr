@@ -262,8 +262,12 @@ export function repositoryReports(
       try {
         const { options: o } = repository
         const base = await repository.cache.commit()
+        // Without a folder in the options, the report of the followed
+        // reference gives the folder that the engine found.
+        const adrDir =
+          o.adrDir ?? (await repository.cache.get()).repository.adrDir
         const [branches, pullRequests] = await Promise.all([
-          findReviews(o.repository, o.adrDir ?? 'docs/adr', base),
+          findReviews(o.repository, adrDir, base),
           // A lookup of one report needs the branches, not their pull request.
           only === undefined
             ? (sources.pullRequests?.(o.repository) ?? Promise.resolve([]))
@@ -391,8 +395,24 @@ export function repositoryReports(
             from: b.from,
             report: {
               repository: { ...report.repository, commit: b.commit },
+              // As the engine reads them: compadr.yml at the root of the
+              // branch, else the one of the folder of the records.
               assist: parseCompadrConfig(
-                await settingsAt(path, b.commit, `${adrDir}/${COMPADR_CONFIG}`)
+                (
+                  await runGit(path, 'ls-tree', [
+                    '--name-only',
+                    '--end-of-options',
+                    b.commit,
+                    '--',
+                    COMPADR_CONFIG,
+                  ])
+                ).trim() !== ''
+                  ? await settingsAt(path, b.commit, COMPADR_CONFIG)
+                  : await settingsAt(
+                      path,
+                      b.commit,
+                      `${adrDir}/${COMPADR_CONFIG}`
+                    )
               ).assist,
             },
           }),

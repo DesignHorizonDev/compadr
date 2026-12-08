@@ -28,7 +28,15 @@ export function nextSteps(report: DriftReport): NextStep[] {
         target: repository,
         method: 'automatic',
         verification: 'has-decision',
-        data: { decisionsDir: report.repository.adrDir },
+        data: {
+          decisionsDir: report.repository.adrDir,
+          ...(report.decisionsFolder === undefined
+            ? {}
+            : {
+                decisionsDirSource: report.decisionsFolder.source,
+                ignoredFiles: report.decisionsFolder.ignored.count,
+              }),
+        },
       },
     ]
   }
