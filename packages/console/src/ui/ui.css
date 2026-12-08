@@ -1,0 +1,318 @@
+/* The components that every page builds on: page header, button, pill,
+   status of a decision, card, action banner and empty state. Colors, fonts
+   and radii come from the tokens. */
+
+/* Page header */
+.ui-page-header {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.ui-page-heading {
+  min-width: 0;
+}
+
+.ui-page-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.ui-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--compadr-text-tertiary);
+}
+
+.ui-page-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+/* Button */
+.ui-button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid var(--compadr-border-strong);
+  border-radius: var(--compadr-radius-md);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 6%);
+}
+
+.ui-button-secondary {
+  color: var(--compadr-text-secondary);
+  background: var(--compadr-surface);
+}
+
+.ui-button-secondary:hover:not(:disabled) {
+  background: var(--compadr-surface-subtle);
+}
+
+.ui-button-primary {
+  color: var(--compadr-paper);
+  background: var(--compadr-cobalt);
+  border-color: var(--compadr-cobalt);
+}
+
+.ui-button-primary:hover:not(:disabled) {
+  background: var(--compadr-ink);
+  border-color: var(--compadr-ink);
+}
+
+.ui-button:focus-visible {
+  outline: 2px solid var(--compadr-cobalt);
+  outline-offset: 2px;
+}
+
+.ui-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.ui-button-small {
+  padding: 3px 10px;
+  font-size: 12.5px;
+}
+
+.ui-button-cost {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+/* Pill and status of a decision */
+.ui-pill,
+.ui-status {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 1px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: var(--compadr-radius-full);
+}
+
+.ui-pill-in-sync {
+  color: var(--compadr-state-in-sync-text);
+  background: var(--compadr-state-in-sync-bg);
+}
+
+.ui-pill-review {
+  color: var(--compadr-state-review-text);
+  background: var(--compadr-state-review-bg);
+}
+
+.ui-pill-broken {
+  color: var(--compadr-state-broken-text);
+  background: var(--compadr-state-broken-bg);
+}
+
+.ui-pill-order {
+  color: var(--compadr-state-order-text);
+  background: var(--compadr-state-order-bg);
+}
+
+.ui-pill-info {
+  color: var(--compadr-state-info-text);
+  background: var(--compadr-state-info-bg);
+}
+
+.ui-status {
+  color: var(--compadr-text-secondary);
+  background: var(--compadr-surface);
+  border: 1px solid var(--compadr-border-strong);
+}
+
+.ui-status::before {
+  width: 7px;
+  height: 7px;
+  content: '';
+  background: var(--compadr-text-faint);
+  border-radius: 50%;
+}
+
+.ui-status-proposed::before {
+  background: var(--compadr-ochre);
+}
+
+.ui-status-accepted::before {
+  background: var(--compadr-state-in-sync);
+}
+
+.ui-status-superseded,
+.ui-status-deprecated,
+.ui-status-rejected {
+  color: var(--compadr-text-muted);
+}
+
+/* Card */
+.ui-card {
+  margin-bottom: 16px;
+  background: var(--compadr-surface);
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-lg);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 6%);
+}
+
+.ui-card-header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--compadr-border-subtle);
+}
+
+.ui-card-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.ui-card-description {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--compadr-text-muted);
+}
+
+.ui-card-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.ui-card-body {
+  padding: 14px 16px;
+}
+
+.ui-card-flush {
+  padding: 0;
+}
+
+/* Action banner */
+.ui-banner {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  background: var(--compadr-surface);
+  border: 1px solid var(--compadr-border);
+  border-left: 4px solid var(--compadr-state-review);
+  border-radius: var(--compadr-radius-lg);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 6%);
+}
+
+.ui-banner-broken {
+  border-left-color: var(--compadr-state-broken);
+}
+
+.ui-banner-in-sync {
+  border-left-color: var(--compadr-state-in-sync);
+}
+
+.ui-banner-order {
+  border-left-color: var(--compadr-state-order);
+}
+
+.ui-banner-info {
+  border-left-color: var(--compadr-state-info);
+}
+
+.ui-banner-text {
+  min-width: 0;
+  max-width: 68ch;
+  color: var(--compadr-text-secondary);
+}
+
+.ui-banner-text p {
+  margin: 0 0 6px;
+}
+
+.ui-banner-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--compadr-state-review-text);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.ui-banner-broken .ui-banner-kicker {
+  color: var(--compadr-state-broken-text);
+}
+
+.ui-banner-in-sync .ui-banner-kicker {
+  color: var(--compadr-state-in-sync-text);
+}
+
+.ui-banner-order .ui-banner-kicker {
+  color: var(--compadr-state-order-text);
+}
+
+.ui-banner-info .ui-banner-kicker {
+  color: var(--compadr-state-info-text);
+}
+
+.ui-banner-title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--compadr-text);
+}
+
+.ui-banner-text .ui-banner-fine {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--compadr-text-muted);
+}
+
+.ui-banner-actions {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: stretch;
+}
+
+/* Empty state */
+.ui-empty {
+  padding: 20px;
+  font-size: 13.5px;
+  color: var(--compadr-text-muted);
+  background: var(--compadr-surface);
+  border: 1px dashed var(--compadr-border-strong);
+  border-radius: var(--compadr-radius-lg);
+}
+
+.ui-empty-title {
+  margin: 0 0 6px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--compadr-text);
+}
+
+.ui-empty-text p {
+  margin: 0 0 8px;
+}
+
+.ui-empty-action {
+  margin-top: 12px;
+}
