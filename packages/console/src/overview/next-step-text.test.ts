@@ -93,14 +93,28 @@ describe('nextStepText', () => {
     ])
   })
 
-  it('writes a failed computation with its reason, and without', () => {
-    const failed = step('report-failed', { message: 'git failed' })
-    expect(nextStepText(failed, list(failed))?.text).toBe(
-      'The last computation of the report of billing-api failed: git failed'
-    )
-    const bare = step('report-failed')
-    expect(nextStepText(bare, list(bare))?.text).toBe(
-      'The last computation of the report of billing-api failed.'
+  it('shows the sentence of the server under a failed computation, and nothing else', () => {
+    const failed = step('report-failed', { message: ' git failed ' })
+    expect(nextStepText(failed, list(failed))).toEqual({
+      text: 'The last computation of the report of billing-api failed.',
+      action: null,
+      blocking: true,
+      detail: 'git failed',
+    })
+    const bare = step('report-failed', { reason: 'timeout' })
+    expect(nextStepText(bare, list(bare))).toEqual({
+      text: 'The last computation of the report of billing-api failed.',
+      action: null,
+      blocking: true,
+    })
+  })
+
+  it('names the folder of the records when no data names it', () => {
+    const first = step('write-first-decision')
+    const bare = { ...list(first) }
+    bare.repository = { ...bare.repository, decisionsDir: '' }
+    expect(nextStepText(first, bare)?.text).toBe(
+      'billing-api has no decision record in the folder of the records. Write a first record in this folder, or create one from a template.'
     )
   })
 })
@@ -113,6 +127,13 @@ describe('a repository that the server does not read', () => {
       action: null,
       blocking: true,
     })
+    const told = step('repository-unserved', {
+      reason: 'size',
+      message: 'An administrator can change the installation.',
+    })
+    expect(nextStepText(told, list(told))?.detail).toBe(
+      'An administrator can change the installation.'
+    )
   })
 })
 

@@ -20,6 +20,11 @@ export interface StepText {
   /** Null when the step has no view to open, such as a report in computation. */
   action: StepAction | null
   /**
+   * The sentence that the server wrote for a blocking step, in
+   * `data.message`. The page shows it as it is, under the text.
+   */
+  detail?: string
+  /**
    * True when the report cannot give the other steps: the report is in
    * computation, its last computation failed, or the server does not read
    * the repository.
@@ -38,6 +43,14 @@ function decisionName(number: number): string {
   return `ADR ${String(number).padStart(4, '0')}`
 }
 
+/** Adds the sentence of the server, when the step carries one. */
+function withDetail(step: NextStep, text: StepText): StepText {
+  const message = step.data.message
+  return typeof message === 'string' && message.trim() !== ''
+    ? { ...text, detail: message.trim() }
+    : text
+}
+
 /** The text of one step, or null for a kind that this version does not know. */
 export function nextStepText(
   step: NextStep,
@@ -54,25 +67,24 @@ export function nextStepText(
         action: null,
         blocking: true,
       }
-    case NEXT_STEP_KINDS.reportFailed: {
-      const reason = step.data.message
-      return {
-        text:
-          typeof reason === 'string' && reason !== ''
-            ? `The last computation of the report of ${name} failed: ${reason}`
-            : `The last computation of the report of ${name} failed.`,
+    case NEXT_STEP_KINDS.reportFailed:
+      return withDetail(step, {
+        text: `The last computation of the report of ${name} failed.`,
         action: null,
         blocking: true,
-      }
-    }
+      })
     case NEXT_STEP_KINDS.repositoryUnserved:
-      return {
+      return withDetail(step, {
         text: `The server does not read ${name}, so Compadr gives no step for it.`,
         action: null,
         blocking: true,
-      }
+      })
     case NEXT_STEP_KINDS.writeFirstDecision: {
-      const dir = String(step.data.decisionsDir ?? list.repository.decisionsDir)
+      const named = step.data.decisionsDir ?? list.repository.decisionsDir
+      const dir =
+        typeof named === 'string' && named !== ''
+          ? named
+          : 'the folder of the records'
       const ignored = count('ignoredFiles')
       return {
         text:

@@ -270,7 +270,7 @@ function RepositoryLine({
         </code>
       </td>
       <td>
-        {numbers.format(r.decisions.inForce)} in force
+        {numbers.format(inForce(r))} in force
         {r.decisions.proposed > 0 && (
           <span className="muted">
             {' '}
@@ -292,6 +292,17 @@ function RepositoryLine({
       </td>
     </tr>
   )
+}
+
+/**
+ * The decisions in force, as the glossary counts them: the accepted ones,
+ * when the server gives their number. An older server gives only the
+ * decisions that are neither superseded nor deprecated.
+ */
+function inForce(r: RepositoryOverview): number {
+  const decisions: RepositoryOverview['decisions'] & { accepted?: number } =
+    r.decisions
+  return decisions.accepted ?? decisions.inForce
 }
 
 /** A date with its hour, in UTC, such as "Nov 2, 2026, 10:05 UTC". */

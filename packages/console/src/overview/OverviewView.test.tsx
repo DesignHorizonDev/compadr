@@ -333,4 +333,54 @@ describe('OverviewView next steps', () => {
       )
     ).toBeTruthy()
   })
+
+  it('reads the steps that the overview carries, without asking the route', async () => {
+    const loadSteps = vi.fn(() => Promise.resolve(null))
+    renderView(
+      undefined,
+      {
+        ...OVERVIEW,
+        repositories: [
+          {
+            ...OVERVIEW.repositories[0]!,
+            steps: [
+              {
+                kind: 'repository-unserved',
+                target: { kind: 'repository' },
+                method: 'automatic',
+                verification: 'repository-served',
+                data: { reason: 'size', message: 'Ask an administrator.' },
+              },
+            ],
+          } as PortalOverview['repositories'][number],
+          OVERVIEW.repositories[1]!,
+        ],
+      },
+      loadSteps
+    )
+    const unserved = await within(section()).findByRole('status')
+    expect(unserved.textContent).toBe(
+      'The server does not read billing-api, so Compadr gives no step for it.Ask an administrator.'
+    )
+    expect(loadSteps).toHaveBeenCalledTimes(1)
+    expect(loadSteps).toHaveBeenCalledWith('web')
+  })
+})
+
+describe('OverviewView decisions in force', () => {
+  it('counts the accepted decisions when the server gives them', () => {
+    renderView(undefined, {
+      ...OVERVIEW,
+      repositories: [
+        {
+          ...OVERVIEW.repositories[0]!,
+          decisions: { total: 12, inForce: 10, proposed: 2, accepted: 8 },
+        } as PortalOverview['repositories'][number],
+      ],
+    })
+    const line = screen
+      .getByRole('button', { name: 'billing-api' })
+      .closest('tr')!
+    expect(line.textContent).toContain('8 in force · 2 proposed')
+  })
 })

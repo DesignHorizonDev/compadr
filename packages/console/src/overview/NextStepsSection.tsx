@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { NextStepList } from '@compadr/format'
-import type { PortalOverview } from '../portal.ts'
+import {
+  parseNextSteps,
+  type NextStep,
+  type NextStepList,
+} from '@compadr/format'
+import type { PortalOverview, RepositoryOverview } from '../portal.ts'
 import { fetchNextSteps } from './next-steps.ts'
 import { nextStepTexts, noStepText, type StepAction } from './next-step-text.ts'
 
@@ -8,6 +12,36 @@ type StepsState =
   | { state: 'loading' }
   | { state: 'ready'; list: NextStepList | null }
   | { state: 'error'; message: string }
+
+/** A repository whose overview may carry its steps, as a portal serves them. */
+type WithSteps = RepositoryOverview & { steps?: readonly NextStep[] }
+
+/**
+ * The steps that the overview carries for a repository, or undefined when it
+ * carries none: the section then asks the route of the steps.
+ */
+export function stepsInOverview(r: WithSteps): StepsState | undefined {
+  if (r.steps === undefined) return undefined
+  try {
+    return {
+      state: 'ready',
+      list: parseNextSteps({
+        schemaVersion: 1,
+        // The overview does not name the folder of the records: the step of
+        // a first record names it in its data.
+        repository: {
+          name: r.name,
+          ref: r.ref,
+          commit: r.commit,
+          decisionsDir: '',
+        },
+        steps: r.steps,
+      }),
+    }
+  } catch (error) {
+    return { state: 'error', message: errorMessage(error) }
+  }
+}
 
 /** The steps from the server of the console. Stable, as an effect needs. */
 const readSteps = (reportId: string) => fetchNextSteps(reportId)
@@ -54,6 +88,7 @@ export function NextStepsSection({
         },
       }))
     for (const r of overview.repositories) {
+      if (stepsInOverview(r) !== undefined) continue
       loadSteps(r.reportId).then(
         list => keep(r.reportId, { state: 'ready', list }),
         (error: unknown) =>
@@ -75,7 +110,9 @@ export function NextStepsSection({
           <li key={r.reportId}>
             <RepositorySteps
               name={r.name}
-              state={steps[r.reportId] ?? { state: 'loading' }}
+              state={
+                stepsInOverview(r) ?? steps[r.reportId] ?? { state: 'loading' }
+              }
               onAction={action => onAction(r.reportId, action)}
             />
           </li>
@@ -122,6 +159,7 @@ function RepositorySteps({
       {texts.map((step, i) => (
         <li key={i} role={step.blocking ? 'status' : undefined}>
           {step.text}
+          {step.detail && <p className="muted">{step.detail}</p>}
           {step.action && (
             <>
               {' '}
