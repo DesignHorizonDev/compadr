@@ -123,10 +123,11 @@ function DraftContent({
     return (
       <div className="content-note">
         <p>
-          The draft {draft.name} holds no correction yet. To add one, mark the
-          links of a decision as checked on its page, or anchor a link on its
-          symbol in Links to repair. The repository changes only when someone
-          publishes the draft as a pull request.
+          The draft {draft.name} holds no correction yet. Each correction made
+          in a page adds a commit to it, for example a link marked as checked, a
+          link anchored on its symbol, or a proposed decision accepted. The
+          repository changes only when someone publishes the draft as a pull
+          request.
         </p>
       </div>
     )
@@ -139,8 +140,8 @@ function DraftContent({
         {count(draft.commits.length, 'commit')}, from commit{' '}
         {shortCommit(draft.base ?? '')}
         {draft.baseBranch !== null && <> of {draft.baseBranch}</>}. The
-        repository is never written. The draft leaves the server only when
-        someone publishes it.
+        repository changes only when someone publishes the draft as a pull
+        request.
       </p>
       <ol className="draft-commits" aria-label="Commits of the draft">
         {draft.commits.map(commit => (
