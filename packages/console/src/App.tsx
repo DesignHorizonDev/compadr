@@ -15,6 +15,7 @@ import type { ReviewSource } from './reviews.ts'
 import type { DraftSource, DraftState } from './drafts.ts'
 import {
   DraftContext,
+  repositoryDraftActions,
   type DraftContextValue,
 } from './drafts/draft-context.tsx'
 import { useAccount } from './account/account.ts'
@@ -344,6 +345,7 @@ export function App({
         : drafts
             .validateRules(selectedId, { ...request, draft: draftName })
             .then(changed(selectedId)),
+    ...repositoryDraftActions(drafts, draftName, changed),
     showReport: id => {
       setReportId(id)
       setOpenDecision(undefined)

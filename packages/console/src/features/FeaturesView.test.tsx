@@ -223,6 +223,8 @@ describe('the consolidated rules of a feature', () => {
           draft,
           check: reject,
           anchor: reject,
+          init: reject,
+          actions: new Set(),
           accept: reject,
           validateRules: request => {
             sent.push(request)
