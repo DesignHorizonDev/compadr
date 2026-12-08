@@ -16,7 +16,7 @@ import {
   makeFeatureReport,
   makeReport,
 } from '../testing/report.ts'
-import { decisionPage, referenceSignals } from './decisions.ts'
+import { decisionHistory, decisionPage, referenceSignals } from './decisions.ts'
 import { DecisionsView } from './DecisionsView.tsx'
 
 afterEach(cleanup)
@@ -59,6 +59,22 @@ describe('decisionPage', () => {
     expect(main.marks).toEqual([
       [expect.objectContaining({ note: 'ADR-0007' })],
     ])
+  })
+
+  it('gives each entry of the history its own identifier', () => {
+    const cited = makeCitedReport()
+    // One symbol cited twice in a record, both checked in one commit.
+    const report: DriftReport = {
+      ...cited,
+      references: cited.references.map(r =>
+        r.decision === 37
+          ? { ...r, text: 'charge', checkedAt: '2026-11-04T10:00:00Z' }
+          : r
+      ),
+    }
+    const ids = decisionHistory(report, 37).map(entry => entry.id)
+    expect(ids.length).toBeGreaterThan(1)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 
   it('keeps the worst signal of each reference', () => {
@@ -110,6 +126,7 @@ describe('DecisionsView', () => {
         /This decision is proposed, and 1 file of the code cites it/
       )
     ).toBeTruthy()
+    expect(page.getByText('Proposed on')).toBeTruthy()
   })
 
   it('shows the recommendation on a proposed decision, and accepts it in the draft', async () => {
@@ -622,6 +639,91 @@ describe('DecisionsView', () => {
       ['shop', 37],
       ['shop', 27],
     ])
+  })
+
+  it('names the links whose cited lines changed, and reopens a filter on each click', async () => {
+    const user = userEvent.setup()
+    const cited = makeCitedReport()
+    // Without its broken link, the decision has links to review only.
+    const report: DriftReport = {
+      ...cited,
+      signals: cited.signals.filter(
+        signal => !('reference' in signal) || signal.level !== 'broken'
+      ),
+      decisions: cited.decisions.map(d =>
+        d.number === 37 ? { ...d, date: '2026-10-01' } : d
+      ),
+    }
+    render(<Controlled report={report} />)
+    await user.click(screen.getByRole('button', { name: /Payment provider/ }))
+    expect(screen.getByText('Decided on')).toBeTruthy()
+    expect(
+      screen.getByText(/^The cited lines of \d+ links? changed$/)
+    ).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Review the links' }))
+    const filter = () =>
+      screen.getByRole<HTMLSelectElement>('combobox', {
+        name: 'Filter by next',
+      })
+    expect(filter().value).toBe('To check')
+    await user.selectOptions(filter(), '')
+    await user.click(screen.getByRole('button', { name: 'Review the links' }))
+    expect(filter().value).toBe('To check')
+  })
+
+  it('keeps the next step that a check to the draft did not do', async () => {
+    const user = userEvent.setup()
+    const draft = {
+      name: 'console',
+      repository: '/repo',
+      baseReportId: 'shop',
+      reportId: null,
+      base: null,
+      baseBranch: null,
+      commits: [],
+      drafts: [],
+    } satisfies DraftState
+    const reject = () => Promise.reject(new Error('not in this test'))
+    render(
+      <DraftContext.Provider
+        value={{
+          draft,
+          check: () =>
+            Promise.resolve({
+              ...draft,
+              commits: [
+                {
+                  commit: 'a'.repeat(40),
+                  subject: 'check',
+                  author: 'Ana',
+                  authorEmail: 'ana@example.com',
+                },
+              ],
+            }),
+          anchor: reject,
+          init: reject,
+          accept: reject,
+          actions: new Set(['checks']),
+          validateRules: reject,
+          showReport: () => {},
+          selectDraft: () => {},
+        }}
+      >
+        <DecisionsView
+          report={makeCitedReport()}
+          selected={37}
+          onSelect={() => {}}
+        />
+      </DraftContext.Provider>
+    )
+    await user.click(screen.getByRole('tab', { name: /^Code links/ }))
+    await user.click(
+      screen.getAllByRole('checkbox', { name: /^Select services/ })[0]!
+    )
+    await user.click(screen.getByRole('button', { name: 'Mark as checked' }))
+    expect(await screen.findByText('Added to the draft console')).toBeTruthy()
+    // The broken link still needs a repair: its banner stays.
+    expect(screen.getByText('1 link no longer matches the code')).toBeTruthy()
   })
 
   it('starts the page of another decision afresh', async () => {

@@ -165,6 +165,34 @@ describe('DataTable', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
+  it('opens on its initial filters, and selects only the rows it allows', () => {
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        initialFilters={{ status: 'Accepted' }}
+        rowLabel={d => d.title}
+        canSelect={d => d.number !== 1}
+        selectionActions={() => <Button>Mark as checked</Button>}
+      />
+    )
+    expect(
+      screen.getByRole<HTMLSelectElement>('combobox', {
+        name: 'Filter by status',
+      }).value
+    ).toBe('Accepted')
+    expect(titles()).toEqual(['Use Postgres', 'Record decisions'])
+    // A row that cannot be selected has no checkbox; the others are named
+    // after their label.
+    expect(
+      screen
+        .getAllByRole('checkbox', { name: /^Select (?!every)/ })
+        .map(box => box.getAttribute('aria-label'))
+    ).toEqual(['Select Use Postgres'])
+  })
+
   it('hides a column that the person unticks, but not a fixed one', () => {
     render(
       <DataTable

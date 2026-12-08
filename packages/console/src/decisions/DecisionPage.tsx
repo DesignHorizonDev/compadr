@@ -256,8 +256,7 @@ const HISTORY_COLUMNS: DataColumn<HistoryEntry>[] = [
   },
 ]
 
-const historyId = (entry: HistoryEntry) =>
-  `${entry.kind}:${entry.commit ?? entry.text}:${entry.date}`
+const historyId = (entry: HistoryEntry) => entry.id
 
 export function DecisionPageView({
   report,
@@ -285,6 +284,9 @@ export function DecisionPageView({
   // The filter that the Code links tab opens on. A new value builds a new
   // table, so that a button of the banner can open the tab on its links.
   const [linkFilter, setLinkFilter] = useState<string | null>()
+  // Each opening from the banner builds the table again, even on the same
+  // filter, so that the filter shows again after a person changed it.
+  const [linkOpenings, setLinkOpenings] = useState(0)
   const { draft, check, accept, actions } = useDraft()
   // The draft after the last addition from this page.
   const [added, setAdded] = useState<{
@@ -294,6 +296,14 @@ export function DecisionPageView({
   const markChecked = useLocalCommand('mark-checked')
   const { decision } = page
   const banner = decisionBanner(page)
+  // The next step stays once a person added to the draft, unless the
+  // addition was that step: the report shows the draft only once published.
+  const next =
+    added !== undefined &&
+    ((added.action === 'accepted' && banner?.kind === 'applies') ||
+      (added.action === 'checked' && banner?.kind === 'review'))
+      ? null
+      : banner
   const counts = linkCounts(page)
   const history = useMemo(
     () => decisionHistory(report, number),
@@ -301,6 +311,7 @@ export function DecisionPageView({
   )
   const openLinks = (filter: string | null) => {
     setLinkFilter(filter)
+    setLinkOpenings(openings => openings + 1)
     setTab('links')
   }
   const goTo = (target: number) => (
@@ -352,7 +363,7 @@ export function DecisionPageView({
         }
       />
 
-      {added !== undefined ? (
+      {added !== undefined && (
         <ActionBanner
           tone="in-sync"
           title={
@@ -373,7 +384,8 @@ export function DecisionPageView({
             person reviews it, then publishes it as one pull request.
           </p>
         </ActionBanner>
-      ) : banner?.kind === 'applies' ? (
+      )}
+      {next?.kind === 'applies' ? (
         <ActionBanner
           tone="order"
           title="The code already applies this decision"
@@ -388,17 +400,17 @@ export function DecisionPageView({
           }
         >
           <p>
-            This decision is proposed, and {count(banner.files, 'file')} of the
-            code {banner.files === 1 ? 'cites' : 'cite'} it.{' '}
+            This decision is proposed, and {count(next.files, 'file')} of the
+            code {next.files === 1 ? 'cites' : 'cite'} it.{' '}
             {accepting
               ? 'If the code applies the decision, accept it: its status becomes accepted, with the date of the day.'
               : 'If the code applies the decision, accept it in its record, or say there why it waits.'}
           </p>
         </ActionBanner>
-      ) : banner?.kind === 'broken' ? (
+      ) : next?.kind === 'broken' ? (
         <ActionBanner
           tone="broken"
-          title={`${count(banner.links, 'link')} no longer ${banner.links === 1 ? 'matches' : 'match'} the code`}
+          title={`${count(next.links, 'link')} no longer ${next.links === 1 ? 'matches' : 'match'} the code`}
           actions={
             <Button variant="primary" onClick={() => openLinks('To repair')}>
               Show the broken links
@@ -407,10 +419,10 @@ export function DecisionPageView({
         >
           <p>{LEVELS.broken.hint}</p>
         </ActionBanner>
-      ) : banner?.kind === 'review' ? (
+      ) : next?.kind === 'review' ? (
         <ActionBanner
           tone="review"
-          title={`The cited lines of ${count(banner.links, 'link')} changed`}
+          title={`The cited lines of ${count(next.links, 'link')} changed`}
           actions={
             <Button variant="primary" onClick={() => openLinks('To check')}>
               Review the links
@@ -419,13 +431,13 @@ export function DecisionPageView({
         >
           <p>{LEVELS.review.hint}</p>
         </ActionBanner>
-      ) : banner?.kind === 'superseded' ? (
+      ) : next?.kind === 'superseded' ? (
         <ActionBanner
           tone="info"
-          title={`${decisionLabel(banner.by)} replaces this decision`}
+          title={`${decisionLabel(next.by)} replaces this decision`}
           actions={
-            <Button variant="primary" onClick={() => onSelect(banner.by)}>
-              Open {decisionLabel(banner.by)}
+            <Button variant="primary" onClick={() => onSelect(next.by)}>
+              Open {decisionLabel(next.by)}
             </Button>
           }
         />
@@ -583,7 +595,7 @@ export function DecisionPageView({
       {tab === 'links' && (
         <Card title="Code links" flush>
           <DataTable
-            key={String(opensOn)}
+            key={`${String(opensOn)}:${linkOpenings}`}
             label="Code links"
             rows={page.links}
             columns={LINK_COLUMNS}

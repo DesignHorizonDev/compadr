@@ -185,6 +185,8 @@ export function markCheckedCommand(ref: string, references: string[]): string {
 }
 
 export interface HistoryEntry {
+  /** Unique in the history: the commit, or the reference checked. */
+  id: string
   date: string
   /** A commit of the record, or the check of one of its references. */
   kind: 'commit' | 'check'
@@ -222,6 +224,7 @@ export function decisionHistory(
 ): HistoryEntry[] {
   const decision = report.decisions.find(d => d.number === number)
   const commits: HistoryEntry[] = (decision?.history ?? []).map(entry => ({
+    id: `commit:${entry.commit}`,
     date: entry.date,
     kind: 'commit',
     commit: entry.commit,
@@ -231,6 +234,7 @@ export function decisionHistory(
   const checks: HistoryEntry[] = report.references
     .filter(r => r.decision === number && r.checkedAt)
     .map(r => ({
+      id: `check:${r.id}`,
       date: r.checkedAt!,
       kind: 'check',
       commit: null,
