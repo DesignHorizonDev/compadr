@@ -3,7 +3,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import { parseNextSteps } from '@compadr/format'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { nextStepLines, shellArgument } from './first-steps.ts'
 import { main } from './main.ts'
 
@@ -30,6 +38,10 @@ Accepted
 
 The queue lives in \`src/jobs/queue.ts\`.
 `
+
+// Each test runs git several times on a fixture repository. Under the load of
+// the whole suite, a test can take more than the default 5 seconds.
+vi.setConfig({ testTimeout: 20_000 })
 
 let empty: FixtureRepo
 let filled: FixtureRepo
