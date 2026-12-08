@@ -6,7 +6,7 @@
 // the report apply to every view, and a file path has an extension, which the
 // server would take for a file of the pages.
 
-import { NAVIGATION, type ViewId } from './navigation.ts'
+import { findView, viewEntry, type ViewId } from './views.ts'
 
 /** What the address names. A missing part keeps the default of the console. */
 export interface Place {
@@ -19,18 +19,10 @@ export interface Place {
   unknown?: string
 }
 
-// Former or familiar names of a view, read as the view itself. The console
-// then writes the address of the view.
-const ALIASES: Record<string, ViewId> = { 'ai-credits': 'usage' }
-
 // The parameters of the query that the console owns. Others stay as they are.
 const QUERY_KEYS = ['repository', 'report', 'file'] as const
 // The parameters of the first addresses, before the views had their path.
 const LEGACY_KEYS = ['view', 'decision'] as const
-
-function isView(name: string | null | undefined): name is ViewId {
-  return NAVIGATION.some(({ views }) => views.some(view => view.id === name))
-}
 
 function decisionNumber(text: string | null | undefined): number | undefined {
   if (text == null || !/^\d+$/.test(text)) return undefined
@@ -47,13 +39,14 @@ export function readPlace(pathname: string, search: string): Place {
   const place: Place = {}
   const parts = pathname.split('/').filter(part => part !== '')
   const [given, number] = parts
-  const name = given !== undefined && given in ALIASES ? ALIASES[given] : given
-  if (isView(name)) {
-    place.view = name
-    if (name === 'decisions') place.decision = decisionNumber(number)
-  } else if (name === undefined) {
-    const view = params.get('view')
-    if (isView(view)) place.view = view
+  // An alias reads as its view: the console then writes the path of the view.
+  const view = findView(given)
+  if (view !== undefined) {
+    place.view = view
+    if (viewEntry(view).item === 'decision')
+      place.decision = decisionNumber(number)
+  } else if (given === undefined) {
+    place.view = findView(params.get('view'))
     place.decision = decisionNumber(params.get('decision'))
   } else {
     place.unknown = `/${parts.join('/')}`
@@ -76,7 +69,10 @@ export function placeAddress(place: Place, search = ''): string {
   let path = '/'
   if (place.view !== undefined) {
     path = `/${place.view}`
-    if (place.view === 'decisions' && place.decision !== undefined)
+    if (
+      viewEntry(place.view).item === 'decision' &&
+      place.decision !== undefined
+    )
       path += `/${place.decision}`
   } else if (place.unknown !== undefined) {
     // The address of an unknown page stays as it was typed.

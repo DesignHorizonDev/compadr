@@ -72,6 +72,25 @@ The settings file is `compadr.yml` at the root of the repository, or else `compa
 
 A record is a file named `NNNN-title.md`. Compadr reads only those files in the folder. The report lists the other files of the folder under `decisionsFolder.ignored`, without reading them: the first 50 by name, and their count. `README.md`, `compadr.yml`, `features.yml`, `INDEX.md` and `MAP.md` are not listed, since Compadr reads or writes them. `decisionsFolder.source` says where the folder comes from (`option`, `config`, `detected` or `default`), and `decisionsFolder.configFile` names the `compadr.yml` that was read.
 
+## Folder of the records
+
+Compadr finds the folder of the decision records in this order:
+
+1. The folder that the command names with `--adr-dir`, or that the server of the console or of the portal names.
+2. The key `decisions.dir` of the `compadr.yml` at the root of the repository.
+3. The first of these folders that holds a record: `docs/adr`, `docs/adrs`, `docs/decisions`, `docs/architecture/decisions`, `doc/adr`, `doc/decisions`, `architecture/decisions`, `adr`, `adrs`, `decisions`.
+4. `docs/adr`.
+
+```yaml
+# compadr.yml, at the root of the repository
+decisions:
+  dir: architecture/records
+```
+
+The settings file is `compadr.yml` at the root of the repository, or else `compadr.yml` in the folder of the records. When both exist, the file at the root applies, and the other one is not read. Only the file at the root can set `decisions.dir`.
+
+A record is a file named `NNNN-title.md`. Compadr reads only those files in the folder. The report lists the other files of the folder under `decisionsFolder.ignored`, without reading them: the first 50 by name, and their count. `README.md`, `compadr.yml`, `features.yml`, `INDEX.md` and `MAP.md` are not listed, since Compadr reads or writes them. `decisionsFolder.source` says where the folder comes from (`option`, `config`, `detected` or `default`), and `decisionsFolder.configFile` names the `compadr.yml` that was read.
+
 ## Console
 
 `compadr console` serves the console on the decisions of one or more repositories. It runs `compadr-console`, the program of `@compadr/console`: the console is under the FCL, so the command line never imports it.

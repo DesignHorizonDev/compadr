@@ -41,6 +41,11 @@ describe('readPlace, other names', () => {
     expect(placeAddress(readPlace('/ai-credits', ''))).toBe('/usage')
   })
 
+  it('reads a former name in the first form of the address', () => {
+    expect(readPlace('/', '?view=ai-credits')).toEqual({ view: 'usage' })
+    expect(placeAddress(readPlace('/', '?view=ai-credits'))).toBe('/usage')
+  })
+
   it('keeps the path of an unknown page in its address', () => {
     const place = readPlace('/no/such/page/', '?repository=billing-api')
     expect(place).toEqual({

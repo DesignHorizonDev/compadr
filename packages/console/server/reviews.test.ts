@@ -240,3 +240,59 @@ describe('the environment of gh', () => {
     })
   })
 })
+
+describe('the reviews of records outside docs/adr', () => {
+  let elsewhere: FixtureRepo
+  beforeAll(() => {
+    elsewhere = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'decisions/0001-mail.md': record(1, 'Mail sender', 'Accepted'),
+          'decisions/compadr.yml': 'assist:\n  semantic: false\n',
+          'compadr.yml':
+            'assist:\n  semantic: true\n  exclude:\n    - src/secrets\n',
+          'src/mail.ts': 'export {}\n',
+        },
+      },
+    ])
+    elsewhere.git('config', 'user.name', 'Compadr')
+    elsewhere.git('config', 'user.email', 'fixture@example.com')
+    for (const [branch, file, content] of [
+      ['feat/reply', 'decisions/0002-reply.md', record(2, 'Reply', 'Proposed')],
+      ['fix/code', 'src/mail.ts', 'export const a = 1\n'],
+    ] as const) {
+      elsewhere.git('checkout', '-q', '-b', branch, 'main')
+      writeFileSync(join(elsewhere.path, file), content)
+      elsewhere.git('add', '--', file)
+      elsewhere.git('commit', '-q', '-m', branch)
+      elsewhere.git('checkout', '-q', 'main')
+    }
+  })
+  afterAll(() => elsewhere.remove())
+
+  it('looks for the proposed records in the folder that the engine found', async () => {
+    const reports = repositoryReports([
+      { repository: elsewhere.path, ref: 'main', generatorVersion: '0.0.0' },
+    ])
+    const { reviews, changes } = await reports.reviews()
+    expect(reviews.map(r => [r.branch, r.proposed.map(p => p.file)])).toEqual([
+      ['feat/reply', ['decisions/0002-reply.md']],
+    ])
+    expect(changes.map(c => c.branch)).toEqual(['fix/code'])
+  })
+
+  it('reads the settings of a branch in the compadr.yml at the root', async () => {
+    const reports = repositoryReports([
+      { repository: elsewhere.path, ref: 'main', generatorVersion: '0.0.0' },
+    ])
+    const id = (await reports.list()).reports[0]!.id
+    const sources = await reports.keptDraftSources(id)
+    expect(sources).toHaveLength(1)
+    const source = await sources![0]!.source()
+    expect(source.report.assist).toEqual({
+      semantic: true,
+      exclude: ['src/secrets'],
+    })
+  })
+})

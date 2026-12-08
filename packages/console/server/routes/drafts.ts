@@ -10,7 +10,14 @@ import {
 } from '@compadr/cli/drafts'
 import { AnchorEditError, FrontmatterEditError } from '@compadr/format'
 import { FAULT } from '../../dev/reports-api.ts'
-import { DRAFTS_API, type AcceptDecisionRequest } from '../../src/drafts.ts'
+import {
+  DRAFT_ACTIONS,
+  DRAFTS_API,
+  type AcceptDecisionRequest,
+  type DraftActionName,
+  type DraftActionRequests,
+  type DraftState,
+} from '../../src/drafts.ts'
 import {
   DraftRequestError,
   type ConsoleDrafts,
@@ -55,18 +62,92 @@ function readBody(request: IncomingMessage): Promise<unknown> {
   })
 }
 
+type ErrorClass = abstract new (...args: never[]) => Error
+
+/** How the server runs an action of DRAFT_ACTIONS. */
+interface DraftActionHandler<A extends DraftActionName> {
+  /** The request of the action, from the body of the HTTP request. */
+  read(body: Record<string, unknown>): DraftActionRequests[A]
+  run(
+    drafts: ConsoleDrafts,
+    reportId: string,
+    request: DraftActionRequests[A],
+    actor: DraftActor | undefined
+  ): Promise<DraftState>
+  /** The errors of a correction that the action cannot make: 400. */
+  refusals: readonly ErrorClass[]
+}
+
+const HANDLERS: { [A in DraftActionName]: DraftActionHandler<A> } = {
+  checks: {
+    read: body => ({
+      references: body.references as string[],
+      by: typeof body.by === 'string' ? body.by : undefined,
+      draft: body.draft as string | undefined,
+    }),
+    run: (drafts, id, request, actor) => drafts.check(id, request, actor),
+    refusals: [CheckedCommandError],
+  },
+  anchors: {
+    read: body => ({
+      references: body.references as string[],
+      withLines: body.withLines === true,
+      draft: body.draft as string | undefined,
+    }),
+    run: (drafts, id, request, actor) => drafts.anchor(id, request, actor),
+    refusals: [AnchorCommandError, AnchorEditError],
+  },
+  accepts: {
+    read: body => ({
+      decision: body.decision as number,
+      draft: body.draft as string | undefined,
+      recommendation:
+        body.recommendation as AcceptDecisionRequest['recommendation'],
+    }),
+    run: (drafts, id, request, actor) => drafts.accept(id, request, actor),
+    refusals: [AcceptCommandError, FrontmatterEditError],
+  },
+  rules: {
+    read: body => ({
+      feature: body.feature as string,
+      draft: body.draft as string | undefined,
+    }),
+    run: (drafts, id, request, actor) =>
+      drafts.validateRules(id, request, actor),
+    refusals: [RulesCommandError],
+  },
+}
+
+const ACTION_NAMES = Object.keys(DRAFT_ACTIONS) as DraftActionName[]
+
+function isAction(name: string | undefined): name is DraftActionName {
+  return ACTION_NAMES.includes(name as DraftActionName)
+}
+
+/** Runs an action with the request read from the body. */
+function runAction<A extends DraftActionName>(
+  action: A,
+  drafts: ConsoleDrafts,
+  reportId: string,
+  body: Record<string, unknown>,
+  actor: DraftActor | undefined
+): Promise<DraftState> {
+  const handler: DraftActionHandler<A> = HANDLERS[action]
+  return handler.run(drafts, reportId, handler.read(body), actor)
+}
+
+// The path of a draft, then the route of an action, if any.
+const DRAFT_PATH = new RegExp(`^/([^/]+)(?:/(${ACTION_NAMES.join('|')}))?$`)
+
+const REFUSALS: readonly ErrorClass[] = [
+  DraftRequestError,
+  DraftError,
+  ...ACTION_NAMES.flatMap(name => HANDLERS[name].refusals),
+]
+
 /** Errors of a request that the draft cannot take, as opposed to a fault. */
 export function refused(error: unknown): boolean {
-  return (
-    error instanceof DraftRequestError ||
-    error instanceof DraftError ||
-    error instanceof CheckedCommandError ||
-    error instanceof AnchorCommandError ||
-    error instanceof AcceptCommandError ||
-    error instanceof RulesCommandError ||
-    error instanceof AnchorEditError ||
-    error instanceof FrontmatterEditError
-  )
+  return REFUSALS.some(refusal => error instanceof refusal)
 }
 
 /** Answers the routes of src/drafts.ts. */
@@ -84,9 +165,7 @@ async function serveDrafts(
     response.statusCode = status
     response.end(JSON.stringify(body))
   }
-  const match = /^\/([^/]+)(?:\/(checks|anchors|accepts|rules))?$/.exec(
-    path.slice(DRAFTS_API.length)
-  )
+  const match = DRAFT_PATH.exec(path.slice(DRAFTS_API.length))
   if (drafts === null || match === null) {
     send(404, { error: 'Not found' })
     return
@@ -98,7 +177,7 @@ async function serveDrafts(
     send(404, { error: 'Not found' })
     return
   }
-  const action = match[2]
+  const action = isAction(match[2]) ? match[2] : undefined
   const method = action === undefined ? 'GET' : 'POST'
   if (
     request.method !== method &&
@@ -123,46 +202,7 @@ async function serveDrafts(
     if (typeof body !== 'object' || body === null) {
       throw new DraftRequestError('the request is not an object')
     }
-    const state =
-      action === 'checks'
-        ? await drafts.check(
-            id,
-            {
-              references: body.references as string[],
-              by: typeof body.by === 'string' ? body.by : undefined,
-              draft: body.draft as string | undefined,
-            },
-            actor
-          )
-        : action === 'anchors'
-          ? await drafts.anchor(
-              id,
-              {
-                references: body.references as string[],
-                withLines: body.withLines === true,
-                draft: body.draft as string | undefined,
-              },
-              actor
-            )
-          : action === 'accepts'
-            ? await drafts.accept(
-                id,
-                {
-                  decision: body.decision as number,
-                  draft: body.draft as string | undefined,
-                  recommendation:
-                    body.recommendation as AcceptDecisionRequest['recommendation'],
-                },
-                actor
-              )
-            : await drafts.validateRules(
-                id,
-                {
-                  feature: body.feature as string,
-                  draft: body.draft as string | undefined,
-                },
-                actor
-              )
+    const state = await runAction(action, drafts, id, body, actor)
     send(200, state)
   } catch (error) {
     const message = (error as Error).message

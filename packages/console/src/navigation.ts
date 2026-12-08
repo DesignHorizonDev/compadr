@@ -1,45 +1,17 @@
-// Views of the console, grouped as in the sidebar. Each view gets its content
-// in a later step; the shell shows its title only.
+// The sidebar of the console: the views of VIEWS, grouped in the order of
+// VIEW_GROUPS.
 
-export const NAVIGATION = [
-  {
-    group: 'Decisions',
-    views: [
-      { id: 'overview', label: 'Overview' },
-      { id: 'feature-map', label: 'Feature map' },
-      { id: 'decisions', label: 'Decisions' },
-      { id: 'reviews', label: 'Reviews' },
-      { id: 'draft', label: 'Draft' },
-    ],
-  },
-  {
-    group: 'Code',
-    views: [
-      { id: 'drift', label: 'Drift' },
-      { id: 'links-to-repair', label: 'Links to repair' },
-      { id: 'files', label: 'Files' },
-      { id: 'coverage', label: 'Coverage' },
-    ],
-  },
-  {
-    group: 'Settings',
-    views: [
-      { id: 'account', label: 'Account' },
-      { id: 'people', label: 'People' },
-      { id: 'integrations', label: 'Integrations' },
-      { id: 'usage', label: 'AI credits' },
-      { id: 'mcp', label: 'MCP & agents' },
-    ],
-  },
-] as const
+import { VIEW_GROUPS, VIEWS, viewEntry, type ViewId } from './views.ts'
 
-export type ViewId = (typeof NAVIGATION)[number]['views'][number]['id']
+export type { ViewId } from './views.ts'
+
+export const NAVIGATION = VIEW_GROUPS.map(group => ({
+  group,
+  views: VIEWS.filter(view => view.group === group),
+}))
 
 export const DEFAULT_VIEW: ViewId = 'drift'
 
 export function viewLabel(id: ViewId): string {
-  for (const { views } of NAVIGATION) {
-    for (const view of views) if (view.id === id) return view.label
-  }
-  return id
+  return viewEntry(id).label
 }
