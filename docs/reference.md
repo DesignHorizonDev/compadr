@@ -50,7 +50,7 @@ The values of a step (`data`) are strings, numbers or booleans. A reader ignores
 |---|---|---|
 | `write-first-decision` | `decisionsDir`, `decisionsDirSource`, `ignoredFiles` | Folder where Compadr looked for the records, where that folder comes from (`option`, `config`, `detected` or `default`), and number of its files not named like a record. The last two are optional |
 | `accept-decision`, `accept-proposed` | `proposed` | Number of proposed decisions |
-| `accept-decision`, `accept-proposed` | `proposedDecisions` | Numbers of all the proposed decisions in ascending order, separated by commas (`"35,41,43"`) |
+| `accept-decision`, `accept-proposed` | `proposedDecisions` | Numbers of all the proposed decisions in ascending order, separated by a comma without a space (`"35,41,43"`). The list is complete, however long: a reader shortens it for display |
 | `fix-broken` | `broken` | Number of broken signals |
 | `review-signals` | `review` | Number of signals to review |
 | `fix-broken`, `review-signals` | `oldestCitedAt` | Optional. Oldest date of citation (UTC) among the signals of the step that concern a reference of a record. It is left out when no such signal has a date, for instance when the code cites a superseded or unknown decision |
