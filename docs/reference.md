@@ -118,6 +118,8 @@ A citation is broken in two cases. Its path names a folder of the repository but
 
 `--all` lists the guides and the working rules, which the text counts otherwise. `--json` writes the inventory as the schema [`inventory.schema.json`](../packages/format/schema/inventory.schema.json) describes it. The command exits with 0, whatever the inventory. The engine gives the same inventory with `createInventory(path, options)`.
 
+When the folder of the records holds no record, the drift report carries a summary of the inventory in its optional field `inventory`: the number of documents, of probable decisions and of drafts, the citations of the probable decisions and drafts, the code files that cite them, and the broken citations. A report whose folder holds records has no such field. The commands that print where Compadr looked for the records then add one line, such as "3 documents of the repository look like they hold decisions, and 12 code files cite them 40 times", with the command that lists them.
+
 ## Console
 
 `compadr console` serves the console on the decisions of one or more repositories. It runs `compadr-console`, the program of `@compadr/console`: the console is under the FCL, so the command line never imports it.

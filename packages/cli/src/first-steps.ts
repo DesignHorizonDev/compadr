@@ -50,6 +50,18 @@ export function noDecisionLines(
       `◇ ${plural(ignored, 'other file')} of ${dir} ${ignored === 1 ? 'is' : 'are'} not named like a record, and Compadr did not read ${ignored === 1 ? 'it' : 'them'}.`
     )
   }
+  const inventory = report.inventory
+  const candidates =
+    inventory === undefined ? 0 : inventory.probableDecisions + inventory.drafts
+  if (inventory !== undefined && candidates > 0) {
+    const cited =
+      inventory.citations === 0
+        ? ''
+        : `, and ${plural(inventory.citingFiles, 'code file')} cite${inventory.citingFiles === 1 ? 's' : ''} ${candidates === 1 ? 'it' : 'them'} ${inventory.citations} ${inventory.citations === 1 ? 'time' : 'times'}`
+    lines.push(
+      `◇ ${plural(candidates, 'document')} of the repository ${candidates === 1 ? 'looks' : 'look'} like ${candidates === 1 ? 'it holds' : 'they hold'} decisions${cited}. To list ${candidates === 1 ? 'it' : 'them'}, run: compadr inventory ${shellArgument(repository)}${report.decisionsFolder?.source === 'option' ? ` --adr-dir ${shellArgument(dir)}` : ''}`
+    )
+  }
   lines.push(
     '◇ If the records are in another folder, set decisions.dir in compadr.yml at the root of the repository, or pass --adr-dir.',
     `◇ To write a first record in a local draft, run: compadr init ${shellArgument(repository)} --draft first`

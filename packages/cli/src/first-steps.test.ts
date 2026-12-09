@@ -394,3 +394,34 @@ describe('nextStepLines', () => {
     ])
   })
 })
+
+describe('compadr next on documents that hold decisions', () => {
+  let documented: FixtureRepo
+  beforeAll(() => {
+    documented = createFixtureRepo([
+      {
+        date: '2026-03-02T09:00:00Z',
+        files: {
+          'docs/appendix-h.md': [
+            '# Appendix H: Sync',
+            '',
+            'Status: Approved',
+            '',
+            ...[1, 2, 3].map(n => `## ${n}. Part\n\nThe client must queue.\n`),
+          ].join('\n'),
+          'src/sync.ts': '// Appendix H §2\nexport {}\n',
+          'src/queue.ts': '// Appendix H §3 and Appendix H §1\nexport {}\n',
+        },
+      },
+    ])
+  })
+  afterAll(() => documented.remove())
+
+  it('counts the documents that look like decisions, and names the command that lists them', async () => {
+    const { code, err } = await run('next', documented.path)
+    expect(code).toBe(0)
+    expect(err[1]).toBe(
+      `◇ 1 document of the repository looks like it holds decisions, and 2 code files cite it 3 times. To list it, run: compadr inventory ${documented.path}`
+    )
+  })
+})
