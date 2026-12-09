@@ -637,6 +637,10 @@ describe('DecisionsView', () => {
       name: 'Proposed but applied 0',
     })
     expect(within(card).queryByRole('listitem')).toBeNull()
+    // The card of the proposed decisions counts as the list does.
+    expect(screen.getByRole('button', { name: /^Proposed/ }).textContent).toBe(
+      'Proposed 1 0 already applied by the code\u00a0· 1 accepted in the draft'
+    )
     expect(card.textContent).toContain(
       'The draft console accepts 1 more decision of this list.'
     )

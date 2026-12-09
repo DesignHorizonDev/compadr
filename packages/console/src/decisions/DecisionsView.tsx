@@ -365,7 +365,13 @@ function DecisionList({
   const detail: Record<Tally, string> = {
     all: features === 0 ? 'No feature' : `In ${count(features, 'feature')}`,
     'in-force': 'Accepted and not replaced',
-    proposed: `${allApplied.length} already applied by the code`,
+    // The same count as Proposed but applied: a decision that the draft
+    // accepts is counted apart.
+    proposed:
+      `${applied.length} already applied by the code` +
+      (acceptedInDraft > 0
+        ? `\u00a0· ${acceptedInDraft} accepted in the draft`
+        : ''),
     drift: `${states('broken')} broken\u00a0· ${states('review')} to review\u00a0· ${states('order')} review order`,
   }
   // The day of the page, read once: the ages of the decisions count from it.
