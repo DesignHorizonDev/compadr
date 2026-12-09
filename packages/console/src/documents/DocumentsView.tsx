@@ -421,9 +421,9 @@ function NextAction({
         down one decision that the team already follows.
       </p>
       {source !== undefined && (
-        <p>
+        <p className="documents-source">
           Start by reading <b>{documentName(source)}</b> (
-          <code className="documents-source">{source.path}</code>).{' '}
+          <code>{source.path}</code>).{' '}
           {source.citations.count === 0
             ? 'No code file cites it yet.'
             : `The code cites it ${count(source.citations.count, 'time')} in ${count(source.citations.files, 'file')}.`}
