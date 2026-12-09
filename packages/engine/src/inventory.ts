@@ -1,7 +1,8 @@
 // The inventory of the documents of a repository. The engine lists the
 // documents outside the folder of the decision records, reads the status in
-// the head of each one, and puts each one in a class. It reads the repository
-// through `ls-tree` and `show` only, and sends nothing anywhere.
+// the head of each one, puts each one in a class, and counts the citations of
+// each one in the code. It reads the repository through `ls-tree`, `show` and
+// `grep` only, and sends nothing anywhere.
 import { createHash } from 'node:crypto'
 import {
   excludedFromAssist,
@@ -14,6 +15,7 @@ import {
   type InventoryDocument,
 } from '@compadr/format'
 import { isRecordPath, resolveDecisionsFolder } from './decisions-folder.ts'
+import { collectCitations } from './inventory-citations.ts'
 import { Repository, toTimestamp } from './repository.ts'
 
 export interface InventoryOptions {
@@ -466,12 +468,31 @@ export async function createInventory(
     }
     return null
   }
+  const copies = listed.map(copyOf)
+
+  // Only the documents that may hold decisions own their named rules: a
+  // guide that quotes "R6a" does not define it.
+  const citations = await collectCitations(
+    repo,
+    read.map(({ traits, class: documentClass }, i) => ({
+      path: traits.path,
+      shortNames: traits.shortNames,
+      rules:
+        documentClass === 'probable-decision' || documentClass === 'draft'
+          ? traits.rules
+          : [],
+      copyOf: copies[i]!,
+      text: texts[i]!,
+    })),
+    folder.dir,
+    isReleaseNote
+  )
 
   const documents: InventoryDocument[] = listed.map((file, i) => {
     const text = texts[i]!
     const { traits, marks } = read[i]!
     const documentClass = read[i]!.class
-    const copy = copyOf(file, i)
+    const copy = copies[i]!
     return {
       path: file,
       title: traits.title,
@@ -484,6 +505,7 @@ export async function createInventory(
       lines: traits.lines,
       bytes: Buffer.byteLength(text),
       excludedFromAssist: excludedFromAssist(folder.config.assist, file),
+      citations: citations.citationsOf(file),
     }
   })
   documents.sort(
@@ -506,5 +528,11 @@ export async function createInventory(
     ),
     documents,
     releaseNotes: releaseNotes.length,
+    citingFiles: citations.filesCiting(
+      documents
+        .filter(d => d.class === 'probable-decision' || d.class === 'draft')
+        .map(d => d.path)
+    ),
+    brokenCitations: citations.broken,
   })
 }

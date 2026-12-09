@@ -84,6 +84,23 @@ beforeAll(() => {
         'docs/adr/README.md': '# Decisions\n',
         'node_modules/lib/README.md': '# Lib\n',
         'src/sync.ts': '// Appendix H §2: queue the writes.\nexport {}\n',
+        'server/sync/queue.ts': [
+          '// Appendix H §9 and R6a say how to queue.',
+          '// The rule lives in docs/appendix-h.md §3.',
+          '// See docs/missing.md for the old design.',
+          '// https://example.com/docs/x.md is not in the repository.',
+          'export {}',
+          '',
+        ].join('\n'),
+        'server/storage/engine.go':
+          '// RFC 12 section 2 picks the engine. RFC 1 is another text.\npackage storage\n',
+        'web/app/page.tsx': "import notes from '../../docs/appendix-a.md'\n",
+        // Paths that a script builds, that a test makes up, or that name a
+        // release note: none of them is a broken citation.
+        'scripts/package.sh':
+          'cp README.md "$ARCHIVE_DIR/README.md"\ncp x build/out/notes.md\n',
+        'server/sync/queue.test.ts': "const path = 'docs/made-up.md'\n",
+        'scripts/release.ts': "const fragment = 'changelog.d/99.fix.md'\n",
       },
     },
   ])
@@ -480,5 +497,103 @@ describe('reviewed cases', () => {
       class: 'guide',
       marks: [],
     })
+  })
+})
+
+describe('citations', () => {
+  it('counts the citations of each document in the code, by section and zone', async () => {
+    const inventory = await createInventory(repo.path, {
+      generatorVersion: '0.0.0',
+    })
+    const citations = (path: string) =>
+      inventory.documents.find(d => d.path === path)!.citations
+    expect(citations('docs/appendix-h.md')).toEqual({
+      count: 4,
+      files: 2,
+      sections: [
+        { section: '2', count: 1 },
+        { section: '3', count: 1 },
+        { section: '9', count: 1 },
+      ],
+      zones: ['server/sync', 'src'],
+    })
+    expect(citations('design/appendix-h.md').count).toBe(0)
+    expect(citations('rfcs/0012-storage.md')).toEqual({
+      count: 1,
+      files: 1,
+      sections: [{ section: '2', count: 1 }],
+      zones: ['server/storage'],
+    })
+    expect(citations('docs/appendix-a.md')).toMatchObject({
+      count: 1,
+      zones: ['web/app'],
+    })
+    expect(citations('rfcs/0013-index.md').count).toBe(0)
+    // src/sync.ts, server/sync/queue.ts, server/storage/engine.go and
+    // web/app/page.tsx.
+    expect(inventory.citingFiles).toBe(4)
+  })
+
+  it('reports a missing document and a missing section', async () => {
+    const inventory = await createInventory(repo.path, {
+      generatorVersion: '0.0.0',
+    })
+    expect(inventory.brokenCitations).toEqual([
+      {
+        file: 'server/sync/queue.ts',
+        line: 1,
+        cited: 'Appendix H §9',
+        document: 'docs/appendix-h.md',
+        reason: 'missing-section',
+      },
+      {
+        file: 'server/sync/queue.ts',
+        line: 3,
+        cited: 'docs/missing.md',
+        document: null,
+        reason: 'missing-document',
+      },
+    ])
+  })
+})
+
+describe('cited subsections', () => {
+  it('accepts a subsection of a section without numbered subheadings, and refuses one beside numbered subheadings', async () => {
+    const lists = createFixtureRepo([
+      {
+        date: '2026-03-02T09:00:00Z',
+        files: {
+          'docs/appendix-k.md': [
+            '# Appendix K: Search',
+            '',
+            'Status: Approved',
+            '',
+            '## 1. Scope',
+            '',
+            '1. The index must hold the names.',
+            '2. The index must hold the dates.',
+            '',
+            '## 2. Ranking',
+            '',
+            '### 2.1 Order',
+            '',
+            '## 3. Limits',
+            '',
+          ].join('\n'),
+          'src/search.ts':
+            '// Appendix K §1.2, Appendix K §2.1 and Appendix K §2.4.\nexport {}\n',
+        },
+      },
+    ])
+    try {
+      const inventory = await createInventory(lists.path, {
+        generatorVersion: '0.0.0',
+      })
+      expect(inventory.brokenCitations.map(b => b.cited)).toEqual([
+        'Appendix K §2.4',
+      ])
+    } finally {
+      lists.remove()
+    }
   })
 })
