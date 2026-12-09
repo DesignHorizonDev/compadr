@@ -5,8 +5,8 @@
 // its path names no file of the repository, or when its section names no
 // numbered heading of the document.
 //
-// The engine runs one `git grep` for all the documents, then shares the lines
-// out among them.
+// The engine runs two `git grep` for all the documents, one for the names
+// (`-F`) and one for the paths (`-E`), then shares the lines out among them.
 import {
   CITING_ZONES_LISTED,
   type BrokenCitation,
@@ -299,7 +299,6 @@ export class CitationCollector {
     }
   }
 
-  /** The citations of a document, empty for a copy or an uncited document. */
   /** Code files that cite at least one of the documents. */
   filesCiting(paths: Iterable<string>): number {
     const files = new Set<string>()
@@ -309,6 +308,7 @@ export class CitationCollector {
     return files.size
   }
 
+  /** The citations of a document, empty for a copy or an uncited document. */
   citationsOf(path: string): DocumentCitations {
     const tally = this.tallies.get(path)
     if (tally === undefined || tally.count === 0) {
