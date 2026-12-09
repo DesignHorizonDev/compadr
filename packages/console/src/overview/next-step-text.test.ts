@@ -127,6 +127,97 @@ describe('nextStepText', () => {
   })
 })
 
+describe('the second line of a step', () => {
+  const context = (s: NextStep) => nextStepText(s, list(s))?.context
+
+  it('gives the oldest citation of the broken signals and of the signals to review', () => {
+    expect(
+      context(
+        step('fix-broken', { broken: 2, oldestCitedAt: '2024-05-14T08:12:00Z' })
+      )
+    ).toBe('oldest citation May 14, 2024')
+    expect(
+      context(
+        step('review-signals', {
+          review: 2,
+          oldestCitedAt: '2025-01-30T16:40:11Z',
+        })
+      )
+    ).toBe('oldest citation Jan 30, 2025')
+    // Without the field, or with a date that does not read, the line gives
+    // the repository alone.
+    expect(context(step('fix-broken', { broken: 2 }))).toBeUndefined()
+    expect(
+      context(step('fix-broken', { broken: 2, oldestCitedAt: 'soon' }))
+    ).toBeUndefined()
+  })
+
+  it('names the proposed decisions, at most three, then an ellipsis', () => {
+    const target = { kind: 'decision', number: 35 } as const
+    expect(
+      context(
+        step(
+          'accept-proposed',
+          { proposed: 2, proposedDecisions: '35,41' },
+          target
+        )
+      )
+    ).toBe('ADR-0035, ADR-0041')
+    expect(
+      context(
+        step(
+          'accept-decision',
+          { proposed: 5, proposedDecisions: '3,35,41,43,50' },
+          target
+        )
+      )
+    ).toBe('ADR-0003, ADR-0035, ADR-0041, …')
+    // Without the field, or with a list that does not read, the line names
+    // the decision of the target.
+    expect(context(step('accept-proposed', { proposed: 2 }, target))).toBe(
+      'ADR-0035'
+    )
+    expect(
+      context(
+        step(
+          'accept-proposed',
+          { proposed: 2, proposedDecisions: '35, x' },
+          target
+        )
+      )
+    ).toBe('ADR-0035')
+  })
+
+  it('names the largest zone without a decision, with its files', () => {
+    expect(
+      context(
+        step('read-coverage', {
+          covered: 51,
+          zones: 79,
+          largestUncoveredZone: 'src/billing',
+          largestUncoveredZoneFiles: 42,
+          largestUncoveredZoneCoverage: 'none',
+        })
+      )
+    ).toBe(
+      '51 of 79 zones covered\u00a0· largest: src/billing (42 files, no decision)'
+    )
+    expect(
+      context(
+        step('read-coverage', {
+          covered: 1,
+          zones: 2,
+          largestUncoveredZone: 'lib',
+          largestUncoveredZoneFiles: 1,
+        })
+      )
+    ).toBe('1 of 2 zones covered\u00a0· largest: lib (1 file)')
+    expect(context(step('read-coverage', { covered: 1, zones: 2 }))).toBe(
+      '1 of 2 zones covered'
+    )
+  })
+})
+
 describe('a repository that the server does not read', () => {
   it('blocks the steps, and shows no reason that the server did not write', () => {
     const unserved = step('repository-unserved', { reason: 'size' })

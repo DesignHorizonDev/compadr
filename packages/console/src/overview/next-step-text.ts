@@ -6,7 +6,7 @@ import {
   type NextStep,
   type NextStepList,
 } from '@compadr/format'
-import type { DriftLevel } from '../drift/signals.ts'
+import { formatDate, type DriftLevel } from '../drift/signals.ts'
 import type { Tone } from '../ui/index.ts'
 import type { ViewId } from '../views.ts'
 
@@ -61,6 +61,38 @@ function decisionName(number: number): string {
   return `ADR-${String(number).padStart(4, '0')}`
 }
 
+/** The number of proposed decisions that the second line of a step names. */
+export const NAMED_DECISIONS = 3
+
+/** The text of a date of the step data, or undefined when it does not read. */
+function dateOf(value: unknown): string | undefined {
+  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
+    return undefined
+  }
+  return formatDate(value)
+}
+
+/**
+ * The proposed decisions that the step names, at most NAMED_DECISIONS of
+ * them, then an ellipsis. Undefined when the field is missing or does not
+ * read, so that the step falls back on the decision of its target.
+ */
+function proposedNames(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !/^\d+(,\d+)*$/.test(value)) {
+    return undefined
+  }
+  const numbers = value.split(',').map(Number)
+  const named = numbers.slice(0, NAMED_DECISIONS).map(decisionName).join(', ')
+  return numbers.length > NAMED_DECISIONS ? `${named}, …` : named
+}
+
+/** The coverage of a zone, in words. */
+const COVERAGE_WORDS: Record<string, string> = {
+  none: 'no decision',
+  thin: 'thin coverage',
+  'folder-only': 'cited as a folder only',
+}
+
 /** Adds the sentence of the server, when the step carries one. */
 function withDetail(step: NextStep, text: StepText): StepText {
   const message = step.data.message
@@ -86,6 +118,13 @@ export function nextStepText(
     decision,
   }
   const proposedPill = { tone: 'order' as const, label: 'Proposed' }
+  // The decisions that a step on proposed decisions names under its text.
+  const proposedContext =
+    proposedNames(step.data.proposedDecisions) ??
+    (decision === undefined ? undefined : decisionName(decision))
+  const oldest = dateOf(step.data.oldestCitedAt)
+  const oldestContext =
+    oldest === undefined ? {} : { context: `oldest citation ${oldest}` }
   switch (step.kind) {
     case NEXT_STEP_KINDS.reportPending:
       return {
@@ -134,7 +173,7 @@ export function nextStepText(
     case NEXT_STEP_KINDS.acceptDecision:
       return {
         text: `${plural(count('proposed'), 'decision')} ${count('proposed') === 1 ? 'is' : 'are'} proposed and none is accepted. The coverage stays at zero until a decision is accepted.`,
-        ...(decision === undefined ? {} : { context: decisionName(decision) }),
+        ...(proposedContext === undefined ? {} : { context: proposedContext }),
         action: proposedAction,
         blocking: false,
         pill: proposedPill,
@@ -143,6 +182,7 @@ export function nextStepText(
     case NEXT_STEP_KINDS.fixBroken:
       return {
         text: `${plural(count('broken'), 'broken signal')} ${count('broken') === 1 ? 'marks a decision' : 'mark decisions'} that no longer ${count('broken') === 1 ? 'matches' : 'match'} the code.`,
+        ...oldestContext,
         action: { view: 'drift', label: 'Open Drift', level: 'broken' },
         blocking: false,
         pill: { tone: 'broken', symbol: '✗', label: 'Broken' },
@@ -151,6 +191,7 @@ export function nextStepText(
     case NEXT_STEP_KINDS.reviewSignals:
       return {
         text: `${plural(count('review'), 'signal')} ${count('review') === 1 ? 'asks' : 'ask'} for a review. A person checks that the cited code still follows its decision.`,
+        ...oldestContext,
         action: { view: 'drift', label: 'Review the signals', level: 'review' },
         blocking: false,
         pill: { tone: 'review', symbol: '⚠', label: 'To review' },
@@ -159,7 +200,7 @@ export function nextStepText(
     case NEXT_STEP_KINDS.acceptProposed:
       return {
         text: `${plural(count('proposed'), 'proposed decision')} ${count('proposed') === 1 ? 'waits' : 'wait'} for acceptance.`,
-        ...(decision === undefined ? {} : { context: decisionName(decision) }),
+        ...(proposedContext === undefined ? {} : { context: proposedContext }),
         action: proposedAction,
         blocking: false,
         pill: proposedPill,
@@ -168,12 +209,20 @@ export function nextStepText(
     case NEXT_STEP_KINDS.readCoverage: {
       const zones = count('zones')
       const uncovered = Math.max(0, zones - count('covered'))
+      const largest = step.data.largestUncoveredZone
+      const files = step.data.largestUncoveredZoneFiles
+      const coverage =
+        COVERAGE_WORDS[String(step.data.largestUncoveredZoneCoverage)]
+      const covered = `${numbers.format(count('covered'))} of ${plural(zones, 'zone')} covered`
       return {
         text:
           uncovered === 0
             ? `Each of the ${plural(zones, 'zone')} of the code has a decision.`
             : `${plural(uncovered, 'zone')} of the code ${uncovered === 1 ? 'has' : 'have'} no decision.`,
-        context: `${numbers.format(count('covered'))} of ${plural(zones, 'zone')} covered`,
+        context:
+          typeof largest === 'string' && typeof files === 'number'
+            ? `${covered}\u00a0· largest: ${largest} (${plural(files, 'file')}${coverage ? `, ${coverage}` : ''})`
+            : covered,
         action: { view: 'coverage', label: 'Open Coverage' },
         blocking: false,
         pill: { tone: 'info', label: 'Coverage' },
