@@ -44,6 +44,19 @@ Each line of `compadr next` names the command, or the view of `compadr console`,
 
 `--json` writes the list as the schema [`next-steps.schema.json`](../packages/format/schema/next-steps.schema.json) describes it. Each step has a kind, a target, a method (`automatic` or `ai`), the condition that closes it and the values of its text. A reader ignores a kind that it does not know. The command exits with 0, whatever the steps.
 
+The values of a step (`data`) are strings, numbers or booleans. A reader ignores a value that it does not know, and some values are optional: the engine leaves out a value that does not exist.
+
+| Step | Value | Meaning |
+|---|---|---|
+| `write-first-decision` | `decisionsDir`, `decisionsDirSource`, `ignoredFiles` | Folder where Compadr looked for the records, where that folder comes from (`option`, `config`, `detected` or `default`), and number of its files not named like a record. The last two are optional |
+| `accept-decision`, `accept-proposed` | `proposed` | Number of proposed decisions |
+| `accept-decision`, `accept-proposed` | `proposedDecisions` | Numbers of all the proposed decisions in ascending order, separated by a comma without a space (`"35,41,43"`). The list is complete, however long: a reader shortens it for display |
+| `fix-broken` | `broken` | Number of broken signals |
+| `review-signals` | `review` | Number of signals to review |
+| `fix-broken`, `review-signals` | `oldestCitedAt` | Optional. Oldest date of citation (UTC) among the signals of the step that concern a reference of a record. It is left out when no such signal has a date, for instance when the code cites a superseded or unknown decision |
+| `read-coverage` | `covered`, `zones` | Number of covered zones, and number of zones |
+| `read-coverage` | `largestUncoveredZone`, `largestUncoveredZoneFiles`, `largestUncoveredZoneCoverage` | Optional, together. Path, number of code files and coverage (`thin`, `folder-only` or `none`) of the uncovered zone with the most files, the first path on a tie. They are left out when no uncovered zone holds a file |
+
 ## First record
 
 `compadr init` writes the first decision record of a repository whose folder holds none. It works like the other correction commands: the change is committed on a new branch of a temporary clone, or added to a local draft with `--draft`, and the working copy is never written.
