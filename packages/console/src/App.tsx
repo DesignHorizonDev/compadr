@@ -7,6 +7,7 @@ import {
   viewLabel,
   type ViewId,
 } from './navigation.ts'
+import { decisionLabel } from './drift/signals.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
 import { portalView } from './views.ts'
 import {
@@ -557,9 +558,25 @@ export function App({
                     <span aria-hidden="true">/</span>
                   </>
                 )}
-                <span className="breadcrumb-current">
-                  {unknown === undefined ? viewLabel(view) : NOT_FOUND}
-                </span>
+                {decisionOpen ? (
+                  <>
+                    <button
+                      type="button"
+                      className="link-button breadcrumb-link"
+                      onClick={() => setOpenDecision(undefined)}
+                    >
+                      {viewLabel(view)}
+                    </button>
+                    <span aria-hidden="true">/</span>
+                    <span className="breadcrumb-current" aria-current="page">
+                      {decisionLabel(openDecision)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="breadcrumb-current">
+                    {unknown === undefined ? viewLabel(view) : NOT_FOUND}
+                  </span>
+                )}
               </p>
               <label className="visually-hidden" htmlFor={refLabel}>
                 Git reference

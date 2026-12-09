@@ -21,10 +21,31 @@ import { DecisionsView } from './DecisionsView.tsx'
 
 afterEach(cleanup)
 
+/** The cell "Last check" of the code link that cites a target. */
+function lastCheck(target: string): string | null {
+  const row = within(screen.getByRole('table', { name: 'Code links' }))
+    .getAllByRole('row')
+    .find(candidate => candidate.textContent?.includes(target))!
+  return within(row).getAllByRole('cell').at(-1)!.textContent
+}
+
+// The breadcrumb of the console leads back to the list: a button stands for
+// it here.
 function Controlled({ report }: { report: DriftReport }) {
   const [selected, setSelected] = useState<number>()
   return (
-    <DecisionsView report={report} selected={selected} onSelect={setSelected} />
+    <>
+      {selected !== undefined && (
+        <button type="button" onClick={() => setSelected(undefined)}>
+          Back to the list
+        </button>
+      )}
+      <DecisionsView
+        report={report}
+        selected={selected}
+        onSelect={setSelected}
+      />
+    </>
   )
 }
 
@@ -123,7 +144,7 @@ describe('DecisionsView', () => {
     const page = within(screen.getByRole('article', { name: 'ADR-0037' }))
     expect(
       page.getByText(
-        /This decision is proposed, and 1 file of the code cites it/
+        /1 code file cites ADR-0037, and its status is still proposed/
       )
     ).toBeTruthy()
     expect(page.getByText('Proposed on')).toBeTruthy()
@@ -428,6 +449,50 @@ describe('DecisionsView', () => {
     ).toBeNull()
   })
 
+  it('heads the page with the status, the state of the links and the dates once', async () => {
+    const user = userEvent.setup()
+    const cited = makeCitedReport()
+    const report: DriftReport = {
+      ...cited,
+      decisions: cited.decisions.map(d =>
+        d.number === 37
+          ? {
+              ...d,
+              status: 'proposed',
+              rawStatus: 'Proposed (2026-10-29)',
+              date: '2026-10-29',
+            }
+          : d
+      ),
+    }
+    render(<Controlled report={report} />)
+    await user.click(screen.getByRole('button', { name: /Payment provider/ }))
+    const page = within(screen.getByRole('article', { name: 'ADR-0037' }))
+    const meta = page.getByRole('heading', { level: 1 }).nextElementSibling!
+    // The status leaves the date to its own line, which shows once.
+    expect([...meta.children].map(child => child.textContent)).toEqual([
+      'Proposed',
+      '✗ 1 broken link',
+      'Proposed on Oct 29, 2026',
+    ])
+    expect(page.getAllByText(/Oct 29, 2026/)).toHaveLength(2)
+    // The banner names its kind and its role.
+    expect(page.getByText('Applied by the code')).toBeTruthy()
+    // Without a draft, the page offers no acceptance and no sentence on it.
+    expect(
+      page.queryByText(/Accepting adds one commit to the draft/)
+    ).toBeNull()
+    // The tabs count what each one lists: links to check, and files.
+    expect(
+      page.getAllByRole('tab').map(candidate => candidate.textContent)
+    ).toEqual([
+      'Decision',
+      'Code links 2 to check',
+      'Cited by 2 files',
+      'History 0',
+    ])
+  })
+
   it('searches the decisions and opens one with its links', async () => {
     const user = userEvent.setup()
     render(<Controlled report={makeCitedReport()} />)
@@ -454,7 +519,7 @@ describe('DecisionsView', () => {
     await user.click(page.getByRole('tab', { name: /^Code links/ }))
     const links = within(page.getByRole('table', { name: 'Code links' }))
     expect(links.getAllByRole('row')).toHaveLength(1 + 2)
-    await user.selectOptions(page.getByLabelText('Filter by next'), '')
+    await user.click(page.getByRole('button', { name: 'All 4' }))
     expect(links.getAllByRole('row')).toHaveLength(1 + 4)
     expect(links.getByText('services/billing.ts:116')).toBeTruthy()
 
@@ -462,10 +527,13 @@ describe('DecisionsView', () => {
     const cited = within(
       page.getByRole('table', { name: 'Files that cite the decision' })
     )
-    expect(cited.getByText('lines 10, 44')).toBeTruthy()
+    expect(cited.getByText('10, 44')).toBeTruthy()
+    // The files of the code show first, then the documentation on its chip.
+    expect(cited.queryByText('Documentation')).toBeNull()
+    await user.click(page.getByRole('button', { name: /^Documentation/ }))
     expect(cited.getByText('Documentation')).toBeTruthy()
 
-    await user.click(page.getByRole('button', { name: '← Decisions' }))
+    await user.click(screen.getByRole('button', { name: 'Back to the list' }))
     expect(screen.getAllByRole('row')).toHaveLength(1 + 1)
   })
 
@@ -474,7 +542,7 @@ describe('DecisionsView', () => {
     render(<Controlled report={makeCitedReport()} />)
     await user.click(screen.getByRole('button', { name: /Payment provider/ }))
     await user.click(screen.getByRole('tab', { name: /^Code links/ }))
-    await user.selectOptions(screen.getByLabelText('Filter by next'), '')
+    await user.click(screen.getByRole('button', { name: 'All 4' }))
     // The links to review or to reorder can be checked; the others not.
     const boxes = screen.getAllByRole('checkbox', { name: /^Select services/ })
     expect(boxes).toHaveLength(2)
@@ -501,10 +569,10 @@ describe('DecisionsView', () => {
         .getAttribute('aria-selected')
     ).toBe('true')
     expect(
-      screen.getByRole<HTMLSelectElement>('combobox', {
-        name: 'Filter by next',
-      }).value
-    ).toBe('To repair')
+      screen
+        .getByRole('button', { name: /^To repair/ })
+        .getAttribute('aria-pressed')
+    ).toBe('true')
     const rows = within(
       screen.getByRole('table', { name: 'Code links' })
     ).getAllByRole('row')
@@ -583,7 +651,9 @@ describe('DecisionsView', () => {
     )
     expect(sent).toEqual([{ decision: 37 }])
     expect(
-      await screen.findByText('Accepted in the draft console')
+      await screen.findByRole('heading', {
+        name: 'Accepted in the draft console',
+      })
     ).toBeTruthy()
     expect(screen.getByText(/The draft now holds 1 commit\./)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Open the draft' }))
@@ -648,7 +718,9 @@ describe('DecisionsView', () => {
     // In the report of the draft, the decision is accepted.
     const { unmount } = render(view(cited))
     expect(
-      await screen.findByText('Accepted in the draft console')
+      await screen.findByRole('heading', {
+        name: 'Accepted in the draft console',
+      })
     ).toBeTruthy()
     expect(screen.getByText(/The draft now holds 1 commit\./)).toBeTruthy()
     expect(
@@ -725,9 +797,11 @@ describe('DecisionsView', () => {
     )
 
     const { rerender } = render(view(draftAt('shop--draft.1', 1)))
+    // The page shows no step while it reads the draft.
+    expect(screen.getByText('Reading the draft…')).toBeTruthy()
     expect(
-      screen.getByText('The code already applies this decision')
-    ).toBeTruthy()
+      screen.queryByText('The code already applies this decision')
+    ).toBeNull()
     expect(
       screen.queryByRole('button', { name: 'Accept the decision' })
     ).toBeNull()
@@ -745,7 +819,9 @@ describe('DecisionsView', () => {
     // In that report, the decision is accepted.
     pending.get('shop--draft.2')!(cited)
     expect(
-      await screen.findByText('Accepted in the draft console')
+      await screen.findByRole('heading', {
+        name: 'Accepted in the draft console',
+      })
     ).toBeTruthy()
     expect(
       screen.queryByRole('button', { name: 'Accept the decision' })
@@ -830,14 +906,13 @@ describe('DecisionsView', () => {
       screen.getByText(/^The cited lines of \d+ links? changed$/)
     ).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Review the links' }))
-    const filter = () =>
-      screen.getByRole<HTMLSelectElement>('combobox', {
-        name: 'Filter by next',
-      })
-    expect(filter().value).toBe('To check')
-    await user.selectOptions(filter(), '')
+    const pressed = (name: RegExp) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed')
+    expect(pressed(/^To review/)).toBe('true')
+    await user.click(screen.getByRole('button', { name: /^All/ }))
+    expect(pressed(/^To review/)).toBe('false')
     await user.click(screen.getByRole('button', { name: 'Review the links' }))
-    expect(filter().value).toBe('To check')
+    expect(pressed(/^To review/)).toBe('true')
   })
 
   it('keeps the next step that a check to the draft did not do', async () => {
@@ -890,7 +965,9 @@ describe('DecisionsView', () => {
       screen.getAllByRole('checkbox', { name: /^Select services/ })[0]!
     )
     await user.click(screen.getByRole('button', { name: 'Mark as checked' }))
-    expect(await screen.findByText('Added to the draft console')).toBeTruthy()
+    expect(
+      await screen.findByRole('heading', { name: 'Added to the draft console' })
+    ).toBeTruthy()
     // The broken link still needs a repair: its banner stays.
     expect(screen.getByText('1 link no longer matches the code')).toBeTruthy()
   })
@@ -958,7 +1035,7 @@ describe('DecisionsView', () => {
 
     // The search and the card are the same when a person comes back.
     await user.click(table().getByRole('button', { name: /Storage/ }))
-    await user.click(screen.getByRole('button', { name: '← Decisions' }))
+    await user.click(screen.getByRole('button', { name: 'Back to the list' }))
     expect(
       screen.getByRole<HTMLInputElement>('searchbox', {
         name: 'Search the decisions',
@@ -1011,15 +1088,15 @@ describe('DecisionsView', () => {
     render(<Controlled report={cited} />)
     await user.click(screen.getByRole('button', { name: /Payment provider/ }))
     await user.click(screen.getByRole('tab', { name: /^Code links/ }))
-    expect(screen.getByText('checked Nov 4, 2026')).toBeTruthy()
+    expect(lastCheck('services/search.ts:20')).toBe('Nov 4, 2026')
     await user.click(screen.getByRole('tab', { name: /^History/ }))
     const rows = within(
       screen.getByRole('table', { name: 'History of the record' })
     ).getAllByRole('row')
     expect(rows.map(row => row.textContent)).toEqual([
-      'Date↓Event',
-      'Nov 4, 2026✓ Checked services/search.ts:20',
-      'Oct 4, 2026docs(adr): payment provider aaaaaaaa',
+      'Date↓EventBy',
+      'Nov 4, 2026✓ Checked services/search.ts:20–',
+      'Oct 4, 2026docs(adr): payment provider aaaaaaaa–',
     ])
   })
 
@@ -1062,17 +1139,17 @@ describe('DecisionsView', () => {
     expect(screen.getByText('Decided by')).toBeTruthy()
     expect(screen.getByText('Ana Martin, Bo Lee')).toBeTruthy()
     await user.click(screen.getByRole('tab', { name: /^Code links/ }))
-    expect(
-      screen.getByText('checked Nov 4, 2026 by Chloé Durand (commit author)')
-    ).toBeTruthy()
+    expect(lastCheck('services/search.ts:20')).toBe(
+      'Nov 4, 2026by Chloé Durand (commit author)'
+    )
     await user.click(screen.getByRole('tab', { name: /^History/ }))
     const rows = within(
       screen.getByRole('table', { name: 'History of the record' })
     ).getAllByRole('row')
     expect(rows.map(row => row.textContent)).toEqual([
-      'Date↓Event',
-      'Nov 4, 2026✓ Checked services/search.ts:20 by Chloé Durand (commit author)',
-      'Oct 4, 2026docs(adr): payment provider aaaaaaaa · Bo Lee',
+      'Date↓EventBy',
+      'Nov 4, 2026✓ Checked services/search.ts:20Chloé Durand (commit author)',
+      'Oct 4, 2026docs(adr): payment provider aaaaaaaaBo Lee',
     ])
   })
 
@@ -1127,8 +1204,8 @@ describe('DecisionsView', () => {
     expect(screen.getByRole('link', { name: '#12' }).getAttribute('href')).toBe(
       pullRequest.url
     )
-    expect(screen.getByText(/^checked Nov 4, 2026 by bo/).textContent).toBe(
-      'checked Nov 4, 2026 by bo (merged #12)'
+    expect(lastCheck('services/search.ts:20')).toBe(
+      'Nov 4, 2026by bo (merged #12)'
     )
   })
 

@@ -61,7 +61,6 @@ export function DecisionsView({
       key={selected}
       report={report}
       number={selected!}
-      onBack={() => onSelect(undefined)}
       onSelect={onSelect}
       onOpenDraft={onOpenDraft}
       recommendationOf={recommendationOf}

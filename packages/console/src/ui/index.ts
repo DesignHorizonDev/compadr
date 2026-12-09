@@ -3,6 +3,7 @@ export { ActionBanner } from './ActionBanner.tsx'
 export { Button, type ButtonProps } from './Button.tsx'
 export { Card } from './Card.tsx'
 export { EmptyState } from './EmptyState.tsx'
+export { FilterChips, type FilterChip } from './FilterChips.tsx'
 export { PageHeader } from './PageHeader.tsx'
 export { DecisionStatus, StatusPill, type Tone } from './StatusPill.tsx'
 export {

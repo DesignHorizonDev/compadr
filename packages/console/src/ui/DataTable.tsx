@@ -77,6 +77,10 @@ export interface DataTableProps<Row> {
   canSelect?: (row: Row) => boolean
   /** What the table shows without any row. */
   empty?: ReactNode
+  /** What the toolbar shows first, such as filters as chips. */
+  before?: ReactNode
+  /** A note under the table, such as the order of its rows. */
+  foot?: ReactNode
 }
 
 const features = tableFeatures({
@@ -142,6 +146,8 @@ export function DataTable<Row extends RowData>({
   canSelect,
   rowLabel,
   empty,
+  before,
+  foot,
 }: DataTableProps<Row>) {
   const searchId = useId()
   // A new list of columns rebuilds the table: callers keep it stable.
@@ -212,6 +218,7 @@ export function DataTable<Row extends RowData>({
   return (
     <div className="ui-table">
       <div className="ui-table-toolbar">
+        {before}
         {search !== undefined && (
           <>
             <label className="visually-hidden" htmlFor={searchId}>
@@ -385,6 +392,7 @@ export function DataTable<Row extends RowData>({
           </Button>
         </nav>
       )}
+      {foot !== undefined && <div className="ui-table-foot">{foot}</div>}
     </div>
   )
 }
