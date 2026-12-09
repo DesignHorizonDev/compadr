@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { formatDate } from '../drift/signals.ts'
 import type { CiToken, CiTokensInfo, PortalSource } from '../portal.ts'
 import './integrations.css'
+import { Button, Card } from '../ui/index.ts'
 
 type Loadable<T> =
   | { state: 'loading' }
@@ -122,12 +123,11 @@ export function CiTokensPanel({
   if (tokens.state === 'loading') return null
   if (tokens.state === 'error') {
     return (
-      <section className="ci-tokens" aria-label="CI tokens">
-        <h2 className="section-title">CI tokens</h2>
+      <Card title="CI tokens">
         <p className="content-note" role="alert">
           The CI tokens cannot be loaded: {tokens.message}
         </p>
-      </section>
+      </Card>
     )
   }
   if (tokens.value === null) return null
@@ -190,8 +190,7 @@ export function CiTokensPanel({
   }
 
   return (
-    <section className="ci-tokens" aria-label="CI tokens">
-      <h2 className="section-title">CI tokens</h2>
+    <Card title="CI tokens">
       <p className="content-note">
         A CI token lets a CI job run the command line against this portal,
         without the account of a person. It works only on the repositories that
@@ -207,13 +206,9 @@ export function CiTokensPanel({
           </p>
           <pre className="code-block">COMPADR_TOKEN={created.token}</pre>
           <p className="account-buttons">
-            <button
-              type="button"
-              className="close"
-              onClick={() => setCreated(undefined)}
-            >
+            <Button size="small" onClick={() => setCreated(undefined)}>
               I saved the token
-            </button>
+            </Button>
           </p>
         </div>
       )}
@@ -275,9 +270,9 @@ export function CiTokensPanel({
             ))}
           </fieldset>
           <p className="account-buttons">
-            <button type="submit" className="close" disabled={!canCreate}>
+            <Button type="submit" variant="primary" disabled={!canCreate}>
               Create the token
-            </button>
+            </Button>
           </p>
         </form>
       )}
@@ -328,27 +323,24 @@ export function CiTokensPanel({
                     <td>
                       {!live ? null : confirming === token.id ? (
                         <span className="row-actions">
-                          <button
-                            type="button"
-                            className="close"
+                          <Button
+                            size="small"
                             disabled={busy}
                             onClick={() => revoke(token)}
                           >
                             Confirm the revocation
-                          </button>{' '}
-                          <button
-                            type="button"
-                            className="close"
+                          </Button>{' '}
+                          <Button
+                            size="small"
                             disabled={busy}
                             onClick={() => setConfirming(undefined)}
                           >
                             Cancel
-                          </button>
+                          </Button>
                         </span>
                       ) : (
-                        <button
-                          type="button"
-                          className="close"
+                        <Button
+                          size="small"
                           disabled={busy}
                           onClick={() => {
                             setFailure(undefined)
@@ -356,7 +348,7 @@ export function CiTokensPanel({
                           }}
                         >
                           Revoke
-                        </button>
+                        </Button>
                       )}
                     </td>
                   </tr>
@@ -366,6 +358,6 @@ export function CiTokensPanel({
           </table>
         </div>
       )}
-    </section>
+    </Card>
   )
 }

@@ -3,6 +3,7 @@ import { formatDate } from '../drift/signals.ts'
 import { LicenseNote } from '../license/LicenseNote.tsx'
 import type { Me, People, PortalSource } from '../portal.ts'
 import { PublicationRulesPanel } from './PublicationRulesPanel.tsx'
+import { Button, Card } from '../ui/index.ts'
 
 type Loadable<T> =
   | { state: 'loading' }
@@ -69,75 +70,76 @@ export function PeopleView({ portal, me }: { portal: PortalSource; me: Me }) {
   }
 
   return (
-    <div className="people">
+    <div className="ui-cards people">
       <LicenseNote portal={portal} />
-      <p className="content-note">
-        {numbers.format(people.value.editors)} of{' '}
-        {numbers.format(people.value.limit)}{' '}
-        {people.value.limit === 1 ? 'editor' : 'editors'} that the license
-        allows · {numbers.format(people.value.people.length)}{' '}
-        {people.value.people.length === 1 ? 'person' : 'people'} signed in at
-        least once. Editors add to the drafts. Readers see every page.
-      </p>
-      {failure && (
-        <p className="notice" role="alert">
-          {failure}
+      <Card title="Editor seats">
+        <p className="content-note">
+          {numbers.format(people.value.editors)} of{' '}
+          {numbers.format(people.value.limit)}{' '}
+          {people.value.limit === 1 ? 'editor' : 'editors'} that the license
+          allows · {numbers.format(people.value.people.length)}{' '}
+          {people.value.people.length === 1 ? 'person' : 'people'} signed in at
+          least once. Editors add to the drafts. Readers see every page.
         </p>
-      )}
-      <div className="table-wrap">
-        <table className="signals">
-          <thead>
-            <tr>
-              <th scope="col">Person</th>
-              <th scope="col">Role</th>
-              <th scope="col">Last sign-in</th>
-              {admin && <th scope="col">Editor seat</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {people.value.people.map(person => (
-              <tr key={person.login}>
-                <td>
-                  {person.name}
-                  <p className="muted">
-                    <code>{person.login}</code>
-                  </p>
-                </td>
-                <td>
-                  {
-                    ROLES[
-                      person.admin
-                        ? 'admin'
-                        : person.seat
-                          ? person.active
-                            ? 'editor'
-                            : 'waiting'
-                          : 'reader'
-                    ]
-                  }
-                </td>
-                <td className="muted">{formatDate(person.lastSeenAt)}</td>
-                {admin && (
-                  <td>
-                    {person.admin ? (
-                      <span className="muted">Always</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="close"
-                        disabled={busy !== undefined}
-                        onClick={() => setSeat(person.login, !person.seat)}
-                      >
-                        {person.seat ? 'Take back the seat' : 'Give a seat'}
-                      </button>
-                    )}
-                  </td>
-                )}
+        {failure && (
+          <p className="notice" role="alert">
+            {failure}
+          </p>
+        )}
+        <div className="table-wrap">
+          <table className="signals">
+            <thead>
+              <tr>
+                <th scope="col">Person</th>
+                <th scope="col">Role</th>
+                <th scope="col">Last sign-in</th>
+                {admin && <th scope="col">Editor seat</th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {people.value.people.map(person => (
+                <tr key={person.login}>
+                  <td>
+                    {person.name}
+                    <p className="muted">
+                      <code>{person.login}</code>
+                    </p>
+                  </td>
+                  <td>
+                    {
+                      ROLES[
+                        person.admin
+                          ? 'admin'
+                          : person.seat
+                            ? person.active
+                              ? 'editor'
+                              : 'waiting'
+                            : 'reader'
+                      ]
+                    }
+                  </td>
+                  <td className="muted">{formatDate(person.lastSeenAt)}</td>
+                  {admin && (
+                    <td>
+                      {person.admin ? (
+                        <span className="muted">Always</span>
+                      ) : (
+                        <Button
+                          size="small"
+                          disabled={busy !== undefined}
+                          onClick={() => setSeat(person.login, !person.seat)}
+                        >
+                          {person.seat ? 'Take back the seat' : 'Give a seat'}
+                        </Button>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
       <PublicationRulesPanel portal={portal} admin={admin} />
     </div>
   )

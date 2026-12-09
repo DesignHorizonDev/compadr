@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { formatDate } from '../drift/signals.ts'
 import type { CliConnection, Me, PortalSource } from '../portal.ts'
+import { Button, Card } from '../ui/index.ts'
 
 type Loadable<T> =
   | { state: 'loading' }
@@ -98,12 +99,11 @@ export function CliConnectionsPanel({
   if (connections.state === 'loading') return null
   if (connections.state === 'error') {
     return (
-      <section className="account-section" aria-label="Command line">
-        <h2 className="account-section-title">Command line connections</h2>
+      <Card title="Command line connections">
         <p className="content-note" role="alert">
           The connections cannot be loaded: {connections.message}
         </p>
-      </section>
+      </Card>
     )
   }
   if (connections.value === null) return null
@@ -135,8 +135,7 @@ export function CliConnectionsPanel({
   }
 
   return (
-    <section className="account-section" aria-label="Command line">
-      <h2 className="account-section-title">Command line connections</h2>
+    <Card title="Command line connections">
       <p className="hint">
         {admin
           ? 'Every connection of the command line to this portal.'
@@ -209,27 +208,24 @@ export function CliConnectionsPanel({
                       <span className="muted">Expired</span>
                     ) : confirming === connection.id ? (
                       <span className="row-actions">
-                        <button
-                          type="button"
-                          className="close"
+                        <Button
+                          size="small"
                           disabled={busy}
                           onClick={() => revoke(connection)}
                         >
                           Confirm the revocation
-                        </button>{' '}
-                        <button
-                          type="button"
-                          className="close"
+                        </Button>{' '}
+                        <Button
+                          size="small"
                           disabled={busy}
                           onClick={() => setConfirming(undefined)}
                         >
                           Cancel
-                        </button>
+                        </Button>
                       </span>
                     ) : (
-                      <button
-                        type="button"
-                        className="close"
+                      <Button
+                        size="small"
                         disabled={busy}
                         onClick={() => {
                           setFailure(undefined)
@@ -237,7 +233,7 @@ export function CliConnectionsPanel({
                         }}
                       >
                         Revoke
-                      </button>
+                      </Button>
                     )}
                   </td>
                 </tr>
@@ -246,6 +242,6 @@ export function CliConnectionsPanel({
           </table>
         </div>
       )}
-    </section>
+    </Card>
   )
 }

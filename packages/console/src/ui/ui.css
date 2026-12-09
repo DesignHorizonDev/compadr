@@ -524,6 +524,64 @@
   border-radius: var(--compadr-radius-sm);
 }
 
+/* A page made of cards, one under the other */
+.ui-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 880px;
+}
+
+.ui-cards .ui-card {
+  margin-bottom: 0;
+}
+
+/* Two cards side by side, such as two small tables */
+.ui-cards-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.ui-cards-pair:empty {
+  display: none;
+}
+
+/* A row of fields and buttons in a card */
+.ui-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* On a narrow screen, the actions of a card go under its title. */
+@media (max-width: 720px) {
+  .ui-card-header {
+    flex-wrap: wrap;
+  }
+}
+
+.ui-table-toolbar:empty {
+  display: none;
+}
+
+.ui-card .ui-card-body > :first-child {
+  margin-top: 0;
+}
+
+.ui-card .ui-card-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* A table in the body of a card keeps the lines of its rows only. */
+.ui-card-body .table-wrap {
+  margin-top: 12px;
+  border: 0;
+  border-radius: 0;
+}
+
 /* The row whose detail is open beside the table. */
 .ui-table-grid tr[aria-current='true'] td {
   background: var(--compadr-selected);
