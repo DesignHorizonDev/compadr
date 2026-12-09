@@ -367,3 +367,55 @@ describe('the title', () => {
     })
   })
 })
+
+describe('measured cases', () => {
+  it('reads the status past a parenthesis', () => {
+    expect(
+      headStatus(
+        '# Appendix G\n\n*Status: the first parts (§1 to §3) are approved and shipped; the others wait.*\n'
+      )
+    ).toBe('the first parts are approved and shipped')
+  })
+
+  it('takes the template of a design folder as a guide', () => {
+    for (const path of ['rfcs/_YYYY-MM-DD-title.md', 'rfcs/0000-template.md']) {
+      expect(classifyDocument(documentTraits(path, APPENDIX_H)).class).toBe(
+        'guide'
+      )
+    }
+  })
+
+  it('takes a French tutorial as a guide', () => {
+    expect(
+      classifyDocument(documentTraits('infra/tutoriel-site.md', APPENDIX_H))
+        .class
+    ).toBe('guide')
+  })
+
+  it('marks two versions of one appendix as copies', async () => {
+    const versions = createFixtureRepo([
+      {
+        date: '2026-03-02T09:00:00Z',
+        files: {
+          'docs/appendix-a.md': LONG_UNDATED,
+          'design/source/appendix-a.md': `${LONG_UNDATED}\nOne more line.\n`,
+          'docs/rfc-a.md': LONG_UNDATED.replace('Appendix A', 'Appendix B'),
+        },
+      },
+    ])
+    try {
+      const inventory = await createInventory(versions.path, {
+        generatorVersion: '0.0.0',
+      })
+      expect(
+        inventory.documents.map(d => [d.path, d.copyOf, d.marks.join(',')])
+      ).toEqual([
+        ['design/source/appendix-a.md', 'docs/appendix-a.md', 'copy,no-status'],
+        ['docs/appendix-a.md', null, 'no-status'],
+        ['docs/rfc-a.md', null, 'no-status'],
+      ])
+    } finally {
+      versions.remove()
+    }
+  })
+})

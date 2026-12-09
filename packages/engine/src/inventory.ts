@@ -57,11 +57,14 @@ const TOOL_FOLDER = /^\.[^/]+\//
 
 /** Folders and names of guides. */
 const GUIDE_PATH =
-  /(?:^|[/_.-])(?:tutorials?|guides?|how-?tos?|runbooks?|getting[-_]started|quick[-_]?start|faq)(?:[/_.-]|$)/i
+  /(?:^|[/_.-])(?:tutorials?|tutoriels?|guides?|how-?tos?|runbooks?|getting[-_]started|quick[-_]?start|faq)(?:[/_.-]|$)/i
 
 /** Folders where teams keep their design documents. */
 const DESIGN_FOLDER =
   /(?:^|\/)(?:rfcs?|designs?|design[-_]docs?|proposals?|decisions|specs?|keps|enhancements)\//i
+
+/** File names of a template: `_YYYY-MM-DD-title.md`, `template.md`. */
+const TEMPLATE_NAME = /^_|template|yyyy/i
 
 /** File names of a draft. */
 const DRAFT_NAME = /(?:^|[/_.-])(?:draft|brouillon|wip)(?:[_.-])/i
@@ -159,8 +162,11 @@ function firstSentence(value: string): string | null {
   const plain = value
     .replace(/[*_`]+/g, '')
     .replace(/^["']|["']$/g, '')
+    // A parenthesis adds a detail: "Accepted (2026-03-02)", "the first
+    // parts (§1 to §3) are approved". The sentence goes on after it.
+    .replace(/[ \t]*\([^()]*\)/g, '')
     .trim()
-  const sentence = plain.split(/(?<=[.;!?])\s|[;(—–]| - /, 1)[0]!.trim()
+  const sentence = plain.split(/(?<=[.;!?])\s|[;—–]| - /, 1)[0]!.trim()
   const trimmed = sentence.replace(/[.;!?,]+$/, '').trim()
   return trimmed === '' ? null : trimmed
 }
@@ -276,6 +282,9 @@ export function classifyDocument(traits: DocumentTraits): {
     return { class: 'working-rules', marks: [] }
   }
   if (GUIDE_PATH.test(path)) return { class: 'guide', marks: [] }
+  if (TEMPLATE_NAME.test(path.slice(path.lastIndexOf('/') + 1))) {
+    return { class: 'guide', marks: [] }
+  }
 
   const marks: DocumentMark[] = []
   if (status !== null && SUPERSEDED.test(status)) marks.push('superseded')
@@ -404,22 +413,48 @@ export async function createInventory(
     byHash.set(hash, same)
   })
 
+  const read = listed.map((file, i) => {
+    const traits = documentTraits(file, texts[i]!)
+    return { traits, ...classifyDocument(traits) }
+  })
+  // Two probable decisions or drafts with the same file name and the same
+  // short name are copies too, even when a few lines differ between them.
+  const byName = new Map<string, string[]>()
+  for (const { traits, class: documentClass } of read) {
+    if (documentClass !== 'probable-decision' && documentClass !== 'draft') {
+      continue
+    }
+    const name = traits.path.slice(traits.path.lastIndexOf('/') + 1)
+    for (const shortName of traits.shortNames) {
+      const key = `${name}\0${shortName}`
+      byName.set(key, [...(byName.get(key) ?? []), traits.path])
+    }
+  }
+  const copyOf = (file: string, i: number): string | null => {
+    const groups = [
+      byHash.get(hashes[i]!)!,
+      ...[...byName.values()].filter(group => group.includes(file)),
+    ]
+    for (const group of groups) {
+      if (group.length > 1 && original(group) !== file) return original(group)
+    }
+    return null
+  }
+
   const documents: InventoryDocument[] = listed.map((file, i) => {
     const text = texts[i]!
-    const traits = documentTraits(file, text)
-    const { class: documentClass, marks } = classifyDocument(traits)
-    const same = byHash.get(hashes[i]!)!
-    const copyOf =
-      same.length > 1 && original(same) !== file ? original(same) : null
+    const { traits, marks } = read[i]!
+    const documentClass = read[i]!.class
+    const copy = copyOf(file, i)
     return {
       path: file,
       title: traits.title,
       class: documentClass,
-      marks: copyOf === null ? marks : ['copy', ...marks],
+      marks: copy === null ? marks : ['copy', ...marks],
       status: traits.status,
       shortNames: traits.shortNames,
       rules: traits.rules,
-      copyOf,
+      copyOf: copy,
       lines: traits.lines,
       bytes: Buffer.byteLength(text),
       excludedFromAssist: excludedFromAssist(folder.config.assist, file),
