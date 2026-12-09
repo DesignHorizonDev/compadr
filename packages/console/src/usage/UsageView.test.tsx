@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { UsageInfo } from '../portal.ts'
@@ -57,8 +57,13 @@ describe('UsageView', () => {
     let changes = 0
     render(<UsageView portal={portal} onChange={() => (changes += 1)} />)
     expect(
-      await screen.findByText(/November 2026: 12 of 100 credits used/)
+      await screen.findByText(
+        'The credits that the assist service used in November 2026'
+      )
     ).toBeTruthy()
+    // The bar gives the figures once: the sentence below does not repeat them.
+    expect(screen.getAllByText('12 of 100 credits')).toHaveLength(1)
+    expect(screen.queryByText(/12 of 100 credits used/)).toBeNull()
     expect(screen.getByText('Semantic check')).toBeTruthy()
     expect(
       screen.getByText(
@@ -70,11 +75,32 @@ describe('UsageView', () => {
     await user.clear(field)
     await user.type(field, '150')
     await user.click(screen.getByRole('button', { name: 'Set the cap' }))
-    expect(await screen.findByText(/12 of 150 credits used/)).toBeTruthy()
+    expect(await screen.findByText('12 of 150 credits')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Remove the cap' }))
-    expect(await screen.findByText(/12 of 100 credits used/)).toBeTruthy()
+    expect(await screen.findByText('12 of 100 credits')).toBeTruthy()
     expect(caps).toEqual([150, null])
     expect(changes).toBe(2)
+  })
+
+  it('shows the failure of a setting in the card of that setting', async () => {
+    const user = userEvent.setup()
+    render(
+      <UsageView
+        portal={fakePortal({
+          usage: () => Promise.resolve({ ...USAGE, outcomes: true }),
+          setUsageOutcomes: () => Promise.reject(new Error('Service down')),
+        })}
+      />
+    )
+    await user.click(
+      await screen.findByLabelText('Send the outcome of each suggestion')
+    )
+    const signal = screen.getByRole('region', { name: 'Outcome signal' })
+    expect((await within(signal).findByRole('alert')).textContent).toContain(
+      'Service down'
+    )
+    const cap = screen.getByRole('region', { name: 'Monthly cap' })
+    expect(within(cap).queryByRole('alert')).toBeNull()
   })
 
   it('offers the outcome signal only when the service records outcomes, and sets it', async () => {

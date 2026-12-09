@@ -68,7 +68,11 @@ export function UsageView({
     state: 'loading',
   })
   const [cap, setCap] = useState('')
-  const [failure, setFailure] = useState<string>()
+  // The failure of the last setting, shown in the card of that setting.
+  const [failure, setFailure] = useState<{
+    setting: 'cap' | 'outcomes'
+    message: string
+  }>()
   const [busy, setBusy] = useState(false)
   const capId = useId()
 
@@ -125,7 +129,8 @@ export function UsageView({
           setUsage({ state: 'ready', value: updated })
           onChange?.()
         },
-        (error: unknown) => setFailure(errorMessage(error))
+        (error: unknown) =>
+          setFailure({ setting: 'outcomes', message: errorMessage(error) })
       )
       .finally(() => setBusy(false))
   }
@@ -141,7 +146,8 @@ export function UsageView({
           setCap(String(updated.cap))
           onChange?.()
         },
-        (error: unknown) => setFailure(errorMessage(error))
+        (error: unknown) =>
+          setFailure({ setting: 'cap', message: errorMessage(error) })
       )
       .finally(() => setBusy(false))
   }
@@ -195,7 +201,7 @@ export function UsageView({
     <div className="ui-cards usage">
       <Card
         title="This month"
-        description="The credits that the assist service used this month"
+        description={`The credits that the assist service used in ${monthName(value.month)}`}
       >
         <div className="account-credits large">
           <p>
@@ -207,10 +213,9 @@ export function UsageView({
           <CreditsBar usage={value} />
         </div>
         <p className="content-note">
-          {monthName(value.month)}: {numbers.format(value.used)} of{' '}
-          {credits(value.cap)} used. The license includes{' '}
-          {credits(value.included)} each month. At the cap, Compadr no longer
-          asks the assist service, and the pages and the checks show a notice.
+          The license includes {credits(value.included)} each month. At the cap,
+          Compadr no longer asks the assist service, and the pages and the
+          checks show a notice.
         </p>
         {packs !== undefined && (
           <p className="content-note">
@@ -257,9 +262,9 @@ export function UsageView({
             </Button>
           )}
         </form>
-        {failure && (
+        {failure?.setting === 'cap' && (
           <p className="notice" role="alert">
-            {failure}
+            {failure.message}
           </p>
         )}
       </Card>
@@ -268,6 +273,9 @@ export function UsageView({
           on={value.outcomes}
           busy={busy}
           onChange={saveOutcomes}
+          failure={
+            failure?.setting === 'outcomes' ? failure.message : undefined
+          }
         />
       )}
       <div className="ui-cards-pair">
@@ -289,10 +297,13 @@ function OutcomeSignal({
   on,
   busy,
   onChange,
+  failure,
 }: {
   on: boolean
   busy: boolean
   onChange: (on: boolean) => void
+  /** Why the last change of the signal failed. */
+  failure?: string
 }) {
   const id = useId()
   return (
@@ -310,6 +321,11 @@ function OutcomeSignal({
         />{' '}
         Send the outcome of each suggestion
       </label>
+      {failure && (
+        <p className="notice" role="alert">
+          {failure}
+        </p>
+      )}
       <p className="hint">
         Compadr tells the assist service whether a person saw a suggestion.
         Where the server publishes the drafts itself, Compadr also tells whether
