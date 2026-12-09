@@ -2,13 +2,12 @@
 // accepted, on a draft branch that a person reviews and merges. The
 // recommendation of the assist service, when there is one, goes into the
 // message: a model recommends, a person accepts.
-import { recordLanguage } from '@compadr/engine'
+import { recordLanguage, type DecisionRecords } from '@compadr/engine'
 import {
   acceptRecordStatus,
   proposedApplied,
   StatusEditError,
   type AcceptRecommendation,
-  type DriftReport,
 } from '@compadr/format'
 import type { Correction } from './publish.ts'
 
@@ -55,9 +54,14 @@ const TEXTS = {
   },
 }
 
+/**
+ * The correction that accepts `request.decision`. It reads the records and
+ * their citations only: a drift report serves, and so does the lighter read
+ * of `readDecisionRecords`.
+ */
 export async function buildAcceptCorrection(
   repository: string,
-  report: DriftReport,
+  report: DecisionRecords,
   request: AcceptRequest,
   readFile: (file: string) => Promise<string>
 ): Promise<Correction> {
