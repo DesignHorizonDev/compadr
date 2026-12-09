@@ -146,21 +146,64 @@ export function OverviewView({
   )
 }
 
-/** The share of each level of drift among the signals of a repository. */
-function SignalBar({ signals }: { signals: RepositoryOverview['signals'] }) {
-  const total = signals.broken + signals.review + signals.order
+/** One part of the bar of a repository card. */
+interface BarPart {
+  key: string
+  className: string
+  value: number
+}
+
+/**
+ * The decisions of a repository by state, when the server gives them, else
+ * its signals by level. The text under the bar says what it counts.
+ */
+function repositoryBar(r: RepositoryOverview): {
+  parts: BarPart[]
+  text: string
+} {
+  const n = (value: number) => numbers.format(value)
+  if (r.decisionStates) {
+    const { broken, review, order, inSync } = r.decisionStates
+    const parts = [
+      { key: 'broken', className: 'link-bar-broken', value: broken },
+      { key: 'review', className: 'link-bar-review', value: review },
+      { key: 'order', className: 'link-bar-order', value: order },
+      { key: 'inSync', className: 'link-bar-in-sync', value: inSync },
+    ]
+    return {
+      parts,
+      text:
+        broken + review + order + inSync === 0
+          ? 'No decision'
+          : `Decisions: ${n(broken)} broken\u00a0· ${n(review)} to review\u00a0· ${n(order)} review order\u00a0· ${n(inSync)} in sync`,
+    }
+  }
+  const { broken, review, order } = r.signals
+  return {
+    parts: (['broken', 'review', 'order'] as const).map(level => ({
+      key: level,
+      className: `link-bar-${level}`,
+      value: r.signals[level],
+    })),
+    text:
+      broken + review + order === 0
+        ? 'No signal'
+        : `Signals: ${n(broken)} broken\u00a0· ${n(review)} to review\u00a0· ${n(order)} review order`,
+  }
+}
+
+function StateBar({ parts }: { parts: BarPart[] }) {
   return (
     <div className="link-bar repository-bar" aria-hidden="true">
-      {total > 0 &&
-        (['broken', 'review', 'order'] as const).map(level =>
-          signals[level] > 0 ? (
-            <span
-              key={level}
-              className={`link-bar-${level}`}
-              style={{ flexGrow: signals[level] }}
-            />
-          ) : null
-        )}
+      {parts.map(part =>
+        part.value > 0 ? (
+          <span
+            key={part.key}
+            className={part.className}
+            style={{ flexGrow: part.value }}
+          />
+        ) : null
+      )}
     </div>
   )
 }
@@ -176,7 +219,7 @@ function RepositoryCard({
   onOpen: () => void
   onStep: (action: StepAction) => void
 }) {
-  const { broken, review, order } = r.signals
+  const bar = repositoryBar(r)
   return (
     <Card
       title={
@@ -195,12 +238,8 @@ function RepositoryCard({
           Last computation failed: {r.refreshError}
         </p>
       )}
-      <SignalBar signals={r.signals} />
-      <p className="repository-signals muted">
-        {broken + review + order === 0
-          ? 'No signal'
-          : `${numbers.format(broken)} broken\u00a0· ${numbers.format(review)} to review\u00a0· ${numbers.format(order)} review order`}
-      </p>
+      <StateBar parts={bar.parts} />
+      <p className="repository-signals muted">{bar.text}</p>
       <div className="repository-numbers">
         <div>
           <b>{numbers.format(inForce(r))}</b>

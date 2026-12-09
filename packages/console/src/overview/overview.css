@@ -92,6 +92,10 @@
   background: var(--compadr-state-order);
 }
 
+.repository-bar .link-bar-in-sync {
+  background: var(--compadr-state-in-sync);
+}
+
 .repository-signals {
   margin: 0;
   font-size: 12.5px;

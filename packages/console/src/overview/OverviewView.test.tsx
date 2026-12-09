@@ -475,6 +475,31 @@ describe('OverviewView next steps', () => {
   })
 })
 
+describe('OverviewView repository bar', () => {
+  it('shows the decisions by state when the server gives them, else the signals', () => {
+    renderView(undefined, {
+      ...OVERVIEW,
+      repositories: [
+        {
+          ...OVERVIEW.repositories[0]!,
+          decisionStates: { broken: 2, review: 1, order: 3, inSync: 6 },
+        },
+        OVERVIEW.repositories[1]!,
+      ],
+    })
+    const api = screen.getByRole('region', { name: 'billing-api' })
+    expect(api.textContent).toContain(
+      'Decisions: 2 broken\u00a0· 1 to review\u00a0· 3 review order\u00a0· 6 in sync'
+    )
+    expect(api.querySelector('.link-bar-in-sync')).toBeTruthy()
+    const web = screen.getByRole('region', { name: 'billing-web' })
+    expect(web.textContent).toContain(
+      'Signals: 0 broken\u00a0· 0 to review\u00a0· 1 review order'
+    )
+    expect(web.querySelector('.link-bar-in-sync')).toBeNull()
+  })
+})
+
 describe('OverviewView decisions in force', () => {
   it('counts the accepted decisions when the server gives them', () => {
     renderView(undefined, {

@@ -1,6 +1,7 @@
 import type { DriftReport, Zone } from '@compadr/format'
 import { describe, expect, it } from 'vitest'
 import { driftRows, indexReport } from './drift/signals.ts'
+import { decisionStates } from './features/features.ts'
 import {
   localOverview,
   UNREADABLE,
@@ -85,6 +86,30 @@ describe('localOverview', () => {
       order: levels.filter(l => l === 'order').length,
     })
     expect(billing.zones).toBeNull()
+    expect(mail.decisionStates).toEqual({
+      broken: 0,
+      review: 0,
+      order: 0,
+      inSync: 2,
+    })
+  })
+
+  it('counts each decision once, in the state of its most severe signal', async () => {
+    const drift = makeDriftReport()
+    const states = decisionStates(drift)
+    const overview = await localOverview(source({ billing: drift })).overview()
+    const of = (state: string) =>
+      [...states.values()].filter(s => s === state).length
+    expect(overview.repositories[0]!.decisionStates).toEqual({
+      broken: of('broken'),
+      review: of('review'),
+      order: of('order'),
+      inSync: of('in-sync'),
+    })
+    const total = Object.values(
+      overview.repositories[0]!.decisionStates!
+    ).reduce((a, b) => a + b, 0)
+    expect(total).toBe(drift.decisions.length)
   })
 
   it('reads the reports that the server names as those of the repositories', async () => {
