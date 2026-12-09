@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./about": "./src/about.ts",
     "./testing": "./src/testing/fixture-repo.ts"
   },
   "scripts": {

@@ -1,0 +1,43 @@
+/* The page "Local and hosted": the two modes side by side, then the links. */
+.about-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* On a narrow screen, the two modes stack. */
+@media (max-width: 720px) {
+  .about-modes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.about-features {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.about-features li + li {
+  margin-top: 6px;
+}
+
+.about-command {
+  margin: 14px 0 0;
+  font-size: 13px;
+}
+
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 20px 0 0;
+  padding: 0;
+  font-size: 13.5px;
+  list-style: none;
+}
+
+.about > .content-note {
+  margin-bottom: 16px;
+}
