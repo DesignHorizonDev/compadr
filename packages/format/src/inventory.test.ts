@@ -30,9 +30,24 @@ const inventory: Inventory = {
       lines: 120,
       bytes: 4096,
       excludedFromAssist: false,
+      citations: {
+        count: 5,
+        files: 2,
+        sections: [{ section: '4.2', count: 3 }],
+        zones: ['server/storage'],
+      },
     },
   ],
   releaseNotes: 4,
+  brokenCitations: [
+    {
+      file: 'server/storage/index.ts',
+      line: 12,
+      cited: 'RFC 3 §9',
+      document: 'docs/design/storage.md',
+      reason: 'missing-section',
+    },
+  ],
 }
 
 describe('inventory', () => {

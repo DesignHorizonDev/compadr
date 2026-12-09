@@ -16,10 +16,7 @@
           "type": "string"
         }
       },
-      "required": [
-        "name",
-        "version"
-      ],
+      "required": ["name", "version"],
       "additionalProperties": false
     },
     "repository": {
@@ -39,12 +36,7 @@
           "description": "Folder of the decision records, left out of the inventory"
         }
       },
-      "required": [
-        "name",
-        "ref",
-        "commit",
-        "decisionsDir"
-      ],
+      "required": ["name", "ref", "commit", "decisionsDir"],
       "additionalProperties": false
     },
     "generatedAt": {
@@ -61,37 +53,22 @@
           },
           "title": {
             "description": "First level-one heading of the document, if any",
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "class": {
             "type": "string",
-            "enum": [
-              "probable-decision",
-              "draft",
-              "guide",
-              "working-rules"
-            ]
+            "enum": ["probable-decision", "draft", "guide", "working-rules"]
           },
           "marks": {
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "copy",
-                "superseded",
-                "no-status"
-              ]
+              "enum": ["copy", "superseded", "no-status"]
             }
           },
           "status": {
             "description": "First sentence of the status written in the head of the document, as written",
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "shortNames": {
             "type": "array",
@@ -109,10 +86,7 @@
           },
           "copyOf": {
             "description": "Path of the document that holds the same text, for a copy",
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "lines": {
             "type": "integer",
@@ -127,6 +101,51 @@
           "excludedFromAssist": {
             "type": "boolean",
             "description": "Whether assist.exclude of compadr.yml names the document"
+          },
+          "citations": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Citations of the document in the code"
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Code files that cite the document"
+              },
+              "sections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "section": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["section", "count"],
+                  "additionalProperties": false
+                },
+                "description": "Numbered sections that the citations name, such as \"9\" or \"8.3\", by number of citations"
+              },
+              "zones": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Zones of the code that cite the document most, by number of files, as the report names its zones"
+              }
+            },
+            "required": ["count", "files", "sections", "zones"],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -140,7 +159,8 @@
           "copyOf",
           "lines",
           "bytes",
-          "excludedFromAssist"
+          "excludedFromAssist",
+          "citations"
         ],
         "additionalProperties": false
       },
@@ -151,6 +171,39 @@
       "minimum": 0,
       "maximum": 9007199254740991,
       "description": "Number of release notes and changelog fragments, counted and not listed"
+    },
+    "brokenCitations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "Code file that holds the citation"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "cited": {
+            "type": "string",
+            "description": "The citation, as written in the code"
+          },
+          "document": {
+            "description": "Path of the cited document, for a missing section",
+            "type": ["string", "null"]
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["missing-document", "missing-section"],
+            "description": "missing-document: the cited path is not in the repository. missing-section: the document has no heading with the cited number"
+          }
+        },
+        "required": ["file", "line", "cited", "document", "reason"],
+        "additionalProperties": false
+      },
+      "description": "Citations of a document or a section that does not exist"
     }
   },
   "required": [
@@ -159,7 +212,8 @@
     "repository",
     "generatedAt",
     "documents",
-    "releaseNotes"
+    "releaseNotes",
+    "brokenCitations"
   ],
   "additionalProperties": false,
   "title": "Compadr inventory",
