@@ -259,6 +259,13 @@ export async function baseBehind(
   }
   if (!upstream.startsWith('refs/')) return undefined
   try {
+    // The console names the branch that HEAD points to, not HEAD.
+    const name =
+      ref === 'HEAD'
+        ? (
+            await runGit(repository, 'rev-parse', ['--abbrev-ref', 'HEAD'])
+          ).trim()
+        : ref
     const commits = (
       await runGit(repository, 'log', [
         '--format=%H',
@@ -269,7 +276,7 @@ export async function baseBehind(
       .split('\n')
       .filter(line => line !== '')
     return {
-      ref,
+      ref: name,
       upstream: upstream.replace(/^refs\/(remotes|heads)\//, ''),
       behind: Math.min(commits.length, limit),
       ...(commits.length > limit ? { limited: true as const } : {}),

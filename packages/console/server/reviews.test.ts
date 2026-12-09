@@ -8,6 +8,7 @@ import {
   listOpenPullRequests,
   openPullRequests,
 } from './pull-requests.ts'
+import { ReportCache } from '@compadr/mcp'
 import { repositoryReports } from './repository-reports.ts'
 import { baseBehind, branchesOf, changesCode, findReviews } from './reviews.ts'
 
@@ -473,9 +474,47 @@ describe('a reference behind its remote branch', () => {
         behind: 2,
       }),
     ])
+    // The console follows HEAD without --ref: the count names the branch
+    // that HEAD points to.
+    const head = repositoryReports([
+      { repository: behind.path, ref: 'HEAD', generatorVersion: '0.0.0' },
+    ])
+    expect((await head.reviews()).bases).toEqual([
+      expect.objectContaining({
+        ref: 'main',
+        upstream: 'origin/main',
+        behind: 2,
+      }),
+    ])
     const alone = repositoryReports([
       { repository: behind.path, ref: 'alone', generatorVersion: '0.0.0' },
     ])
     expect((await alone.reviews()).bases).toEqual([])
+  })
+})
+
+describe('the reviews when the report of the reference fails', () => {
+  it('still lists the branches and the count, without the report', async () => {
+    const failing = vi
+      .spyOn(ReportCache.prototype, 'get')
+      .mockRejectedValue(new Error('the report failed'))
+    try {
+      const reports = repositoryReports([
+        {
+          repository: fixture.path,
+          ref: 'main',
+          adrDir: 'docs/adr',
+          generatorVersion: '0.0.0',
+        },
+      ])
+      const { reviews, problems, bases } = await reports.reviews()
+      expect(problems).toEqual([])
+      expect(reviews.map(r => r.branch)).toContain('feat/reply-to')
+      // The fixture follows no remote branch.
+      expect(bases).toEqual([])
+      expect(failing).not.toHaveBeenCalled()
+    } finally {
+      failing.mockRestore()
+    }
   })
 })

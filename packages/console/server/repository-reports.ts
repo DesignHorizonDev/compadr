@@ -320,7 +320,9 @@ export function repositoryReports(
         // reference gives the folder that the engine found.
         const adrDir =
           o.adrDir ?? (await repository.cache.get()).repository.adrDir
-        const ref = (await repository.cache.get()).repository.ref
+        // The reference of the options, as the report reads it: the count
+        // needs no report, and a report that fails leaves the reviews.
+        const ref = o.ref
         const [branches, pullRequests, behind] = await Promise.all([
           findReviews(o.repository, adrDir, base),
           withPullRequests
