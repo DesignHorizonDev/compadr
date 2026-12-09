@@ -35,11 +35,16 @@ const DOCUMENT = /\.(?:md|mdx|markdown|rst|adoc)$/i
 /** Folders of third-party or installed files, left out of the inventory. */
 const THIRD_PARTY = /(?:^|\/)(?:node_modules|vendor|third_party|\.yarn)\//
 
-/** Release notes and changelog fragments: counted, not listed. */
+/**
+ * Release notes and changelog fragments: counted, not listed. A changelog or
+ * release notes file anywhere, `HISTORY`, `NEWS` and `CHANGES` at the root
+ * only, the folders of release tooling, and a `fragments/` folder under
+ * `notes/` or `changes/`. A design note in `docs/notes/` stays a document.
+ */
 const RELEASE_NOTES_FILE =
-  /(?:^|\/)(?:changelog|changes|history|news|release[-_ ]?notes?)(?:\.[^/]+)?$/i
+  /(?:^|\/)(?:changelog|release[-_ ]?notes?)(?:\.[^/]+)?$|^(?:history|news|changes)(?:\.[^/]+)?$/i
 const RELEASE_NOTES_FOLDER =
-  /(?:^|\/)(?:changelog\.d|\.changeset|newsfragments|fragments|release[-_]?notes|notes)\//i
+  /(?:^|\/)(?:changelog\.d|\.changeset|newsfragments|release[-_]?notes|(?:notes|changes)\/fragments)\//i
 
 /**
  * Files on how people work on the repository, at the root or in `docs/`, and
@@ -66,9 +71,16 @@ const NOT_LETTER_AFTER = '(?![\\p{L}])'
 const words = (list: string) =>
   new RegExp(`${NOT_LETTER_BEFORE}(?:${list})${NOT_LETTER_AFTER}`, 'iu')
 
+/**
+ * A status that says that the document is not decided, whatever else it
+ * says: "Final draft", "Not approved yet", "Proposed, to be approved".
+ */
+const UNDECIDED = words(
+  'draft|brouillon|proposed|propos[ée]+s?|wip|work in progress|under review|[àa] relire|pending|to be (?:approved|accepted|decided)|not (?:yet )?(?:approved|accepted|decided|validated|final)|pas (?:encore )?(?:approuv[ée]+s?|valid[ée]+s?|d[ée]cid[ée]+s?)|non (?:approuv[ée]+s?|valid[ée]+s?)'
+)
 /** A status that says that the document is decided. */
 const DECIDED = words(
-  'approved?|approuv[ée]+s?|accepted|accept[ée]+s?|adopted|adopt[ée]+s?|arbitr[ée]+s?|implemented|ratified|final|completed?|done|in[- ]progress|shipped|livr[ée]+s?|valid[ée]+s?|decided|d[ée]cid[ée]+s?'
+  'approved?|approuv[ée]+s?|accepted|accept[ée]+s?|adopted|adopt[ée]+s?|arbitr[ée]+s?|implemented|ratified|final|completed?|done|in-progress|shipped|livr[ée]+s?|valid[ée]+s?|decided|d[ée]cid[ée]+s?'
 )
 /** A status that says that the document is not decided yet. */
 const DRAFTY = words(
@@ -84,17 +96,37 @@ const DECISION_WORDS = new RegExp(
   `${NOT_LETTER_BEFORE}(?:d[ée]cisions?|decided|amendements?|amendments?|r[èe]gles?|rules?|fait autorit[ée]|authoritative|supersedes?|remplace|we will|we chose|nous avons choisi|must not|ne doit|doit|must|invariants?|rationale|trade-?offs?|alternatives? considered|options? considered|consequences|cons[ée]quences)${NOT_LETTER_AFTER}`,
   'giu'
 )
-/** Numbered headings: `## 3.`, `## §4`, `### 4.2`. */
-const NUMBERED_HEADING = /^#{2,4}[ \t]+(?:§[ \t]*)?\d+(?:\.\d+)*\.?[ \t]+\S/gm
-/** Named rules defined in bold at the start of a line: `**R6a — …**`. */
+/** The text of a numbered heading: `3. Title`, `§4 Title`, `4.2 Title`. */
+const NUMBERED = String.raw`(?:§[ \t]*)?\d+(?:\.\d+)*\.?[ \t]+\S`
+/** Numbered headings of Markdown (`## 3.`) and AsciiDoc (`== 3.`). */
+const NUMBERED_HEADING = {
+  markdown: new RegExp(`^#{2,4}[ \\t]+${NUMBERED}`, 'gm'),
+  adoc: new RegExp(`^={2,4}[ \\t]+${NUMBERED}`, 'gm'),
+}
+/** A numbered line of reStructuredText, a heading when an underline follows. */
+const RST_NUMBERED = new RegExp(`^${NUMBERED}`)
+/** The underline (or overline) of a reStructuredText heading. */
+const RST_ADORNMENT = /^([=\-~^"'`#*+:.])\1{2,}[ \t]*$/
+/**
+ * Named rules defined in bold at the start of a line: `**R6a — …**`, or
+ * `*R6a — …*` in AsciiDoc.
+ */
 const RULE_DEFINITION = /^[ \t]*(?:[-*][ \t]+)?\*\*([A-Z]{1,3}\d+[a-z]?)\b/gm
+const ADOC_RULE_DEFINITION =
+  /^[ \t]*(?:[-*][ \t]+)?\*{1,2}([A-Z]{1,3}\d+[a-z]?)\b/gm
+/** Fenced code blocks of Markdown, and listing blocks of AsciiDoc. */
+const MARKDOWN_FENCE = /^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$/gm
+const ADOC_BLOCK = /^(-{4,}|\.{4,})[ \t]*\n[\s\S]*?^\1[ \t]*$/gm
 /** A short name in a title: "RFC 12", "Appendix H", "Exploration 01". */
 const SHORT_NAME =
   /(?<![\p{L}\p{N}])(\p{Lu}[\p{L}]+)[ \t]+(\p{Lu}|\d{1,4})(?![\p{L}\p{N}])/gu
 
-/** A status line: `Status: …`, `**Statut** : …`, `> State: …`. */
+/**
+ * A status line: `Status: …`, `**Statut** : …`, `> State: …`, the field
+ * `:Status: …` of reStructuredText or the attribute `:status: …` of AsciiDoc.
+ */
 const STATUS_LINE =
-  /^[ \t>*_-]*\**[ \t]*(?:status|statut|state|état)[ \t]*\**[ \t]*:[ \t]*\**[ \t]*(.+)$/im
+  /^(?:[ \t>*_-]*\**[ \t]*|[ \t]*:)(?:status|statut|state|état)[ \t]*\**[ \t]*:[ \t]*\**[ \t]*(.+)$/im
 /** A status key in a YAML front matter. */
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/
 const FRONT_MATTER_STATUS = /^(?:status|statut|state):[ \t]*(.+)$/im
@@ -148,25 +180,84 @@ export function headStatus(text: string): string | null {
   return value === undefined ? null : firstSentence(value)
 }
 
-/** The traits of a document, read from its text. */
+type Syntax = 'markdown' | 'rst' | 'adoc'
+
+function syntaxOf(path: string): Syntax {
+  if (/\.rst$/i.test(path)) return 'rst'
+  if (/\.adoc$/i.test(path)) return 'adoc'
+  return 'markdown'
+}
+
+/** The headings of reStructuredText: lines with an underline. */
+function rstHeadings(lines: readonly string[]): string[] {
+  const headings: string[] = []
+  for (let i = 0; i + 1 < lines.length; i++) {
+    const text = lines[i]!.trim()
+    const under = RST_ADORNMENT.exec(lines[i + 1]!)
+    if (text === '' || RST_ADORNMENT.test(text) || under === null) continue
+    if (under[0].trim().length >= text.length) headings.push(text)
+  }
+  return headings
+}
+
+/** The title and the numbered headings of a document, in its syntax. */
+function structure(
+  syntax: Syntax,
+  body: string
+): { title: string | null; numberedHeadings: number } {
+  if (syntax === 'rst') {
+    const headings = rstHeadings(body.split('\n'))
+    return {
+      title: headings[0] ?? null,
+      numberedHeadings: headings.filter(h => RST_NUMBERED.test(h)).length,
+    }
+  }
+  if (syntax === 'adoc') {
+    return {
+      title: /^=[ \t]+(.+?)[ \t]*$/m.exec(body)?.[1]?.trim() ?? null,
+      numberedHeadings: body.match(NUMBERED_HEADING.adoc)?.length ?? 0,
+    }
+  }
+  return {
+    title: /^#[ \t]+(.+?)[ \t#]*$/m.exec(body)?.[1]?.trim() ?? null,
+    numberedHeadings: body.match(NUMBERED_HEADING.markdown)?.length ?? 0,
+  }
+}
+
+/**
+ * The traits of a document, read from its text. Markdown and MDX, AsciiDoc
+ * and reStructuredText give their title and their headings in their own
+ * syntax. Code blocks are left out, so that a comment of a shell block is
+ * never a title.
+ */
 export function documentTraits(path: string, text: string): DocumentTraits {
-  const body = text.replace(FRONT_MATTER, '')
-  const title = /^#[ \t]+(.+?)[ \t#]*$/m.exec(body)?.[1]?.trim() ?? null
+  const syntax = syntaxOf(path)
+  // A YAML front matter exists in Markdown only: in reStructuredText, the
+  // same lines are a title between two adornments.
+  const body =
+    syntax === 'markdown'
+      ? text.replace(FRONT_MATTER, '').replace(MARKDOWN_FENCE, '')
+      : syntax === 'adoc'
+        ? text.replace(ADOC_BLOCK, '')
+        : text
+  const { title, numberedHeadings } = structure(syntax, body)
   const shortNames = new Set<string>()
   for (const match of (title ?? '').matchAll(SHORT_NAME)) {
     shortNames.add(`${match[1]} ${match[2]}`)
   }
   const lines = text.split('\n').length
-  const decisionWords = text.match(DECISION_WORDS)?.length ?? 0
+  const decisionWords = body.match(DECISION_WORDS)?.length ?? 0
+  const ruleDefinition =
+    syntax === 'adoc' ? ADOC_RULE_DEFINITION : RULE_DEFINITION
   return {
     path,
     title,
     status: headStatus(text),
     shortNames: [...shortNames],
-    rules: [...new Set([...text.matchAll(RULE_DEFINITION)].map(m => m[1]!))],
+    rules: [...new Set([...body.matchAll(ruleDefinition)].map(m => m[1]!))],
     lines,
     decisionDensity: (decisionWords / Math.max(1, lines)) * 100,
-    numberedHeadings: text.match(NUMBERED_HEADING)?.length ?? 0,
+    numberedHeadings,
   }
 }
 
@@ -188,8 +279,11 @@ export function classifyDocument(traits: DocumentTraits): {
 
   const marks: DocumentMark[] = []
   if (status !== null && SUPERSEDED.test(status)) marks.push('superseded')
-  const decided = status !== null && DECIDED.test(status)
-  const drafty = status !== null && DRAFTY.test(status) && !decided
+  // A word that says "not decided" wins over a word of decision.
+  const undecided = status !== null && UNDECIDED.test(status)
+  const decided = status !== null && DECIDED.test(status) && !undecided
+  const drafty =
+    undecided || (status !== null && DRAFTY.test(status) && !decided)
   const fileName = path.slice(path.lastIndexOf('/') + 1)
   if (DRAFT_NAME.test(fileName) || drafty) return { class: 'draft', marks }
 

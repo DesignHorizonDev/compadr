@@ -4,6 +4,7 @@ import {
   createInventory,
   documentTraits,
   headStatus,
+  isReleaseNote,
 } from './inventory.ts'
 import { createFixtureRepo, type FixtureRepo } from './testing/fixture-repo.ts'
 
@@ -246,5 +247,123 @@ describe('a document about decisions', () => {
     expect(classifyDocument(documentTraits('README.md', readme)).class).toBe(
       'guide'
     )
+  })
+})
+
+describe('release notes', () => {
+  it('counts the files and folders of release tooling, not a design note in notes/', () => {
+    expect(isReleaseNote('CHANGELOG.md')).toBe(true)
+    expect(isReleaseNote('packages/app/CHANGELOG.md')).toBe(true)
+    expect(isReleaseNote('HISTORY.md')).toBe(true)
+    expect(isReleaseNote('changelog.d/12.feature.md')).toBe(true)
+    expect(isReleaseNote('.changeset/brave-cats.md')).toBe(true)
+    expect(isReleaseNote('notes/fragments/2026-08-01-sync.md')).toBe(true)
+    expect(isReleaseNote('docs/notes/auth-design.md')).toBe(false)
+    expect(isReleaseNote('docs/history.md')).toBe(false)
+    expect(isReleaseNote('src/fragments/query.md')).toBe(false)
+  })
+})
+
+describe('reStructuredText, AsciiDoc and MDX', () => {
+  const sections = (heading: (n: number) => string) =>
+    [1, 2, 3]
+      .map(n => `${heading(n)}\n\nThe service must keep it.\n`)
+      .join('\n')
+
+  it('reads the title, the field status and the headings of reStructuredText', () => {
+    const text = [
+      '=====================',
+      'RFC 12: Storage',
+      '=====================',
+      '',
+      ':Status: Accepted',
+      '',
+      sections(n => `${n}. Part\n-------`),
+    ].join('\n')
+    const traits = documentTraits('notes/storage.rst', text)
+    expect(traits).toMatchObject({
+      title: 'RFC 12: Storage',
+      status: 'Accepted',
+      shortNames: ['RFC 12'],
+      numberedHeadings: 3,
+    })
+    expect(classifyDocument(traits).class).toBe('probable-decision')
+  })
+
+  it('reads the title, the attribute status and the headings of AsciiDoc', () => {
+    const text = [
+      '= RFC 14: Index',
+      ':status: accepted',
+      '',
+      '*R2a — Index the names.* The index must hold the names.',
+      '',
+      '----',
+      '= not a title',
+      '----',
+      '',
+      sections(n => `== ${n}. Part`),
+    ].join('\n')
+    const traits = documentTraits('notes/index.adoc', text)
+    expect(traits).toMatchObject({
+      title: 'RFC 14: Index',
+      status: 'accepted',
+      rules: ['R2a'],
+      numberedHeadings: 3,
+    })
+    expect(classifyDocument(traits).class).toBe('probable-decision')
+  })
+
+  it('reads MDX as Markdown', () => {
+    const text = `# Appendix K: Search\n\nStatus: Approved\n\n${sections(n => `## ${n}. Part`)}`
+    expect(classifyDocument(documentTraits('notes/search.mdx', text))).toEqual({
+      class: 'probable-decision',
+      marks: [],
+    })
+  })
+})
+
+describe('a status that is not decided', () => {
+  const designed = (status: string) =>
+    `# Design\n\nStatus: ${status}\n\n${numbered(4)}`
+
+  it.each([
+    'Final draft',
+    'Not approved yet',
+    'Work in progress',
+    'Proposed, to be approved by the board',
+    'Pas encore approuvé',
+  ])('takes "%s" as a draft', status => {
+    expect(
+      classifyDocument(documentTraits('docs/design.md', designed(status))).class
+    ).toBe('draft')
+  })
+
+  it('still takes "Accepted" and "in-progress" as decided', () => {
+    for (const status of ['Accepted', 'in-progress']) {
+      expect(
+        classifyDocument(documentTraits('docs/design.md', designed(status)))
+          .class
+      ).toBe('probable-decision')
+    }
+  })
+})
+
+describe('the title', () => {
+  it('skips the comments of a code block', () => {
+    const text = [
+      'Intro',
+      '',
+      '```sh',
+      '# install deps',
+      'yarn install',
+      '```',
+      '',
+      '## 1. a',
+      '',
+    ].join('\n')
+    expect(documentTraits('docs/intro.md', text)).toMatchObject({
+      title: null,
+      shortNames: [],
+    })
   })
 })
