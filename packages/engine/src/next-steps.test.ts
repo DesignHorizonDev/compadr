@@ -95,6 +95,49 @@ describe('nextSteps', () => {
     ])
   })
 
+  it('names the documents that look like decisions before the first record', () => {
+    const steps = nextSteps(
+      report({
+        inventory: {
+          documents: 20,
+          probableDecisions: 8,
+          drafts: 4,
+          citations: 600,
+          citingFiles: 216,
+          brokenCitations: 3,
+        },
+      })
+    )
+    expect(steps.map(s => s.kind)).toEqual([
+      'candidate-documents',
+      'write-first-decision',
+    ])
+    expect(steps[0]).toEqual({
+      kind: 'candidate-documents',
+      target: { kind: 'repository' },
+      method: 'automatic',
+      verification: 'has-decision',
+      data: {
+        probableDecisions: 8,
+        drafts: 4,
+        citations: 600,
+        citingFiles: 216,
+      },
+    })
+  })
+
+  it('gives no step of documents when the inventory finds none', () => {
+    const inventory = {
+      documents: 5,
+      probableDecisions: 0,
+      drafts: 0,
+      citations: 0,
+      citingFiles: 0,
+      brokenCitations: 0,
+    }
+    expect(kinds(report({ inventory }))).toEqual(['write-first-decision'])
+  })
+
   it('asks to accept a decision when none is accepted', () => {
     const steps = nextSteps(
       report({ decisions: [decision(4, 'proposed'), decision(2, 'proposed')] })

@@ -1705,7 +1705,9 @@ async function next(
   }
   for (const line of nextStepLines(list, report)) output.out(line)
   if (report.decisions.length === 0) {
-    for (const line of noDecisionLines(report, positionals[0]!)) {
+    for (const line of noDecisionLines(report, positionals[0]!, {
+      inventory: false,
+    })) {
       output.err(line)
     }
   }
