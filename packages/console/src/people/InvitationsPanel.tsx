@@ -139,10 +139,7 @@ export function InvitationsPanel({
             value={email}
             onChange={event => setEmail(event.target.value)}
           />
-          <Button
-            type="submit"
-            disabled={busy || account.trim() === ''}
-          >
+          <Button type="submit" disabled={busy || account.trim() === ''}>
             Invite
           </Button>
         </form>
