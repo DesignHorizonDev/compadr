@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { AnchorProposal } from '../anchor/AnchorProposal.tsx'
 import { count } from '../format.ts'
+import { useReveal } from '../ui/index.ts'
 import {
   decisionLabel,
   formatDate,
@@ -143,8 +144,9 @@ export function SignalDetail({
   const { signal, decision } = row
   const reference =
     'reference' in signal ? index.reference(signal.reference) : undefined
+  const ref = useReveal<HTMLElement>(signal.id)
   return (
-    <aside className="detail" aria-label="Signal detail">
+    <aside ref={ref} className="detail" aria-label="Signal detail">
       <div className="detail-head">
         <p className="detail-kicker">Signal · {LEVELS[signal.level].label}</p>
         <button type="button" className="close" onClick={onClose}>

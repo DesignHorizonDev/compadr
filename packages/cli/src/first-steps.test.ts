@@ -93,7 +93,7 @@ describe('compadr next', () => {
     const { code, out, err } = await run('next', empty.path)
     expect(code).toBe(0)
     expect(out).toBe(
-      `1. ${empty.path.slice(empty.path.lastIndexOf('/') + 1)} has no decision record in docs/adr.`
+      `Next steps of ${empty.path.slice(empty.path.lastIndexOf('/') + 1)}:\n1. The repository has no decision record in docs/adr.`
     )
     expect(err).toEqual([
       '◇ Compadr read docs/adr (the default folder, since no usual folder holds a record). A record is a Markdown file named NNNN-title.md.',
@@ -107,7 +107,7 @@ describe('compadr next', () => {
     const { code, out } = await run('next', filled.path)
     expect(code).toBe(0)
     expect(out).toBe(
-      `1. ${filled.path.slice(filled.path.lastIndexOf('/') + 1)} has 1 proposed decision that waits for acceptance: ADR 0002. A person accepts it in the Decisions view of compadr console.`
+      `Next steps of ${filled.path.slice(filled.path.lastIndexOf('/') + 1)}:\n1. The repository has 1 proposed decision that waits for acceptance: ADR 0002. A person accepts it in the Decisions view of compadr console.`
     )
   })
 
@@ -292,8 +292,9 @@ describe('nextStepLines', () => {
         ],
       })
     ).toEqual([
-      '1. shop has 1 broken signal. Each one marks a decision that no longer matches the code: run compadr check.',
-      '2. 2 of 9 zones of shop are covered. compadr coverage lists the zones without a decision.',
+      'Next steps of shop:',
+      '1. The repository has 1 broken signal. Each one marks a decision that no longer matches the code: run compadr check.',
+      '2. 2 of 9 zones are covered. compadr coverage lists the zones without a decision.',
     ])
   })
 
@@ -328,7 +329,8 @@ describe('nextStepLines', () => {
         ],
       })
     ).toEqual([
-      '1. shop has 14 signals to review. In the Drift view of compadr console, a person checks that the cited code still follows its decision. The command compadr mark-checked then records the check.',
+      'Next steps of shop:',
+      '1. The repository has 14 signals to review. In the Drift view of compadr console, a person checks that the cited code still follows its decision. The command compadr mark-checked then records the check.',
     ])
   })
 
@@ -339,7 +341,8 @@ describe('nextStepLines', () => {
         reportWith([36, 35])
       )
     ).toEqual([
-      '1. shop has 2 proposed decisions that wait for acceptance: ADR 0035 and 0036. A person accepts them in the Decisions view of compadr console.',
+      'Next steps of shop:',
+      '1. The repository has 2 proposed decisions that wait for acceptance: ADR 0035 and 0036. A person accepts them in the Decisions view of compadr console.',
     ])
   })
 
@@ -350,7 +353,8 @@ describe('nextStepLines', () => {
         reportWith([35, 36, 37, 38, 39, 40, 41])
       )
     ).toEqual([
-      '1. shop has 7 proposed decisions that wait for acceptance: ADR 0035, 0036, 0037, 0038, 0039 and 2 more. A person accepts them in the Decisions view of compadr console.',
+      'Next steps of shop:',
+      '1. The repository has 7 proposed decisions that wait for acceptance: ADR 0035, 0036, 0037, 0038, 0039 and 2 more. A person accepts them in the Decisions view of compadr console.',
     ])
   })
 
@@ -358,7 +362,8 @@ describe('nextStepLines', () => {
     expect(
       nextStepLines({ schemaVersion: 1, repository, steps: [proposedStep(2)] })
     ).toEqual([
-      '1. shop has 2 proposed decisions that wait for acceptance, from ADR 0035. A person accepts them in the Decisions view of compadr console.',
+      'Next steps of shop:',
+      '1. The repository has 2 proposed decisions that wait for acceptance, from ADR 0035. A person accepts them in the Decisions view of compadr console.',
     ])
   })
 
@@ -378,7 +383,8 @@ describe('nextStepLines', () => {
         ],
       })
     ).toEqual([
-      '1. 0 of 1 zone of shop is covered. compadr coverage lists the zones without a decision.',
+      'Next steps of shop:',
+      '1. 0 of 1 zone is covered. compadr coverage lists the zones without a decision.',
     ])
   })
 

@@ -880,4 +880,17 @@ body {
   .queue-filters {
     flex-wrap: wrap;
   }
+
+  /* The detail of a row goes above the list, at the full width. */
+  .drift {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .detail {
+    position: static;
+    order: -1;
+    width: auto;
+    max-height: none;
+  }
 }
