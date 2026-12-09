@@ -8,6 +8,7 @@ import { AccountView } from './account/AccountView.tsx'
 import { LinksView } from './anchor/LinksView.tsx'
 import type { DraftDecisionSource, PlainSource } from './assist.ts'
 import { DecisionsView } from './decisions/DecisionsView.tsx'
+import { DocumentsView } from './documents/DocumentsView.tsx'
 import { DraftView } from './drafts/DraftView.tsx'
 import { LocalAndHostedView } from './about/LocalAndHostedView.tsx'
 import { DriftView } from './drift/DriftView.tsx'
@@ -252,6 +253,15 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
         c.overview?.repositories.find(r => r.reportId === reportId)?.refreshedAt
       }
       draftReports={c.source}
+    />
+  )),
+  documents: content('report', (c, { report, reportId }) => (
+    <DocumentsView
+      key={reportId}
+      report={report}
+      reportId={reportId}
+      onOpenDecisions={() => c.select('decisions')}
+      onOpenDraft={() => c.select('draft')}
     />
   )),
   reviews: content('report-id', (c, { reportId }) => (
