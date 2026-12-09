@@ -1,6 +1,8 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { RETRY_DELAYS, withRetry } from '../retry.ts'
 import type { PortalSource, UsageInfo } from '../portal.ts'
+import { CreditsBar } from '../account/AccountSummary.tsx'
+import { Button, Card, DataTable, type DataColumn } from '../ui/index.ts'
 import { NO_PERSON, readByLogin } from './logins.ts'
 
 type Loadable<T> =
@@ -149,71 +151,118 @@ export function UsageView({
     /^\d+$/.test(digits) && Number.isSafeInteger(Number(digits))
       ? Number(digits)
       : null
+  const capNote = !value.capSet
+    ? packs === undefined
+      ? 'No administrator set a cap. The cap equals the included volume of the month.'
+      : 'No administrator set a cap. The cap equals the included volume of the month and the credits of the packs.'
+    : value.cap <= value.included
+      ? 'An administrator set this cap, within the included volume of the month.'
+      : packs === undefined
+        ? 'An administrator set this cap, above the included volume of the month.'
+        : 'An administrator set this cap. Beyond the included volume of the month, the calls take their credits from the prepaid packs, up to this cap.'
+  const breakdowns: {
+    title: string
+    heading: string
+    rows: [string, number][]
+  }[] = [
+    {
+      title: 'By kind',
+      heading: 'Kind',
+      rows: rows(value.byKind).map(([kind, credits]) => [
+        KINDS[kind] ?? kind,
+        credits,
+      ]),
+    },
+    {
+      title: 'By repository',
+      heading: 'Repository',
+      rows: rows(value.byRepository),
+    },
+    ...(byLogin === null
+      ? []
+      : [
+          {
+            title: 'By person',
+            heading: 'GitHub account',
+            rows: byLogin.map(
+              ({ login, credits }) =>
+                [login ?? NO_PERSON, credits] as [string, number]
+            ),
+          },
+        ]),
+  ]
   return (
-    <div className="usage">
-      <p className="content-note">
-        {monthName(value.month)}: {numbers.format(value.used)} of{' '}
-        {credits(value.cap)} used. The license includes{' '}
-        {credits(value.included)} each month. At the cap, Compadr no longer asks
-        the assist service, and the pages and the checks show a notice.
-      </p>
-      {packs !== undefined && (
-        <p className="content-note">
-          {packs === 0
-            ? 'The organization holds no pack of credits.'
-            : `The packs of credits hold ${credits(packs)}.`}{' '}
-          Each call takes its credits from the included volume of the month
-          first, then from the packs.
-        </p>
-      )}
-      <form
-        className="queue-filters"
-        onSubmit={event => {
-          event.preventDefault()
-          if (typed !== null) save(typed)
-        }}
+    <div className="ui-cards usage">
+      <Card
+        title="This month"
+        description="The credits that the assist service used this month"
       >
-        <label htmlFor={capId}>Cap of the month</label>
-        <input
-          id={capId}
-          className="select"
-          type="number"
-          min={0}
-          step={1}
-          inputMode="numeric"
-          value={cap}
-          onChange={event => setCap(event.target.value)}
-        />
-        <button
-          type="submit"
-          className="close"
-          disabled={busy || typed === null || typed === value.cap}
-        >
-          Set the cap
-        </button>
-        {value.capSet && (
-          <button
-            type="button"
-            className="close"
-            disabled={busy}
-            onClick={() => save(null)}
-          >
-            Remove the cap
-          </button>
+        <div className="account-credits large">
+          <p>
+            <span>AI credits this month</span>
+            <span>
+              {numbers.format(value.used)} of {credits(value.cap)}
+            </span>
+          </p>
+          <CreditsBar usage={value} />
+        </div>
+        <p className="content-note">
+          {monthName(value.month)}: {numbers.format(value.used)} of{' '}
+          {credits(value.cap)} used. The license includes{' '}
+          {credits(value.included)} each month. At the cap, Compadr no longer
+          asks the assist service, and the pages and the checks show a notice.
+        </p>
+        {packs !== undefined && (
+          <p className="content-note">
+            {packs === 0
+              ? 'The organization holds no pack of credits.'
+              : `The packs of credits hold ${credits(packs)}.`}{' '}
+            Each call takes its credits from the included volume of the month
+            first, then from the packs.
+          </p>
         )}
-      </form>
-      <p className="hint">
-        {!value.capSet
-          ? packs === undefined
-            ? 'No administrator set a cap. The cap equals the included volume of the month.'
-            : 'No administrator set a cap. The cap equals the included volume of the month and the credits of the packs.'
-          : value.cap <= value.included
-            ? 'An administrator set this cap, within the included volume of the month.'
-            : packs === undefined
-              ? 'An administrator set this cap, above the included volume of the month.'
-              : 'An administrator set this cap. Beyond the included volume of the month, the calls take their credits from the prepaid packs, up to this cap.'}{' '}
-        Nothing is billed after the use of the credits.
-      </p>
+      </Card>
+      <Card
+        title="Monthly cap"
+        description={`${capNote} Nothing is billed after the use of the credits.`}
+      >
+        <form
+          className="ui-form-row"
+          onSubmit={event => {
+            event.preventDefault()
+            if (typed !== null) save(typed)
+          }}
+        >
+          <label htmlFor={capId}>Cap of the month</label>
+          <input
+            id={capId}
+            className="select"
+            type="number"
+            min={0}
+            step={1}
+            inputMode="numeric"
+            value={cap}
+            onChange={event => setCap(event.target.value)}
+          />
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={busy || typed === null || typed === value.cap}
+          >
+            Set the cap
+          </Button>
+          {value.capSet && (
+            <Button disabled={busy} onClick={() => save(null)}>
+              Remove the cap
+            </Button>
+          )}
+        </form>
+        {failure && (
+          <p className="notice" role="alert">
+            {failure}
+          </p>
+        )}
+      </Card>
       {typeof value.outcomes === 'boolean' && (
         <OutcomeSignal
           on={value.outcomes}
@@ -221,34 +270,13 @@ export function UsageView({
           onChange={saveOutcomes}
         />
       )}
-      {failure && (
-        <p className="notice" role="alert">
-          {failure}
-        </p>
-      )}
-      <UsageTable
-        caption="By kind"
-        heading="Kind"
-        rows={rows(value.byKind).map(([kind, credits]) => [
-          KINDS[kind] ?? kind,
-          credits,
-        ])}
-      />
-      <UsageTable
-        caption="By repository"
-        heading="Repository"
-        rows={rows(value.byRepository)}
-      />
-      {byLogin !== null && (
-        <UsageTable
-          caption="By person"
-          heading="GitHub account"
-          rows={byLogin.map(({ login, credits }) => [
-            login ?? NO_PERSON,
-            credits,
-          ])}
-        />
-      )}
+      <div className="ui-cards-pair">
+        {breakdowns
+          .filter(breakdown => breakdown.rows.length > 0)
+          .map(breakdown => (
+            <UsageTable key={breakdown.title} {...breakdown} />
+          ))}
+      </div>
     </div>
   )
 }
@@ -268,7 +296,10 @@ function OutcomeSignal({
 }) {
   const id = useId()
   return (
-    <div className="usage-outcomes">
+    <Card
+      title="Outcome signal"
+      description="What became of each suggestion, without its content"
+    >
       <label htmlFor={id}>
         <input
           id={id}
@@ -288,39 +319,41 @@ function OutcomeSignal({
         each version. When an administrator turns the signal off, the service
         deletes the outcomes that it recorded for this account.
       </p>
-    </div>
+    </Card>
   )
 }
 
+const USAGE_COLUMNS = (heading: string): DataColumn<[string, number]>[] => [
+  { id: 'name', header: heading, value: ([name]) => name, hideable: false },
+  {
+    id: 'credits',
+    header: 'Credits',
+    value: ([, credits]) => credits,
+    cell: ([, credits]) => numbers.format(credits),
+    align: 'end',
+    hideable: false,
+    width: 100,
+  },
+]
+
 function UsageTable({
-  caption,
+  title,
   heading,
   rows,
 }: {
-  caption: string
+  title: string
   heading: string
   rows: [string, number][]
 }) {
-  if (rows.length === 0) return null
+  const columns = useMemo(() => USAGE_COLUMNS(heading), [heading])
   return (
-    <div className="table-wrap">
-      <table className="signals">
-        <caption>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{heading}</th>
-            <th scope="col">Credits</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([name, credits]) => (
-            <tr key={name}>
-              <td>{name}</td>
-              <td>{numbers.format(credits)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Card title={title} flush>
+      <DataTable
+        label={title}
+        rows={rows}
+        columns={columns}
+        rowId={([name]) => name}
+      />
+    </Card>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { formatDate } from '../drift/signals.ts'
 import type { InvitationsInfo, PortalSource } from '../portal.ts'
+import { Button, Card } from '../ui/index.ts'
 
 type Loadable<T> =
   | { state: 'loading' }
@@ -61,12 +62,11 @@ export function InvitationsPanel({
   if (invitations.state === 'loading') return null
   if (invitations.state === 'error') {
     return (
-      <section className="invitations" aria-label="Invitations">
-        <h2 className="section-title">Invitations</h2>
+      <Card title="Invitations">
         <p className="content-note" role="alert">
           The invitations cannot be loaded: {invitations.message}
         </p>
-      </section>
+      </Card>
     )
   }
   if (invitations.value === null) return null
@@ -99,8 +99,7 @@ export function InvitationsPanel({
   }
 
   return (
-    <section className="invitations" aria-label="Invitations">
-      <h2 className="section-title">Invitations</h2>
+    <Card title="Invitations">
       <p className="content-note">
         {numbers.format(value.remaining)} of {numbers.format(value.allowance)}{' '}
         {value.allowance === 1 ? 'invitation' : 'invitations'} left.{' '}
@@ -140,13 +139,12 @@ export function InvitationsPanel({
             value={email}
             onChange={event => setEmail(event.target.value)}
           />
-          <button
+          <Button
             type="submit"
-            className="close"
             disabled={busy || account.trim() === ''}
           >
             Invite
-          </button>
+          </Button>
         </form>
       )}
       {canInvite && (
@@ -211,6 +209,6 @@ export function InvitationsPanel({
           </table>
         </div>
       )}
-    </section>
+    </Card>
   )
 }

@@ -18,6 +18,26 @@ const USAGE: UsageInfo = {
 }
 
 describe('UsageView', () => {
+  it('groups the credits in cards, with setting the cap as the main action', async () => {
+    render(
+      <UsageView portal={fakePortal({ usage: () => Promise.resolve(USAGE) })} />
+    )
+    for (const title of [
+      'This month',
+      'Monthly cap',
+      'By kind',
+      'By repository',
+    ]) {
+      expect(await screen.findByRole('region', { name: title })).toBeTruthy()
+    }
+    expect(
+      screen.getByRole('button', { name: 'Set the cap' }).className
+    ).toContain('ui-button-primary')
+    expect(
+      screen.getByRole('table', { name: 'By kind' }).textContent
+    ).toContain('Semantic check10')
+  })
+
   it('shows the credits of the month, and sets the cap', async () => {
     const caps: (number | null)[] = []
     let current = USAGE
