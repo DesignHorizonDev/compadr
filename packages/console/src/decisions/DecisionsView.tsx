@@ -487,6 +487,7 @@ function DecisionList({
             query={query}
             onQuery={onQuery}
             initialSort={{ id: 'decision' }}
+            stack
             empty={
               query.trim() !== ''
                 ? 'No decision matches the search.'
