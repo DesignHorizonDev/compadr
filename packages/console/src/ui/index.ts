@@ -5,6 +5,8 @@ export { Card } from './Card.tsx'
 export { EmptyState } from './EmptyState.tsx'
 export { FilterChips, type FilterChip } from './FilterChips.tsx'
 export { PageHeader } from './PageHeader.tsx'
+export { Tallies, type Tally } from './Tallies.tsx'
+export { useReveal } from './reveal.ts'
 export { DecisionStatus, StatusPill, type Tone } from './StatusPill.tsx'
 export {
   DataTable,

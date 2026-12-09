@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import {
   ActionBanner,
   Button,
@@ -10,6 +10,7 @@ import {
   LocalCommandsContext,
   PageHeader,
   StatusPill,
+  Tallies,
 } from './index.ts'
 
 describe('Button', () => {
@@ -146,5 +147,27 @@ describe('LocalCommand', () => {
       </LocalCommandsContext.Provider>
     )
     expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('Tallies', () => {
+  it('press the card whose rows the list shows, and report a new one', () => {
+    const chosen: string[] = []
+    render(
+      <Tallies
+        label="Show"
+        tallies={[
+          { id: 'all', label: 'All', value: 3, detail: 'In 2 features' },
+          { id: 'open', label: 'Open', value: 1 },
+        ]}
+        value="all"
+        onChange={id => chosen.push(id)}
+      />
+    )
+    const group = within(screen.getByRole('group', { name: 'Show' }))
+    const all = group.getByRole('button', { name: 'All 3 In 2 features' })
+    expect(all.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(group.getByRole('button', { name: 'Open 1' }))
+    expect(chosen).toEqual(['open'])
   })
 })

@@ -45,4 +45,28 @@ describe('FilesView', () => {
     expect(panel.getByText('The file cites ADR-0003 on line 50.')).toBeTruthy()
     expect(panel.getByText('Replaces ADR-0003.')).toBeTruthy()
   })
+
+  it('finds the file that another view opens, and its decisions', () => {
+    render(
+      <FilesView
+        report={makeCitedReport()}
+        onOpenDecision={vi.fn()}
+        initialPath="src/a.ts"
+      />
+    )
+    expect(
+      screen.getByRole<HTMLInputElement>('searchbox', {
+        name: 'Search the files',
+      }).value
+    ).toBe('src/a.ts')
+    expect(
+      screen
+        .getByRole('button', { name: 'src/a.ts' })
+        .closest('tr')
+        ?.getAttribute('aria-current')
+    ).toBe('true')
+    expect(
+      screen.getByRole('complementary', { name: 'Decisions of the file' })
+    ).toBeTruthy()
+  })
 })
