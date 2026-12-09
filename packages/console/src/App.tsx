@@ -48,6 +48,7 @@ import {
 import { withRetry } from './retry.ts'
 import { withLocalOverview } from './local-overview.ts'
 import { AccountSummary } from './account/AccountSummary.tsx'
+import { LocalAndHostedView } from './about/LocalAndHostedView.tsx'
 import {
   SIGNED_OUT_PATH,
   type Me,
@@ -592,6 +593,25 @@ export function App({
                   onOpen={() => selectView('account')}
                 />
               )}
+              {hosting === 'local' && (
+                <div className="sidebar-account">
+                  <button
+                    type="button"
+                    className="account-card local-console"
+                    aria-current={
+                      unknown === undefined && view === 'local-and-hosted'
+                        ? 'page'
+                        : undefined
+                    }
+                    onClick={() => selectView('local-and-hosted')}
+                  >
+                    <span className="account-who">
+                      <span className="account-name">Local console</span>
+                      <span className="account-role">Local and hosted</span>
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           </aside>
           <div className="main">
@@ -669,21 +689,7 @@ export function App({
                 </div>
               ) : portalView(view) && hosting !== 'portal' ? (
                 hosting === 'local' ? (
-                  <div className="content-note">
-                    <p>
-                      This page belongs to the hosted portal. The local console
-                      does not show it.
-                    </p>
-                    <p>
-                      <button
-                        type="button"
-                        className="link-button"
-                        onClick={() => selectView('overview')}
-                      >
-                        Open Overview
-                      </button>
-                    </p>
-                  </div>
+                  <LocalAndHostedView portalPage />
                 ) : (
                   <p className="content-note" role="status">
                     Reading the console…

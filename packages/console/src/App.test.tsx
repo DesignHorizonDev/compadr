@@ -121,6 +121,30 @@ describe('console shell', () => {
     ).toEqual(
       navigation(true).flatMap(({ views }) => views.map(view => view.label))
     )
+    // A portal names its mode through the account, not through this line.
+    expect(screen.queryByRole('button', { name: /^Local console/ })).toBeNull()
+  })
+
+  it('names the local console at the bottom of the sidebar, and opens Local and hosted', async () => {
+    const { user } = renderApp()
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).queryByText('Local and hosted')).toBeNull()
+    const line = screen.getByRole('button', { name: /^Local console/ })
+    await user.click(line)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Local and hosted'
+    )
+    expect(line.getAttribute('aria-current')).toBe('page')
+    expect(window.location.pathname).toBe('/local-and-hosted')
+    const local = screen.getByRole('region', { name: 'Local console' })
+    expect(within(local).getByText('npx compadr console')).toBeTruthy()
+    const hosted = screen.getByRole('region', { name: 'Hosted portal' })
+    expect(within(hosted).getByText('npx compadr portal')).toBeTruthy()
+    const pricing = screen.getByRole('link', {
+      name: /^Pricing of the hosted portal/,
+    })
+    expect(pricing.getAttribute('href')).toBe('https://compadr.io/pricing/')
+    expect(pricing.getAttribute('target')).toBe('_blank')
   })
 
   it('keeps the views of the portal out when the server fails to say what it is', async () => {
@@ -177,7 +201,10 @@ describe('console shell', () => {
       await screen.findByText(/This page belongs to the hosted portal\./)
     ).toBeTruthy()
     expect(screen.queryByText(/available in a later version/)).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Open Overview' }))
+    // The page then says what the local console does and what the hosted
+    // portal adds.
+    expect(screen.getByRole('region', { name: 'Hosted portal' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Overview' }))
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Overview'
     )

@@ -17,13 +17,16 @@ const ENTRIES: readonly ViewEntry[] = VIEWS
 /**
  * The groups of the sidebar, their views and their links. Without a portal,
  * the views of the portal stay out, and a group without a view or a link
- * too.
+ * too. A view of the line at the bottom of the sidebar stays out as well.
  */
 export function navigation(portal: boolean) {
   return VIEW_GROUPS.map(group => ({
     group,
     views: ENTRIES.filter(
-      view => view.group === group && (portal || view.portal !== true)
+      view =>
+        view.group === group &&
+        view.footer !== true &&
+        (portal || view.portal !== true)
     ) as { id: ViewId; label: string }[],
     links: NAV_LINKS.filter(link => link.group === group),
   })).filter(({ views, links }) => views.length + links.length > 0)

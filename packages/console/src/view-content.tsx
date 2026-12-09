@@ -9,6 +9,7 @@ import { LinksView } from './anchor/LinksView.tsx'
 import type { DraftDecisionSource, PlainSource } from './assist.ts'
 import { DecisionsView } from './decisions/DecisionsView.tsx'
 import { DraftView } from './drafts/DraftView.tsx'
+import { LocalAndHostedView } from './about/LocalAndHostedView.tsx'
 import { DriftView } from './drift/DriftView.tsx'
 import type { DriftLevel } from './drift/signals.ts'
 import { FeaturesView } from './features/FeaturesView.tsx'
@@ -261,6 +262,7 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       drafting={c.drafting}
     />
   )),
+  'local-and-hosted': content('none', () => <LocalAndHostedView />),
   draft: content('none', c => (
     <DraftView
       reportId={c.selectedId}

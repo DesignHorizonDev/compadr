@@ -24,6 +24,11 @@ export interface ViewEntry {
    * organization. A local console leaves it out of the sidebar.
    */
   portal?: true
+  /**
+   * A view that the line at the bottom of the sidebar opens, rather than an
+   * entry of its group.
+   */
+  footer?: true
 }
 
 export const VIEWS = [
@@ -43,6 +48,12 @@ export const VIEWS = [
     label: 'Integrations',
     group: 'Settings',
     portal: true,
+  },
+  {
+    id: 'local-and-hosted',
+    label: 'Local and hosted',
+    group: 'Settings',
+    footer: true,
   },
   {
     id: 'usage',
