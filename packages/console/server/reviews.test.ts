@@ -140,7 +140,9 @@ describe('findReviews', () => {
     expect([...dates.keys()].sort()).toEqual(
       [tip('fix/code'), tip('main~1')].sort()
     )
-    expect(dates.get(tip('main~1'))).toMatch(/^2026-01-10T09:00:00[+-Z]/)
+    expect(dates.get(tip('main~1'))).toMatch(
+      /^2026-01-10T09:00:00(Z|[+-]\d\d:\d\d)$/
+    )
     // A commit that git cannot read leaves every date out.
     expect((await commitDates(fixture.path, ['f'.repeat(40)])).size).toBe(0)
     expect((await commitDates(fixture.path, [])).size).toBe(0)
