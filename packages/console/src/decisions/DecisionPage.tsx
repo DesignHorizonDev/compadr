@@ -386,7 +386,7 @@ export function DecisionPageView({
   const page = useMemo(() => decisionPage(report, number), [report, number])!
   const [tab, setTab] = useState<Tab>('decision')
   const counts = linkCounts(page)
-  // The links open on those to check, as the mock-up does, then on those to
+  // The links open on those to check first, then on those to
   // repair.
   const firstChip: LinkChip =
     counts.review + counts.order > 0
