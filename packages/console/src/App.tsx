@@ -10,6 +10,7 @@ import {
 import { decisionLabel } from './drift/signals.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
 import { localView, portalView } from './views.ts'
+import { ServedViewsContext } from './served-views.ts'
 import {
   draftingCalling,
   plainCalling,
@@ -110,6 +111,8 @@ export function App({
   )
   const [acceptedActions, setAcceptedActions] =
     useState<ReadonlySet<DraftActionName>>()
+  // Every optional view shows until the server names those that it serves.
+  const [optionalViews, setOptionalViews] = useState<readonly string[]>()
   useEffect(() => {
     let active = true
     capabilities?.read().then(
@@ -117,6 +120,7 @@ export function App({
         if (!active || read === null) return
         setCommands(new Set(read.commands))
         setAcceptedActions(draftActionsOf(read))
+        setOptionalViews(read.optionalViews)
       },
       () => {}
     )
@@ -702,9 +706,11 @@ export function App({
                   </p>
                 )
               ) : (
-                (viewContent(view, context) ?? (
-                  <Status list={list} report={report} />
-                ))
+                <ServedViewsContext.Provider value={optionalViews}>
+                  {viewContent(view, context) ?? (
+                    <Status list={list} report={report} />
+                  )}
+                </ServedViewsContext.Provider>
               )}
             </main>
           </div>

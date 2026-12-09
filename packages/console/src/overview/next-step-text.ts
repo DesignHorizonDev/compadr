@@ -327,11 +327,15 @@ export function nextStepText(
 /** The texts of the steps that this version knows, the first one first. */
 export function nextStepTexts(
   list: NextStepList,
-  draft?: DraftAcceptance
+  draft?: DraftAcceptance,
+  served: (view: ViewId) => boolean = () => true
 ): StepText[] {
+  // A step that opens a view that the server does not serve stays out.
   const texts = list.steps.flatMap(step => {
     const text = nextStepText(step, list, draft)
-    return text === null ? [] : [{ ...text, method: step.method }]
+    return text === null || (text.action !== null && !served(text.action.view))
+      ? []
+      : [{ ...text, method: step.method }]
   })
   // A blocking step hides the others, which come from an older report.
   const blocking = texts.filter(text => text.blocking)

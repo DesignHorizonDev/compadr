@@ -6,6 +6,7 @@ import {
   noStepText,
   proposedInDraft,
 } from './next-step-text.ts'
+import { servedView } from '../served-views.ts'
 
 const repository = { kind: 'repository' } as const
 
@@ -372,6 +373,20 @@ describe('the step of the documents that look like decisions', () => {
     expect(nextStepText(found, list(found))?.text).toBe(
       '1 document of the repository looks like it holds decisions. A first record can start from it.'
     )
+  })
+
+  it('leaves the step out when the server does not serve Documents', () => {
+    const steps = list(
+      step('candidate-documents', { probableDecisions: 2 }),
+      step('write-first-decision')
+    )
+    const views = (served?: readonly string[]) =>
+      nextStepTexts(steps, undefined, view => servedView(view, served)).map(
+        s => s.action?.view
+      )
+    expect(views(undefined)).toEqual(['documents', 'decisions'])
+    expect(views(['documents'])).toEqual(['documents', 'decisions'])
+    expect(views([])).toEqual(['decisions'])
   })
 
   it('keeps the order of the server before the first record', () => {

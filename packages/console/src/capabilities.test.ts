@@ -105,3 +105,19 @@ describe('draftActionsOf', () => {
     expect([...draftActionsOf({ actions })]).toEqual([])
   })
 })
+
+describe('the optional views of the capabilities', () => {
+  it('leaves the field out when the server does not send it', () => {
+    expect(capabilitiesOf(BODY)).not.toHaveProperty('optionalViews')
+  })
+
+  it('keeps the names that the server sends, and drops what is not a name', () => {
+    expect(
+      capabilitiesOf({ ...BODY, optionalViews: ['documents', 3, null] })
+        ?.optionalViews
+    ).toEqual(['documents'])
+    expect(
+      capabilitiesOf({ ...BODY, optionalViews: [] })?.optionalViews
+    ).toEqual([])
+  })
+})
