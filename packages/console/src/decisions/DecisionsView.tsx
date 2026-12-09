@@ -13,6 +13,7 @@ import {
   DataTable,
   DecisionStatus,
   EmptyState,
+  Tallies,
   type DataColumn,
 } from '../ui/index.ts'
 import { DecisionPageView } from './DecisionPage.tsx'
@@ -401,25 +402,17 @@ function DecisionList({
         </span>
       </p>
       {rows.length > 0 && (
-        <div className="decision-tallies" role="group" aria-label="Show">
-          {TALLIES.map(candidate => (
-            <button
-              key={candidate}
-              type="button"
-              className="decision-tally"
-              aria-pressed={tally === candidate}
-              onClick={() => onTally(candidate)}
-            >
-              <span className="decision-tally-label">
-                {TALLY_LABELS[candidate]}
-              </span>{' '}
-              <span className="decision-tally-value">
-                {rows.filter(row => tallyOf(row, candidate)).length}
-              </span>{' '}
-              <span className="decision-tally-detail">{detail[candidate]}</span>
-            </button>
-          ))}
-        </div>
+        <Tallies
+          label="Show"
+          tallies={TALLIES.map(candidate => ({
+            id: candidate,
+            label: TALLY_LABELS[candidate],
+            value: rows.filter(row => tallyOf(row, candidate)).length,
+            detail: detail[candidate],
+          }))}
+          value={tally}
+          onChange={onTally}
+        />
       )}
       {(applied.length > 0 || acceptedInDraft > 0) && (
         <div className="proposed-applied">

@@ -215,7 +215,7 @@ describe('the menu on a narrow screen', () => {
 })
 
 describe('a next step of the Overview', () => {
-  it('opens Drift on the tab it names, for its repository only', async () => {
+  it('opens Drift on the level it names, for its repository only', async () => {
     const reports: Record<string, DriftReport> = {
       'api-main': makeDriftReport(),
       'web-main': makeReport({
@@ -260,8 +260,8 @@ describe('a next step of the Overview', () => {
       })
     )
     expect(
-      (await screen.findByRole('tab', { name: /^To review/ })).getAttribute(
-        'aria-selected'
+      (await screen.findByRole('button', { name: /^To review/ })).getAttribute(
+        'aria-pressed'
       )
     ).toBe('true')
     // Another repository opens on its broken signals.
@@ -269,8 +269,8 @@ describe('a next step of the Overview', () => {
     await vi.waitFor(() =>
       expect(
         screen
-          .getByRole('tab', { name: /^Broken/ })
-          .getAttribute('aria-selected')
+          .getByRole('button', { name: /^Broken/ })
+          .getAttribute('aria-pressed')
       ).toBe('true')
     )
   })
