@@ -16,7 +16,7 @@ import packageJson from '../package.json' with { type: 'json' }
 import { consoleServer } from './http.ts'
 import { checkDraftName } from '@compadr/cli/drafts'
 import { commitLookup } from './attribution.ts'
-import { openPullRequests } from './pull-requests.ts'
+import { pullRequestReader } from './pull-requests.ts'
 import {
   consolidationInFolder,
   findingsInFolder,
@@ -282,7 +282,12 @@ export async function runConsole(
         ...(values['no-github']
           ? {}
           : {
-              pullRequests: openPullRequests,
+              // A failure of gh marks the branches, which keep the pull
+              // requests of the previous reading. Its reason goes to the
+              // warnings of the server, once until it changes.
+              pullRequests: pullRequestReader(message =>
+                output.err(`compadr-console: ${message}`)
+              ),
               commitPullRequest: commitLookup(),
             }),
         ...(draftName === null
