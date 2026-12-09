@@ -47,11 +47,17 @@
   align-items: center;
 }
 
-/* On a narrow screen, the button of a step goes under its text. */
+/* On a narrow screen, the buttons of a step go under its text, and a button
+   that does not fit goes to the next line. */
 @media (max-width: 720px) {
   .next-step {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .next-step-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
   }
 }
 
