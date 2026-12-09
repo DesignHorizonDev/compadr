@@ -35,8 +35,11 @@ export type Loadable<T> =
 export interface OpenItems {
   decision?: number
   file?: string
-  /** The tab of the Drift view, when a step names one. */
-  level?: DriftLevel
+  /**
+   * The tab of the Drift view that a step names, for the report of that
+   * step. Another report opens on its broken signals.
+   */
+  level?: { reportId: string; level: DriftLevel }
 }
 
 /** What the views read from the console, and how they move to another view. */
@@ -133,6 +136,7 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       <OverviewView
         overview={value}
         portal={portal}
+        reports={c.source}
         onOpenRepository={id => {
           c.openReport(id)
           c.go('drift', { decision: undefined })
@@ -145,7 +149,10 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
           c.openReport(id)
           c.go(action.view, {
             decision: action.decision,
-            level: action.level,
+            level:
+              action.level === undefined
+                ? undefined
+                : { reportId: id, level: action.level },
           })
         }}
       />
@@ -186,10 +193,11 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
   )),
   drift: content('report', (c, { report, reportId }) => (
     <DriftView
-      // A step that names a tab opens the view afresh on it.
-      key={`${reportId}:${c.open.level ?? ''}`}
+      key={reportId}
       report={report}
-      initialLevel={c.open.level}
+      initialLevel={
+        c.open.level?.reportId === reportId ? c.open.level?.level : undefined
+      }
       findingsOf={
         c.source.findings === undefined || reportId === undefined
           ? undefined

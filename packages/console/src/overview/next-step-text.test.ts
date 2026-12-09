@@ -218,6 +218,51 @@ describe('the second line of a step', () => {
   })
 })
 
+describe('a proposed decision that the draft accepts', () => {
+  const draft = { name: 'console', decisions: new Set([35]) }
+  const target = { kind: 'decision', number: 35 } as const
+
+  it('counts and opens the decisions that the draft does not accept', () => {
+    const accept = step(
+      'accept-proposed',
+      { proposed: 2, proposedDecisions: '35,43' },
+      target
+    )
+    const text = nextStepText(accept, list(accept), draft)!
+    expect(text.text).toBe('1 proposed decision waits for acceptance.')
+    expect(text.context).toBe('ADR-0043\u00a0· 1 accepted in the draft console')
+    expect(text.action).toEqual({
+      view: 'decisions',
+      label: 'Open ADR-0043',
+      decision: 43,
+    })
+    const first = step(
+      'accept-decision',
+      { proposed: 3, proposedDecisions: '35,41,43' },
+      target
+    )
+    expect(nextStepText(first, list(first), draft)?.text).toBe(
+      '2 proposed decisions wait for acceptance. The coverage stays at zero until a decision is accepted.'
+    )
+  })
+
+  it('keeps the step as the server gives it when the draft accepts none, or all of them', () => {
+    for (const decisions of ['43', '35']) {
+      const accept = step(
+        'accept-proposed',
+        { proposed: 1, proposedDecisions: decisions },
+        { kind: 'decision', number: Number(decisions) }
+      )
+      expect(nextStepText(accept, list(accept), draft)?.text).toBe(
+        '1 proposed decision waits for acceptance.'
+      )
+    }
+    // Without the list of the proposed decisions, the draft changes nothing.
+    const bare = step('accept-proposed', { proposed: 2 }, target)
+    expect(nextStepText(bare, list(bare), draft)?.action?.decision).toBe(35)
+  })
+})
+
 describe('a repository that the server does not read', () => {
   it('blocks the steps, and shows no reason that the server did not write', () => {
     const unserved = step('repository-unserved', { reason: 'size' })

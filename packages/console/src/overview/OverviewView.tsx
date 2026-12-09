@@ -6,7 +6,10 @@ import type { NextStepList } from '@compadr/format'
 import { Introduction } from './Introduction.tsx'
 import { DriftByDecision } from './DriftByDecision.tsx'
 import type { StepAction, StepText } from './next-step-text.ts'
+import { useAcceptedInDraft } from '../decisions/DecisionsView.tsx'
+import type { ReportSource } from '../reports.ts'
 import {
+  draftOf,
   firstStep,
   NextStepsSection,
   useRepositorySteps,
@@ -47,6 +50,11 @@ export interface OverviewViewProps {
   onOpenStep?: (reportId: string, action: StepAction) => void
   /** Reads the steps of a report (default: the route of the console). */
   loadSteps?: (reportId: string) => Promise<NextStepList | null>
+  /**
+   * Reads the report of the current draft, whose accepted decisions the
+   * steps on proposed decisions leave aside.
+   */
+  reports?: Pick<ReportSource, 'get'>
 }
 
 /**
@@ -60,7 +68,9 @@ export function OverviewView({
   onOpenDecision,
   onOpenStep,
   loadSteps,
+  reports,
 }: OverviewViewProps) {
+  const accepted = useAcceptedInDraft(reports)
   const drafts = useDraft()
   // The server accepts the action of a first record: the step offers it.
   const firstRecord = drafts.actions.has('init')
@@ -114,6 +124,7 @@ export function OverviewView({
         overview={overview}
         steps={steps}
         firstRecord={firstRecord}
+        draft={accepted}
         onAction={openStep}
       />
 
@@ -122,7 +133,7 @@ export function OverviewView({
           <RepositoryCard
             key={r.reportId}
             repository={r}
-            next={firstStep(steps[r.reportId])}
+            next={firstStep(steps[r.reportId], draftOf(accepted, r.reportId))}
             onOpen={() => onOpenRepository(r.reportId)}
             onStep={action => openStep(r.reportId, action)}
           />

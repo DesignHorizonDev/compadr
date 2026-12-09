@@ -272,9 +272,9 @@ function useFileSearch(
  * The proposed decisions that the draft accepts, read from the report of
  * the tip of the draft. Empty without a draft or while its report loads.
  */
-function useAcceptedInDraft(
+export function useAcceptedInDraft(
   reports: Pick<ReportSource, 'get'> | undefined
-): { name: string; decisions: Set<number> } | undefined {
+): AcceptedInDraft | undefined {
   const { draft } = useDraft()
   const id = draft?.reportId ?? null
   const [read, setRead] = useState<{ id: string; accepted: Set<number> }>()
@@ -302,7 +302,18 @@ function useAcceptedInDraft(
   if (draft === null || draft === undefined || read?.id !== id) {
     return undefined
   }
-  return { name: draft.name, decisions: read.accepted }
+  return {
+    name: draft.name,
+    baseReportId: draft.baseReportId,
+    decisions: read.accepted,
+  }
+}
+
+/** The decisions that the current draft accepts, and the report it starts from. */
+export interface AcceptedInDraft {
+  name: string
+  baseReportId: string
+  decisions: ReadonlySet<number>
 }
 
 /** Days from a date to today, in whole days. */

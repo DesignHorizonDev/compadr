@@ -7,9 +7,11 @@ import {
   type FirstRecordAction,
 } from './FirstRecordButton.tsx'
 import { fetchNextSteps } from './next-steps.ts'
+import type { AcceptedInDraft } from '../decisions/DecisionsView.tsx'
 import {
   nextStepTexts,
   noStepText,
+  type DraftAcceptance,
   type StepAction,
   type StepText,
 } from './next-step-text.ts'
@@ -64,6 +66,16 @@ export interface NextStepsSectionProps {
    * not accept it. The step of a first record then shows no button for it.
    */
   firstRecord?: FirstRecordAction
+  /** The decisions that the current draft accepts, for its repository. */
+  draft?: AcceptedInDraft
+}
+
+/** The acceptances of the draft, when it starts from this report. */
+export function draftOf(
+  draft: AcceptedInDraft | undefined,
+  reportId: string
+): DraftAcceptance | undefined {
+  return draft?.baseReportId === reportId ? draft : undefined
 }
 
 /** One line of the list: a step and the repository that it belongs to. */
@@ -80,7 +92,8 @@ interface StepLine {
 function repositoryLines(
   reportId: string,
   repository: string,
-  state: StepsState
+  state: StepsState,
+  draft: DraftAcceptance | undefined
 ): StepLine[] {
   const line = (step: StepText, i = 0, alert?: true): StepLine => ({
     key: `${reportId}:${i}`,
@@ -126,7 +139,7 @@ function repositoryLines(
       }),
     ]
   }
-  const texts = nextStepTexts(state.list)
+  const texts = nextStepTexts(state.list, draft)
   return (texts.length === 0 ? [noStepText()] : texts).map((step, i) =>
     line(step, i)
   )
@@ -188,9 +201,12 @@ export function useRepositorySteps(
 }
 
 /** The first step of a repository that opens a view, if any. */
-export function firstStep(state: StepsState | undefined): StepText | undefined {
+export function firstStep(
+  state: StepsState | undefined,
+  draft?: DraftAcceptance
+): StepText | undefined {
   if (state?.state !== 'ready' || state.list === null) return undefined
-  return nextStepTexts(state.list)
+  return nextStepTexts(state.list, draft)
     .filter(step => step.action !== null)
     .sort((a, b) => a.rank - b.rank)[0]
 }
@@ -200,13 +216,15 @@ export function NextStepsSection({
   steps,
   onAction,
   firstRecord,
+  draft,
 }: NextStepsSectionProps) {
   const lines = [
     ...overview.repositories.flatMap(r =>
       repositoryLines(
         r.reportId,
         r.name,
-        steps[r.reportId] ?? { state: 'loading' }
+        steps[r.reportId] ?? { state: 'loading' },
+        draftOf(draft, r.reportId)
       )
     ),
     ...overview.problems.map((p): StepLine => ({

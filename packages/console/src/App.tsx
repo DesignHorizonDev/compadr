@@ -7,7 +7,7 @@ import {
   viewLabel,
   type ViewId,
 } from './navigation.ts'
-import { decisionLabel, type DriftLevel } from './drift/signals.ts'
+import { decisionLabel } from './drift/signals.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
 import { portalView } from './views.ts'
 import {
@@ -206,7 +206,7 @@ export function App({
   const [openDecision, setOpenDecision] = useState(initialPlace.decision)
   const [openFile, setOpenFile] = useState(initialPlace.file)
   // The tab of the Drift view that a step of the Overview opens.
-  const [openLevel, setOpenLevel] = useState<DriftLevel>()
+  const [openLevel, setOpenLevel] = useState<OpenItems['level']>()
 
   // Each change of place adds an entry to the history of the browser, so
   // that its back button returns to the previous screen of the console.

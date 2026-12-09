@@ -73,17 +73,27 @@ function dateOf(value: unknown): string | undefined {
 }
 
 /**
- * The proposed decisions that the step names, at most NAMED_DECISIONS of
- * them, then an ellipsis. Undefined when the field is missing or does not
- * read, so that the step falls back on the decision of its target.
+ * The numbers of the proposed decisions in the step data, or undefined when
+ * the field is missing or does not read, so that the step falls back on the
+ * decision of its target.
  */
-function proposedNames(value: unknown): string | undefined {
+function proposedNumbers(value: unknown): number[] | undefined {
   if (typeof value !== 'string' || !/^\d+(,\d+)*$/.test(value)) {
     return undefined
   }
-  const numbers = value.split(',').map(Number)
+  return value.split(',').map(Number)
+}
+
+/** At most NAMED_DECISIONS decisions by name, then an ellipsis. */
+function decisionNames(numbers: readonly number[]): string {
   const named = numbers.slice(0, NAMED_DECISIONS).map(decisionName).join(', ')
   return numbers.length > NAMED_DECISIONS ? `${named}, …` : named
+}
+
+/** The decisions that a draft of the repository accepts already. */
+export interface DraftAcceptance {
+  name: string
+  decisions: ReadonlySet<number>
 }
 
 /** The coverage of a zone, in words. */
@@ -104,11 +114,22 @@ function withDetail(step: NextStep, text: StepText): StepText {
 /** The text of one step, or null for a kind that this version does not know. */
 export function nextStepText(
   step: NextStep,
-  list: NextStepList
+  list: NextStepList,
+  draft?: DraftAcceptance
 ): StepText | null {
   const count = (key: string) => Number(step.data[key] ?? 0)
+  const listed = proposedNumbers(step.data.proposedDecisions)
+  // The proposed decisions that the draft of the repository accepts already.
+  // The step then counts and opens the others. A step whose decisions the
+  // draft all accepts keeps its text.
+  const inDraft = listed?.filter(n => draft?.decisions.has(n)) ?? []
+  const waiting =
+    listed !== undefined && inDraft.length > 0 && inDraft.length < listed.length
+      ? listed.filter(n => !draft!.decisions.has(n))
+      : undefined
   const decision =
-    step.target.kind === 'decision' ? step.target.number : undefined
+    waiting?.[0] ??
+    (step.target.kind === 'decision' ? step.target.number : undefined)
   const proposedAction: StepAction = {
     view: 'decisions',
     label:
@@ -120,8 +141,15 @@ export function nextStepText(
   const proposedPill = { tone: 'order' as const, label: 'Proposed' }
   // The decisions that a step on proposed decisions names under its text.
   const proposedContext =
-    proposedNames(step.data.proposedDecisions) ??
-    (decision === undefined ? undefined : decisionName(decision))
+    waiting !== undefined
+      ? `${decisionNames(waiting)}\u00a0· ${inDraft.length} accepted in the draft ${draft!.name}`
+      : listed !== undefined
+        ? decisionNames(listed)
+        : decision === undefined
+          ? undefined
+          : decisionName(decision)
+  // The decisions that wait for acceptance outside the draft.
+  const proposed = waiting?.length ?? count('proposed')
   const oldest = dateOf(step.data.oldestCitedAt)
   const oldestContext =
     oldest === undefined ? {} : { context: `oldest citation ${oldest}` }
@@ -172,7 +200,10 @@ export function nextStepText(
     }
     case NEXT_STEP_KINDS.acceptDecision:
       return {
-        text: `${plural(count('proposed'), 'decision')} ${count('proposed') === 1 ? 'is' : 'are'} proposed and none is accepted. The coverage stays at zero until a decision is accepted.`,
+        text:
+          waiting !== undefined
+            ? `${plural(proposed, 'proposed decision')} ${proposed === 1 ? 'waits' : 'wait'} for acceptance. The coverage stays at zero until a decision is accepted.`
+            : `${plural(proposed, 'decision')} ${proposed === 1 ? 'is' : 'are'} proposed and none is accepted. The coverage stays at zero until a decision is accepted.`,
         ...(proposedContext === undefined ? {} : { context: proposedContext }),
         action: proposedAction,
         blocking: false,
@@ -199,7 +230,7 @@ export function nextStepText(
       }
     case NEXT_STEP_KINDS.acceptProposed:
       return {
-        text: `${plural(count('proposed'), 'proposed decision')} ${count('proposed') === 1 ? 'waits' : 'wait'} for acceptance.`,
+        text: `${plural(proposed, 'proposed decision')} ${proposed === 1 ? 'waits' : 'wait'} for acceptance.`,
         ...(proposedContext === undefined ? {} : { context: proposedContext }),
         action: proposedAction,
         blocking: false,
@@ -235,9 +266,12 @@ export function nextStepText(
 }
 
 /** The texts of the steps that this version knows, the first one first. */
-export function nextStepTexts(list: NextStepList): StepText[] {
+export function nextStepTexts(
+  list: NextStepList,
+  draft?: DraftAcceptance
+): StepText[] {
   const texts = list.steps.flatMap(step => {
-    const text = nextStepText(step, list)
+    const text = nextStepText(step, list, draft)
     return text === null ? [] : [{ ...text, method: step.method }]
   })
   // A blocking step hides the others, which come from an older report.
