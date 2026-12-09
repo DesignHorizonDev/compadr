@@ -17,6 +17,7 @@ import {
   Button,
   Card,
   DataTable,
+  Tallies,
   EmptyState,
   LocalCommand,
   type DataColumn,
@@ -92,8 +93,19 @@ export function sourceDocument(
   )
 }
 
-const documentName = (document: InventoryDocument) =>
-  document.title ?? document.path
+// A first heading that names a common section, such as "Summary", tells
+// one document from another no better than nothing: the page names the file
+// instead.
+const GENERIC_TITLE = /^(?:summary|overview|introduction|abstract|résumé)$/i
+
+/** The name of a document on the page: its title, or else its file name. */
+export function documentName(document: InventoryDocument): string {
+  const title = document.title?.trim()
+  if (title && !GENERIC_TITLE.test(title)) return title
+  return title
+    ? document.path.slice(document.path.lastIndexOf('/') + 1)
+    : document.path
+}
 
 function documentColumns(
   onSelect: (path: string) => void
@@ -555,27 +567,17 @@ export function DocumentsView({
       )}
       {inventory !== null && (
         <>
-          <div className="documents-tallies" role="group" aria-label="Show">
-            {TALLIES.map(candidate => (
-              <button
-                key={candidate}
-                type="button"
-                className="decision-tally"
-                aria-pressed={tally === candidate}
-                onClick={() => setTally(candidate)}
-              >
-                <span className="decision-tally-label">
-                  {TALLY_LABELS[candidate]}
-                </span>{' '}
-                <span className="decision-tally-value">
-                  {tallyValue[candidate]}
-                </span>{' '}
-                <span className="decision-tally-detail">
-                  {detail[candidate]}
-                </span>
-              </button>
-            ))}
-          </div>
+          <Tallies
+            label="Show"
+            tallies={TALLIES.map(candidate => ({
+              id: candidate,
+              label: TALLY_LABELS[candidate],
+              value: tallyValue[candidate],
+              detail: detail[candidate],
+            }))}
+            value={tally}
+            onChange={setTally}
+          />
           {open !== undefined && (
             <DocumentDetail
               document={open}
@@ -588,6 +590,7 @@ export function DocumentsView({
             {tally === 'broken' ? (
               <DataTable
                 label="Broken citations"
+                stack
                 rows={broken}
                 columns={brokenColumns}
                 rowId={row => row.id}
@@ -601,6 +604,7 @@ export function DocumentsView({
             ) : (
               <DataTable
                 label="Documents"
+                stack
                 rows={shown}
                 columns={columns}
                 rowId={row => row.path}

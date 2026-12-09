@@ -9,7 +9,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { DraftState } from '../drafts.ts'
 import { DraftContext } from '../drafts/draft-context.tsx'
 import { makeDecision, makeReport } from '../testing/report.ts'
-import { DocumentsView, sourceDocument } from './DocumentsView.tsx'
+import {
+  DocumentsView,
+  documentName,
+  sourceDocument,
+} from './DocumentsView.tsx'
 
 afterEach(cleanup)
 
@@ -263,5 +267,34 @@ describe('sourceDocument', () => {
     expect(
       sourceDocument({ ...inventory, documents: [doc('README.md')] })
     ).toBeUndefined()
+  })
+})
+
+describe('documentName', () => {
+  it('names a document by its title', () => {
+    expect(
+      documentName(doc('docs/rfcs/12.md', { title: 'RFC 12: cache' }))
+    ).toBe('RFC 12: cache')
+  })
+
+  it('names the file when the title names a common section', () => {
+    for (const title of [
+      'Summary',
+      'overview',
+      'Introduction',
+      'Abstract',
+      'Résumé',
+    ]) {
+      expect(
+        documentName(doc('docs/RFCS/20221122_virtual_sstable.md', { title }))
+      ).toBe('20221122_virtual_sstable.md')
+    }
+    expect(
+      documentName(doc('docs/rfcs/12.md', { title: 'Summary of the cache' }))
+    ).toBe('Summary of the cache')
+  })
+
+  it('names the path when the document has no title', () => {
+    expect(documentName(doc('docs/notes.md'))).toBe('docs/notes.md')
   })
 })
