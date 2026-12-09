@@ -198,6 +198,7 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       initialLevel={
         c.open.level?.reportId === reportId ? c.open.level?.level : undefined
       }
+      onOpenDecision={number => c.go('decisions', { decision: number })}
       findingsOf={
         c.source.findings === undefined || reportId === undefined
           ? undefined

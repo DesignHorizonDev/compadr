@@ -581,3 +581,144 @@
   border: 0;
   border-radius: 0;
 }
+
+/* The row whose detail is open beside the table. */
+.ui-table-grid tr[aria-current='true'] td {
+  background: var(--compadr-selected);
+}
+
+/* A stacked table measures its own width: on a narrow screen, or beside
+   the detail of a row, it shows each row as a block, its cells one under
+   the other, each after the name of its column. */
+.ui-table:has(.ui-table-stack) {
+  container-type: inline-size;
+}
+
+@container (max-width: 560px) {
+  /* The header becomes a line of the sort buttons, above the rows. */
+  .ui-table-stack thead {
+    display: block;
+  }
+
+  .ui-table-stack thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    align-items: baseline;
+    padding: 8px 12px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--compadr-border);
+  }
+
+  .ui-table-stack thead tr::before {
+    content: 'Sort by';
+    color: var(--compadr-text-muted);
+  }
+
+  .ui-table-stack th {
+    width: auto !important;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .ui-table-stack th:not(:has(.ui-table-sort, input)) {
+    display: none;
+  }
+
+  .ui-table-stack,
+  .ui-table-stack tbody,
+  .ui-table-stack tr,
+  .ui-table-stack td {
+    display: block;
+  }
+
+  .ui-table-stack tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--compadr-border-subtle);
+  }
+
+  .ui-table-stack tr[aria-current='true'],
+  .ui-table-stack tr[aria-selected='true'] {
+    background: var(--compadr-selected);
+  }
+
+  .ui-table-stack td {
+    padding: 2px 0;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ui-table-stack td[data-label]::before {
+    content: attr(data-label) ' ';
+    font-size: 12px;
+    color: var(--compadr-text-muted);
+  }
+
+  .ui-table-stack .ui-table-end {
+    text-align: left;
+  }
+
+  .ui-table-stack .ui-table-check {
+    float: right;
+    width: auto;
+  }
+}
+
+/* Cards of numbers above a list, which filter it */
+.ui-tallies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* On a narrow screen, two cards share a line. */
+@media (max-width: 720px) {
+  .ui-tallies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ui-tally {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--compadr-text);
+  background: var(--compadr-surface);
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-md);
+  cursor: pointer;
+}
+
+.ui-tally[aria-pressed='true'] {
+  border-color: var(--compadr-text);
+  box-shadow: inset 0 0 0 1px var(--compadr-text);
+}
+
+.ui-tally:focus-visible {
+  outline: 2px solid var(--compadr-cobalt);
+  outline-offset: 2px;
+}
+
+.ui-tally-value {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-tally-label {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--compadr-text-secondary);
+}
+
+.ui-tally-detail {
+  font-size: 12px;
+  color: var(--compadr-text-muted);
+}

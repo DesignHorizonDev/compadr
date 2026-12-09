@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   decisionsForFile,
   linkedPaths,
@@ -7,9 +7,43 @@ import {
 } from '@compadr/format'
 import { decisionLabel, formatDate } from '../drift/signals.ts'
 import { count, shortCommit } from '../format.ts'
+import { Card, DataTable, useReveal, type DataColumn } from '../ui/index.ts'
 
-/** Rows shown at once: a search narrows a larger list. */
-const SHOWN = 200
+/** Paths on one page of the table. */
+const PAGE_SIZE = 50
+
+type PathRow = ReturnType<typeof linkedPaths>[number]
+
+function fileColumns(onSelect: (path: string) => void): DataColumn<PathRow>[] {
+  return [
+    {
+      id: 'path',
+      header: 'File or folder',
+      value: entry => entry.path,
+      cell: entry => (
+        <button
+          type="button"
+          className="signal-title"
+          onClick={() => onSelect(entry.path)}
+        >
+          <code>{entry.path}</code>
+        </button>
+      ),
+      hideable: false,
+    },
+    {
+      id: 'decisions',
+      header: 'Linked directly',
+      value: entry => entry.decisions,
+      cell: entry => (
+        <span className="muted">{count(entry.decisions, 'decision')}</span>
+      ),
+      align: 'end',
+      hideable: false,
+      width: 140,
+    },
+  ]
+}
 
 /** What each link of a decision says about the file, one line per kind. */
 export function describeLinks(entry: FileDecision, path: string): string[] {
@@ -81,12 +115,12 @@ export function FilesView({
   initialPath?: string
 }) {
   const paths = useMemo(() => linkedPaths(report), [report])
-  const [query, setQuery] = useState('')
+  // A file that another view opens is the search, so that its row shows
+  // whatever its place in the list.
+  const [query, setQuery] = useState(initialPath ?? '')
   const [selected, setSelected] = useState<string | undefined>(initialPath)
-  const searchId = useId()
-  const matching = paths.filter(entry =>
-    entry.path.toLowerCase().includes(query.trim().toLowerCase())
-  )
+  const columns = useMemo(() => fileColumns(setSelected), [])
+  const detail = useReveal<HTMLElement>(selected)
   const answer = useMemo(
     () =>
       selected === undefined ? undefined : decisionsForFile(report, selected),
@@ -101,47 +135,34 @@ export function FilesView({
           {shortCommit(report.repository.commit)} ·{' '}
           {count(paths.length, 'path')} linked to a decision
         </p>
-        <label className="visually-hidden" htmlFor={searchId}>
-          Search the files
-        </label>
-        <input
-          id={searchId}
-          className="search"
-          type="search"
-          placeholder="Search a file or a folder"
-          value={query}
-          onChange={event => setQuery(event.target.value)}
-        />
-        {matching.length === 0 ? (
-          <p className="empty">No linked file matches the search.</p>
-        ) : (
-          <ul className="path-list">
-            {matching.slice(0, SHOWN).map(entry => (
-              <li key={entry.path}>
-                <button
-                  type="button"
-                  className="signal-title"
-                  aria-pressed={entry.path === selected}
-                  onClick={() => setSelected(entry.path)}
-                >
-                  <code>{entry.path}</code>
-                </button>{' '}
-                <span className="muted">
-                  {count(entry.decisions, 'decision')} linked directly
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {matching.length > SHOWN && (
-          <p className="hint">
-            {SHOWN} of {matching.length} paths are shown. Narrow the search to
-            see the others.
-          </p>
-        )}
+        <Card flush>
+          <DataTable
+            label="Linked files"
+            rows={paths}
+            columns={columns}
+            rowId={entry => entry.path}
+            current={selected}
+            search="Search the files"
+            query={query}
+            onQuery={setQuery}
+            initialSort={{ id: 'path' }}
+            pageSize={PAGE_SIZE}
+            stack
+            empty={
+              paths.length === 0
+                ? 'No file is linked to a decision yet.'
+                : 'No linked file matches the search.'
+            }
+            foot={shown => `${shown} of ${count(paths.length, 'path')}`}
+          />
+        </Card>
       </div>
       {answer && (
-        <aside className="detail" aria-label="Decisions of the file">
+        <aside
+          ref={detail}
+          className="detail"
+          aria-label="Decisions of the file"
+        >
           <div className="detail-head">
             <p className="detail-kicker">Decisions of the file</p>
             <button

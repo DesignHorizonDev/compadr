@@ -86,18 +86,18 @@ describe('CoverageView', () => {
     )
     expect(screen.getByText(/4 zones · 3 of 34 code files linked/)).toBeTruthy()
     const rows = () =>
-      within(screen.getByRole('tabpanel'))
+      within(screen.getByRole('table', { name: 'Zones of the code' }))
         .getAllByRole('row')
         .slice(1)
         .map(row => row.textContent)
     expect(rows()).toEqual([
-      'Strongsrc/billing2 of 41ADR-0001',
-      'Partialsrc/billing/tax1 of 10ADR-0001',
+      'src/billingStrong2 of 41ADR-0001',
+      'src/billing/taxPartial1 of 10ADR-0001',
     ])
-    await user.click(screen.getByRole('tab', { name: /Without decision/ }))
+    await user.click(screen.getByRole('button', { name: /^Without decision/ }))
     expect(rows()).toEqual([
-      'Noneweb0 of 200',
-      'Folder onlysrc/mail0 of 90Folder cited by ADR-0002',
+      'webNone0 of 200–',
+      'src/mailFolder only0 of 90Folder cited by ADR-0002',
     ])
   })
 
@@ -150,11 +150,13 @@ describe('CoverageView', () => {
     )
     expect(
       screen
-        .getByRole('tab', { name: /Without decision/ })
-        .getAttribute('aria-selected')
+        .getByRole('button', { name: /^Without decision/ })
+        .getAttribute('aria-pressed')
     ).toBe('true')
     expect(
-      within(screen.getByRole('tabpanel')).getAllByRole('row')
+      within(
+        screen.getByRole('table', { name: 'Zones of the code' })
+      ).getAllByRole('row')
     ).toHaveLength(1 + 2)
   })
 

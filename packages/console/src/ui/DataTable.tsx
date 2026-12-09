@@ -75,6 +75,13 @@ export interface DataTableProps<Row> {
   rowLabel?: (row: Row) => string
   /** Which rows the person can select; every row by default. */
   canSelect?: (row: Row) => boolean
+  /** The row whose detail the page shows, marked as current. */
+  current?: string
+  /**
+   * On a narrow screen, shows each row as a block, its cells one under the
+   * other, so that the table never scrolls sideways.
+   */
+  stack?: boolean
   /** What the table shows without any row. */
   empty?: ReactNode
   /** What the toolbar shows first, such as filters as chips. */
@@ -145,11 +152,16 @@ export function DataTable<Row extends RowData>({
   selectionActions,
   canSelect,
   rowLabel,
+  current,
+  stack = false,
   empty,
   before,
   foot,
 }: DataTableProps<Row>) {
   const searchId = useId()
+  // A stacked table shows its rows as blocks. Some screen readers then stop
+  // announcing a row and its cells, so the stacked table names their roles.
+  const role = (name: string) => (stack ? name : undefined)
   // A new list of columns rebuilds the table: callers keep it stable.
   const definition = useMemo(() => definitions(columns), [columns])
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
@@ -275,12 +287,20 @@ export function DataTable<Row extends RowData>({
         )}
       </div>
       <div className="table-wrap">
-        <table className="ui-table-grid" aria-label={label}>
-          <thead>
+        <table
+          className={stack ? 'ui-table-grid ui-table-stack' : 'ui-table-grid'}
+          aria-label={label}
+          role={role('table')}
+        >
+          <thead role={role('rowgroup')}>
             {table.getHeaderGroups().map(group => (
-              <tr key={group.id}>
+              <tr key={group.id} role={role('row')}>
                 {selectionActions !== undefined && (
-                  <th className="ui-table-check" scope="col">
+                  <th
+                    className="ui-table-check"
+                    scope="col"
+                    role={role('columnheader')}
+                  >
                     <input
                       type="checkbox"
                       aria-label="Select every row"
@@ -299,6 +319,7 @@ export function DataTable<Row extends RowData>({
                     <th
                       key={header.id}
                       scope="col"
+                      role={role('columnheader')}
                       style={{ width: header.column.getSize() }}
                       className={`ui-table-${align.get(header.column.id)}`}
                       aria-sort={
@@ -333,10 +354,12 @@ export function DataTable<Row extends RowData>({
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody role={role('rowgroup')}>
             {table.getRowModel().rows.map(row => (
               <tr
                 key={row.id}
+                role={role('row')}
+                aria-current={row.id === current ? 'true' : undefined}
                 aria-selected={
                   selectionActions === undefined
                     ? undefined
@@ -344,7 +367,7 @@ export function DataTable<Row extends RowData>({
                 }
               >
                 {selectionActions !== undefined && (
-                  <td className="ui-table-check">
+                  <td className="ui-table-check" role={role('cell')}>
                     {row.getCanSelect() && (
                       <input
                         type="checkbox"
@@ -355,10 +378,18 @@ export function DataTable<Row extends RowData>({
                     )}
                   </td>
                 )}
-                {row.getVisibleCells().map(cell => (
+                {row.getVisibleCells().map((cell, index) => (
                   <td
                     key={cell.id}
                     className={`ui-table-${align.get(cell.column.id)}`}
+                    role={role('cell')}
+                    // A stacked row names each cell but the first, which
+                    // reads as the title of the row.
+                    data-label={
+                      stack && index > 0
+                        ? String(cell.column.columnDef.header)
+                        : undefined
+                    }
                   >
                     <table.FlexRender cell={cell} />
                   </td>

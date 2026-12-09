@@ -79,33 +79,33 @@ export function stepLine(
   list: NextStepList,
   proposed?: readonly number[]
 ): string | null {
-  const name = list.repository.name
   const count = (key: string) => Number(step.data[key] ?? 0)
   const decision =
     step.target.kind === 'decision' ? `ADR ${pad(step.target.number)}` : null
   switch (step.kind) {
     case NEXT_STEP_KINDS.writeFirstDecision:
-      return `${name} has no decision record in ${String(step.data.decisionsDir ?? list.repository.decisionsDir)}.`
+      return `The repository has no decision record in ${String(step.data.decisionsDir ?? list.repository.decisionsDir)}.`
     case NEXT_STEP_KINDS.acceptDecision:
-      return `${name} has ${plural(count('proposed'), 'proposed decision')} and none accepted. The coverage stays at zero until a decision is accepted: start with ${decision}.`
+      return `The repository has ${plural(count('proposed'), 'proposed decision')} and none accepted. The coverage stays at zero until a decision is accepted: start with ${decision}.`
     case NEXT_STEP_KINDS.fixBroken:
-      return `${name} has ${plural(count('broken'), 'broken signal')}. Each one marks a decision that no longer matches the code: run compadr check.`
+      return `The repository has ${plural(count('broken'), 'broken signal')}. Each one marks a decision that no longer matches the code: run compadr check.`
     case NEXT_STEP_KINDS.reviewSignals:
-      return `${name} has ${plural(count('review'), 'signal')} to review. In the Drift view of compadr console, a person checks that the cited code still follows its decision. The command compadr mark-checked then records the check.`
+      return `The repository has ${plural(count('review'), 'signal')} to review. In the Drift view of compadr console, a person checks that the cited code still follows its decision. The command compadr mark-checked then records the check.`
     case NEXT_STEP_KINDS.acceptProposed:
-      return `${name} has ${plural(count('proposed'), 'proposed decision')} that wait${count('proposed') === 1 ? 's' : ''} for acceptance${proposed === undefined ? `, from ${decision}` : `: ${proposedList(proposed, count('proposed'))}`}. A person accepts ${count('proposed') === 1 ? 'it' : 'them'} in the Decisions view of compadr console.`
+      return `The repository has ${plural(count('proposed'), 'proposed decision')} that wait${count('proposed') === 1 ? 's' : ''} for acceptance${proposed === undefined ? `, from ${decision}` : `: ${proposedList(proposed, count('proposed'))}`}. A person accepts ${count('proposed') === 1 ? 'it' : 'them'} in the Decisions view of compadr console.`
     case NEXT_STEP_KINDS.readCoverage:
-      return `${count('covered')} of ${plural(count('zones'), 'zone')} of ${name} ${count('zones') === 1 ? 'is' : 'are'} covered. compadr coverage lists the zones without a decision.`
+      return `${count('covered')} of ${plural(count('zones'), 'zone')} ${count('zones') === 1 ? 'is' : 'are'} covered. compadr coverage lists the zones without a decision.`
     case NEXT_STEP_KINDS.addCheckToCi:
-      return `Run compadr check in the CI of ${name}, so that a pull request fails when it breaks a decision.`
+      return `Run compadr check in the CI of the repository, so that a pull request fails when it breaks a decision.`
     default:
       return null
   }
 }
 
 /**
- * The lines of `compadr next`: one per step that this version knows. With the
- * report, the step of the proposed decisions lists their numbers.
+ * The lines of `compadr next`: the name of the repository, then one line per
+ * step that this version knows. With the report, the step of the proposed
+ * decisions lists their numbers.
  */
 export function nextStepLines(
   list: NextStepList,
@@ -123,5 +123,8 @@ export function nextStepLines(
       `${list.repository.name} has no broken signal and no signal to review.`,
     ]
   }
-  return lines.map((line, i) => `${i + 1}. ${line}`)
+  return [
+    `Next steps of ${list.repository.name}:`,
+    ...lines.map((line, i) => `${i + 1}. ${line}`),
+  ]
 }
