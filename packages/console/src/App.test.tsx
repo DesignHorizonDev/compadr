@@ -8,6 +8,7 @@ import { navigation } from './navigation.ts'
 import { summarize, type ReportSource } from './reports.ts'
 import {
   makeCitedReport,
+  makeDriftReport,
   makeReport,
   makeFeatureReport,
 } from './testing/report.ts'
@@ -17,6 +18,7 @@ import {
   type PortalSource,
 } from './portal.ts'
 import { fakePortal } from './testing/portal.ts'
+import { repositoryOverview } from './local-overview.ts'
 
 // The console writes its place in the address: each test starts at the root.
 afterEach(() => {
@@ -209,6 +211,68 @@ describe('the menu on a narrow screen', () => {
     await user.click(screen.getByRole('button', { name: 'Reviews' }))
     expect(body.hasAttribute('data-open')).toBe(false)
     expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy()
+  })
+})
+
+describe('a next step of the Overview', () => {
+  it('opens Drift on the tab it names, for its repository only', async () => {
+    const reports: Record<string, DriftReport> = {
+      'api-main': makeDriftReport(),
+      'web-main': makeReport({
+        name: 'billing-web',
+        commit: 'c0ffee1234567890abcdef1234567890abcdef12',
+      }),
+    }
+    const api = {
+      ...repositoryOverview('api-main', reports['api-main']!),
+      steps: [
+        {
+          kind: 'review-signals',
+          target: { kind: 'repository' as const },
+          method: 'automatic' as const,
+          verification: 'no-review-signal',
+          data: { review: 2 },
+        },
+      ],
+    }
+    const web = {
+      ...repositoryOverview('web-main', reports['web-main']!),
+      steps: [],
+    }
+    const user = userEvent.setup()
+    render(
+      <App
+        source={memorySource(reports)}
+        portal={fakePortal({
+          overview: () =>
+            Promise.resolve({
+              repositories: [api, web],
+              problems: [],
+              refreshIntervalSeconds: 0,
+            }),
+          queue: () => Promise.resolve({ rows: [] }),
+        })}
+      />
+    )
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Review the signals of ${api.name}`,
+      })
+    )
+    expect(
+      (await screen.findByRole('tab', { name: /^To review/ })).getAttribute(
+        'aria-selected'
+      )
+    ).toBe('true')
+    // Another repository opens on its broken signals.
+    await user.selectOptions(select('Repository'), 'billing-web')
+    await vi.waitFor(() =>
+      expect(
+        screen
+          .getByRole('tab', { name: /^Broken/ })
+          .getAttribute('aria-selected')
+      ).toBe('true')
+    )
   })
 })
 

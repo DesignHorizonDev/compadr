@@ -10,6 +10,7 @@ import type { DraftDecisionSource, PlainSource } from './assist.ts'
 import { DecisionsView } from './decisions/DecisionsView.tsx'
 import { DraftView } from './drafts/DraftView.tsx'
 import { DriftView } from './drift/DriftView.tsx'
+import type { DriftLevel } from './drift/signals.ts'
 import { FeaturesView } from './features/FeaturesView.tsx'
 import { FilesView } from './files/FilesView.tsx'
 import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
@@ -34,6 +35,11 @@ export type Loadable<T> =
 export interface OpenItems {
   decision?: number
   file?: string
+  /**
+   * The tab of the Drift view that a step names, for the report of that
+   * step. Another report opens on its broken signals.
+   */
+  level?: { reportId: string; level: DriftLevel }
 }
 
 /** What the views read from the console, and how they move to another view. */
@@ -130,6 +136,7 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       <OverviewView
         overview={value}
         portal={portal}
+        reports={c.source}
         onOpenRepository={id => {
           c.openReport(id)
           c.go('drift', { decision: undefined })
@@ -140,7 +147,13 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
         }}
         onOpenStep={(id, action) => {
           c.openReport(id)
-          c.go(action.view, { decision: action.decision })
+          c.go(action.view, {
+            decision: action.decision,
+            level:
+              action.level === undefined
+                ? undefined
+                : { reportId: id, level: action.level },
+          })
         }}
       />
     )
@@ -182,6 +195,9 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
     <DriftView
       key={reportId}
       report={report}
+      initialLevel={
+        c.open.level?.reportId === reportId ? c.open.level?.level : undefined
+      }
       findingsOf={
         c.source.findings === undefined || reportId === undefined
           ? undefined

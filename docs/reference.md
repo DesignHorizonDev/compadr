@@ -91,6 +91,8 @@ A record is a file named `NNNN-title.md`. Compadr reads only those files in the 
 
 `compadr console` serves the console on the decisions of one or more repositories. It runs `compadr-console`, the program of `@compadr/console`: the console is under the FCL, so the command line never imports it.
 
+The Overview gives each repository a card. The card shows a bar of its decisions by state, from `decisionStates` in each repository of the overview: `{ "broken", "review", "order", "inSync" }`. A decision counts once, in the state of its most severe signal, as the list of decisions shows it. The local console computes these counts from the report of the followed reference. A server that leaves the field out gets a bar of its signals by level instead, without an in-sync part.
+
 The views Account, People, Integrations and AI credits belong to the hosted portal. A local console leaves them out of its sidebar, and their address shows a page that says so.
 
 ```bash

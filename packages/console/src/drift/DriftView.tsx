@@ -46,8 +46,11 @@ export function LevelBadge({ level }: { level: DriftLevel }) {
 export function DriftView({
   report,
   findingsOf,
+  initialLevel,
 }: {
   report: DriftReport
+  /** The tab that the view opens on, broken by default. */
+  initialLevel?: DriftLevel
   /** Where to read the findings of the report; absent when the source has none. */
   findingsOf?: { source: ReportSource; id: string }
 }) {
@@ -56,8 +59,9 @@ export function DriftView({
   const levels = summarizeLevels(rows)
   const links = anchoring(report)
   const citationsInCode = report.citations.filter(c => c.inCode).length
-  // Only certain drift alerts, so the view opens on it.
-  const [tab, setTab] = useState<Tab>('broken')
+  // Only certain drift alerts, so the view opens on it, unless a step of
+  // the Overview names another tab.
+  const [tab, setTab] = useState<Tab>(initialLevel ?? 'broken')
   const [selectedId, setSelectedId] = useState<string>()
   const panelId = useId()
 

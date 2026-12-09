@@ -205,6 +205,8 @@ export function App({
   // The decision open in the Decisions view, which the Files view can set.
   const [openDecision, setOpenDecision] = useState(initialPlace.decision)
   const [openFile, setOpenFile] = useState(initialPlace.file)
+  // The tab of the Drift view that a step of the Overview opens.
+  const [openLevel, setOpenLevel] = useState<OpenItems['level']>()
 
   // Each change of place adds an entry to the history of the browser, so
   // that its back button returns to the previous screen of the console.
@@ -455,11 +457,13 @@ export function App({
     setOpenDecision(undefined)
     setOpenFile(undefined)
     setMenuOpen(false)
+    setOpenLevel(undefined)
   }
 
   function go(id: ViewId, items: OpenItems = {}) {
     if ('decision' in items) setOpenDecision(items.decision)
     if ('file' in items) setOpenFile(items.file)
+    setOpenLevel(items.level)
     setView(id)
   }
 
@@ -489,7 +493,7 @@ export function App({
     signOutFailure,
     selectedId,
     report,
-    open: { decision: openDecision, file: openFile },
+    open: { decision: openDecision, file: openFile, level: openLevel },
     selectDecision: setOpenDecision,
     go,
     select: selectView,
