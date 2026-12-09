@@ -216,6 +216,25 @@ export function nextStepText(
         pill: { tone: 'info', label: 'Not read' },
         rank: 0,
       })
+    case NEXT_STEP_KINDS.candidateDocuments: {
+      const documents = count('probableDecisions') + count('drafts')
+      const citations = count('citations')
+      const files = count('citingFiles')
+      const one = documents === 1
+      return {
+        text:
+          `${plural(documents, 'document')} of the repository ${one ? 'looks' : 'look'} like ${one ? 'it holds' : 'they hold'} decisions` +
+          (citations > 0
+            ? `, and ${plural(files, 'code file')} ${files === 1 ? 'cites' : 'cite'} ${one ? 'it' : 'them'} ${plural(citations, 'time')}.`
+            : '.') +
+          ` A first record can start from ${one ? 'it' : 'them'}.`,
+        action: { view: 'documents', label: 'Open Documents' },
+        blocking: false,
+        pill: { tone: 'info', label: 'Documents' },
+        // The server gives this step before the first record.
+        rank: 4,
+      }
+    }
     case NEXT_STEP_KINDS.writeFirstDecision: {
       const named = step.data.decisionsDir ?? list.repository.decisionsDir
       const dir =

@@ -346,6 +346,45 @@ describe('the coverage of a repository', () => {
   })
 })
 
+describe('the step of the documents that look like decisions', () => {
+  it('counts the documents and their citations, and opens Documents', () => {
+    const found = step('candidate-documents', {
+      probableDecisions: 3,
+      drafts: 1,
+      citations: 40,
+      citingFiles: 12,
+    })
+    expect(nextStepText(found, list(found))).toMatchObject({
+      text: '4 documents of the repository look like they hold decisions, and 12 code files cite them 40 times. A first record can start from them.',
+      action: { view: 'documents', label: 'Open Documents' },
+      blocking: false,
+      rank: 4,
+    })
+  })
+
+  it('writes one uncited document in the singular', () => {
+    const found = step('candidate-documents', {
+      probableDecisions: 1,
+      drafts: 0,
+      citations: 0,
+      citingFiles: 0,
+    })
+    expect(nextStepText(found, list(found))?.text).toBe(
+      '1 document of the repository looks like it holds decisions. A first record can start from it.'
+    )
+  })
+
+  it('keeps the order of the server before the first record', () => {
+    const steps = nextStepTexts(
+      list(
+        step('candidate-documents', { probableDecisions: 2 }),
+        step('write-first-decision')
+      )
+    )
+    expect(steps.map(s => s.action?.view)).toEqual(['documents', 'decisions'])
+  })
+})
+
 describe('nextStepTexts', () => {
   it('keeps the blocking steps alone, since the others come from an older report', () => {
     const texts = nextStepTexts(
