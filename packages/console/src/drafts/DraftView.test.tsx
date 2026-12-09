@@ -119,6 +119,9 @@ describe('the draft in the console', () => {
         name: 'Publish 2 corrections as one pull request',
       })
     ).toBeTruthy()
+    expect(
+      screen.getByRole('table', { name: 'Commits of the draft' }).className
+    ).toContain('ui-table-stack')
     const commits = within(
       screen.getByRole('table', { name: 'Commits of the draft' })
     )
