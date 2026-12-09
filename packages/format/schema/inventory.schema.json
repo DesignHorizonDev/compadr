@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "generator": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "repository": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "decisionsDir": {
+          "type": "string",
+          "description": "Folder of the decision records, left out of the inventory"
+        }
+      },
+      "required": [
+        "name",
+        "ref",
+        "commit",
+        "decisionsDir"
+      ],
+      "additionalProperties": false
+    },
+    "generatedAt": {
+      "type": "string"
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path of the document in the repository"
+          },
+          "title": {
+            "description": "First level-one heading of the document, if any",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "class": {
+            "type": "string",
+            "enum": [
+              "probable-decision",
+              "draft",
+              "guide",
+              "working-rules"
+            ]
+          },
+          "marks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "copy",
+                "superseded",
+                "no-status"
+              ]
+            }
+          },
+          "status": {
+            "description": "First sentence of the status written in the head of the document, as written",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "shortNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names by which other files may cite the document, taken from its title, such as \"RFC 12\" or \"Appendix H\""
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Named rules that the document defines, such as R6a"
+          },
+          "copyOf": {
+            "description": "Path of the document that holds the same text, for a copy",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "excludedFromAssist": {
+            "type": "boolean",
+            "description": "Whether assist.exclude of compadr.yml names the document"
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "class",
+          "marks",
+          "status",
+          "shortNames",
+          "rules",
+          "copyOf",
+          "lines",
+          "bytes",
+          "excludedFromAssist"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Documents of the repository, by class and then by path"
+    },
+    "releaseNotes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Number of release notes and changelog fragments, counted and not listed"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "generator",
+    "repository",
+    "generatedAt",
+    "documents",
+    "releaseNotes"
+  ],
+  "additionalProperties": false,
+  "title": "Compadr inventory",
+  "description": "The documents of a repository outside its decision records, each one in a class."
+}
