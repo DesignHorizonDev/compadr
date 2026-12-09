@@ -134,7 +134,7 @@ export function initNextLines(kind: InitKind, draft?: string): string[] {
   const fill =
     draft === undefined
       ? '◇ Next: fill in the sections of the record, then change its status to Accepted.'
-      : `◇ Next: once the draft is published, fill in the sections of the record on the branch compadr/${draft}, then change its status to Accepted.`
+      : `◇ Next: once the draft is published, fill in the sections of the record on the branch of the draft (compadr/${draft} by default), then change its status to Accepted.`
   return [
     ...(kind === 'template'
       ? [`${fill} The coverage stays at zero until a decision is accepted.`]

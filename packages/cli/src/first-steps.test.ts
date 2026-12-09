@@ -231,7 +231,7 @@ describe('compadr init', () => {
     const draft = `${shellArgument(empty.path)} again`
     expect(first.err).toEqual([
       `✔ draft again: 1 commit. Run compadr draft show ${draft} to review it, then compadr draft publish ${draft} to push it.`,
-      '◇ Next: once the draft is published, fill in the sections of the record on the branch compadr/again, then change its status to Accepted. The coverage stays at zero until a decision is accepted.',
+      '◇ Next: once the draft is published, fill in the sections of the record on the branch of the draft (compadr/again by default), then change its status to Accepted. The coverage stays at zero until a decision is accepted.',
       '◇ Then run compadr check in CI, so that a pull request fails when it breaks a decision in force.',
     ])
     const again = await run(
