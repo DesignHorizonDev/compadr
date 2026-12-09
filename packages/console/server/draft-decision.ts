@@ -266,11 +266,11 @@ export function consoleDraftDecision(
     const found = kept.get(key) ?? fromDisk(key)
     if (found === undefined) return undefined
     if (found.result.kind === 'drafted') {
-      const state = await options.drafts.state(
+      const exists = await options.drafts.exists(
         source.repositoryId,
         found.result.draft
       )
-      if (state?.reportId == null) {
+      if (!exists) {
         forget(key)
         // Gone without a publication through this server: set aside.
         // The page does not wait for the service.
@@ -317,8 +317,9 @@ export function consoleDraftDecision(
   /** Refuses a branch whose draft exists already, before anything costs. */
   async function checkNoDraft(source: KeptDraftSource): Promise<void> {
     const name = draftNameOf(source.branch)
-    const state = await options.drafts.state(source.repositoryId, name)
-    if (state?.reportId != null) {
+    // The existence of the draft is enough: the page asks it for each
+    // branch at once, and the state of a draft lists every draft.
+    if (await options.drafts.exists(source.repositoryId, name)) {
       throw new DraftDecisionExistsError(
         `the draft ${name} holds a record for this branch already: review it on the Draft page, then publish or discard it`
       )

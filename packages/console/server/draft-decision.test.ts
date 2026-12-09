@@ -10,7 +10,7 @@ import {
   type FakeAnswer,
   type SuggestionOutcome,
 } from '@compadr/assist'
-import { DraftStore } from '@compadr/cli/drafts'
+import { DraftStore, runCommand } from '@compadr/cli/drafts'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import type { AssistRequest } from '@compadr/format'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -356,6 +356,65 @@ describe('the drafting of a decision from the change of a branch', () => {
     )
     expect(warned).toEqual(['git failed', 'spawn git EAGAIN'])
     expect(most).toBe(4)
+  })
+
+  it('reads the drafts kept with the same git commands, whatever the number of drafts', async () => {
+    const cacheDir = mkdtempSync(join(tmpdir(), 'compadr-cache-'))
+    folders.push(cacheDir)
+    const commands: string[][] = []
+    const reports = repositoryReports(
+      [
+        {
+          repository: fixture.path,
+          ref: 'main',
+          generatorVersion: '0.0.0',
+          cacheDir,
+        },
+      ],
+      {
+        drafts: {
+          name: 'review',
+          cacheDir,
+          run: (program, args, cwd, env) => {
+            if (program === 'git') commands.push(args)
+            return runCommand(program, args, cwd, env)
+          },
+        },
+      }
+    )
+    const drafting = consoleDraftDecision({
+      url: 'https://assist.test',
+      token: 't',
+      drafts: reports.drafts!,
+      client: () => fakeAssistClient({ answer: receipt }),
+    })
+    const commandsOfOneRead = async () => {
+      commands.length = 0
+      const states = await keptDrafts(
+        drafting,
+        (await reports.keptDraftSources(id))!
+      )
+      expect(states.map(s => s.state)).toEqual(['none', 'excluded'])
+      return commands.length
+    }
+    const store = await DraftStore.open(fixture.path, cacheDir)
+    const names = Array.from({ length: 6 }, (_, n) => `other-${n}`)
+    const open = (name: string) =>
+      store.open(name, () =>
+        Promise.resolve({ commit: before.head, baseBranch: 'main' })
+      )
+    try {
+      await open(names[0]!)
+      // The first read computes the report of the reference.
+      await commandsOfOneRead()
+      const withOneDraft = await commandsOfOneRead()
+      expect(withOneDraft).toBeGreaterThan(0)
+      for (const name of names.slice(1)) await open(name)
+      expect(await commandsOfOneRead()).toBe(withOneDraft)
+    } finally {
+      for (const name of names) await discard(cacheDir, name)
+    }
+    expectRepositoryUnchanged()
   })
 
   it('drafts once for a change, into a draft that starts at the branch', async () => {

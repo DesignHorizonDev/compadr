@@ -9,6 +9,7 @@ import {
   createDriftReport,
   runGit,
 } from '@compadr/engine'
+import { DraftStore } from '@compadr/cli/drafts'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import type { DriftReport } from '@compadr/format'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -16,7 +17,7 @@ import type { DraftState } from '../src/drafts.ts'
 import type { ReportList } from '../src/reports.ts'
 import { sameOrigin } from './http.ts'
 import { runConsole } from './main.ts'
-import { repositoryIds } from './repository-reports.ts'
+import { repositoryIds, repositoryReports } from './repository-reports.ts'
 
 let fixture: FixtureRepo
 let pages: string
@@ -572,6 +573,45 @@ describe('the drafts of the console server', () => {
     expect(await unknown.json()).toEqual({
       error: 'kind must be template or classic',
     })
+  })
+})
+
+describe('the existence of a draft', () => {
+  it('tells a draft that exists from one that does not, as its state does', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'compadr-cache-'))
+    try {
+      const drafts = repositoryReports(
+        [
+          {
+            repository: fixture.path,
+            ref: 'HEAD',
+            generatorVersion: '0.0.0',
+            cacheDir: folder,
+          },
+        ],
+        { drafts: { name: 'console', cacheDir: folder } }
+      ).drafts!
+      // No clone of the drafts yet.
+      expect(await drafts.exists(id)).toBe(false)
+      expect(await drafts.exists('elsewhere')).toBe(false)
+      const store = await DraftStore.open(fixture.path, folder)
+      await store.open('console', () =>
+        Promise.resolve({
+          commit: fixture.git('rev-parse', 'HEAD').trim(),
+          baseBranch: null,
+        })
+      )
+      expect(await drafts.exists(id)).toBe(true)
+      expect((await drafts.state(id))!.reportId).not.toBeNull()
+      expect(await drafts.exists(`${id}--draft.console`)).toBe(true)
+      expect(await drafts.exists(id, 'other')).toBe(false)
+      expect((await drafts.state(id, 'other'))!.reportId).toBeNull()
+      await expect(drafts.exists(id, 'a..b')).rejects.toThrow()
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+    expect(fixture.git('status', '--porcelain', '--ignored')).toBe(state.status)
+    expect(fixture.git('for-each-ref')).toBe(state.refs)
   })
 })
 
