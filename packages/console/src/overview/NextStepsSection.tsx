@@ -7,6 +7,8 @@ import {
   type FirstRecordAction,
 } from './FirstRecordButton.tsx'
 import { fetchNextSteps } from './next-steps.ts'
+import { useServedView } from '../served-views.ts'
+import type { ViewId } from '../views.ts'
 import type { AcceptedInDraft } from '../decisions/DecisionsView.tsx'
 import {
   nextStepTexts,
@@ -93,7 +95,8 @@ function repositoryLines(
   reportId: string,
   repository: string,
   state: StepsState,
-  draft: DraftAcceptance | undefined
+  draft: DraftAcceptance | undefined,
+  served: (view: ViewId) => boolean
 ): StepLine[] {
   const line = (step: StepText, i = 0, alert?: true): StepLine => ({
     key: `${reportId}:${i}`,
@@ -139,7 +142,7 @@ function repositoryLines(
       }),
     ]
   }
-  const texts = nextStepTexts(state.list, draft)
+  const texts = nextStepTexts(state.list, draft, served)
   return (texts.length === 0 ? [noStepText()] : texts).map((step, i) =>
     line(step, i)
   )
@@ -203,10 +206,11 @@ export function useRepositorySteps(
 /** The first step of a repository that opens a view, if any. */
 export function firstStep(
   state: StepsState | undefined,
-  draft?: DraftAcceptance
+  draft?: DraftAcceptance,
+  served?: (view: ViewId) => boolean
 ): StepText | undefined {
   if (state?.state !== 'ready' || state.list === null) return undefined
-  return nextStepTexts(state.list, draft)
+  return nextStepTexts(state.list, draft, served)
     .filter(step => step.action !== null)
     .sort((a, b) => a.rank - b.rank)[0]
 }
@@ -218,13 +222,15 @@ export function NextStepsSection({
   firstRecord,
   draft,
 }: NextStepsSectionProps) {
+  const served = useServedView()
   const lines = [
     ...overview.repositories.flatMap(r =>
       repositoryLines(
         r.reportId,
         r.name,
         steps[r.reportId] ?? { state: 'loading' },
-        draftOf(draft, r.reportId)
+        draftOf(draft, r.reportId),
+        served
       )
     ),
     ...overview.problems.map((p): StepLine => ({

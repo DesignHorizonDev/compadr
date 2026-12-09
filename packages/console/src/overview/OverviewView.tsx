@@ -22,6 +22,7 @@ import {
 } from './NextStepsSection.tsx'
 import { Button, Card } from '../ui/index.ts'
 import { formatDate } from '../drift/signals.ts'
+import { useServedView } from '../served-views.ts'
 import './overview.css'
 import { shortCommit } from '../format.ts'
 import type {
@@ -78,6 +79,7 @@ export function OverviewView({
 }: OverviewViewProps) {
   const accepted = useAcceptedInDraft(reports)
   const drafts = useDraft()
+  const served = useServedView()
   // The server accepts the action of a first record: the step offers it.
   const firstRecord = drafts.actions.has('init')
     ? {
@@ -139,7 +141,11 @@ export function OverviewView({
           <RepositoryCard
             key={r.reportId}
             repository={r}
-            next={firstStep(steps[r.reportId], draftOf(accepted, r.reportId))}
+            next={firstStep(
+              steps[r.reportId],
+              draftOf(accepted, r.reportId),
+              served
+            )}
             inDraft={acceptedOnCard(
               steps[r.reportId],
               draftOf(accepted, r.reportId)

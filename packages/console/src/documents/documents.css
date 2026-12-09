@@ -1,0 +1,63 @@
+/* The Documents page. */
+.documents {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.documents-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+
+.documents-path {
+  font-size: 12px;
+  color: var(--compadr-text-muted);
+}
+
+/* A path is a long word: in the banner, it breaks rather than overflow. */
+.documents-source {
+  overflow-wrap: anywhere;
+}
+
+.documents-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.documents-detail {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.documents-detail dt {
+  color: var(--compadr-text-secondary);
+}
+
+.documents-detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .documents-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .documents-detail dd {
+    margin-bottom: 6px;
+  }
+}
+
+.documents-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+}

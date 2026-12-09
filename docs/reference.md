@@ -129,6 +129,10 @@ When the folder of the records holds no record, the drift report carries a summa
 
 The Overview gives each repository a card. The card shows a bar of its decisions by state, from `decisionStates` in each repository of the overview: `{ "broken", "review", "order", "inSync" }`. A decision counts once, in the state of its most severe signal, as the list of decisions shows it. The local console computes these counts from the report of the followed reference. A server that leaves the field out gets a bar of its signals by level instead, without an in-sync part.
 
+The server gives the inventory of the documents of a repository on `GET /api/inventory/<id>`, for the report `<id>`, as [`inventory.schema.json`](../packages/format/schema/inventory.schema.json) describes it. It computes the inventory at the commit of the report, once per commit. It answers 404 with `No such report` for an unknown report, and with `No inventory for this report` for a report without a repository, such as a local draft.
+
+The Documents page lists that inventory. Its cards show the documents that look like decisions first, then the guides, the working rules and the broken citations. A row opens the detail of a document: its status, its marks, its short names, its rules and its citations. Without decision records, the main action is "Write a first decision", and the page names the probable decision that the code cites most as the document to read first. With decision records, the main action is "Open Decisions".
+
 The views Account, People, Integrations and AI credits belong to the hosted portal. A local console leaves them out of its sidebar, and their address shows a page that says so.
 
 ```bash
@@ -173,8 +177,9 @@ The server writes only in its clone of the drafts, never in the repositories, an
 | `actions` | The actions that the pages offer as buttons: `draft:checks`, `draft:anchors`, `draft:accepts`, `draft:rules`, `draft:init`, `draft:publish`, `assist:plain`, `assist:draft`, `assist:recommend` |
 | `commands` | The kinds of commands of the command line that the pages show: `draft`, `anchor`, `mark-checked`, `assist`, `pull-request`, `drift` |
 | `maxCost` | The highest cost of a call of each kind of assist request, when the server gives one; empty otherwise |
+| `optionalViews` | Optional. The optional views that the server serves, such as `documents`. Without the field, the server serves every view |
 
-`compadr-console` answers `mode: "local"` and `role: null`. Its `actions` hold the `draft:*` corrections, `draft:init` included, when it keeps drafts (never `draft:publish`: the draft is published by a command), `assist:plain` and `assist:draft` when it asks the assist service. Its `commands` hold every kind, and `maxCost` is empty. A page hides a command whose kind is absent, with the text that introduces it. A server without the route keeps every command.
+`compadr-console` answers `mode: "local"` and `role: null`. Its `actions` hold the `draft:*` corrections, `draft:init` included, when it keeps drafts (never `draft:publish`: the draft is published by a command), `assist:plain` and `assist:draft` when it asks the assist service. Its `commands` hold every kind, and `maxCost` is empty. A page hides a command whose kind is absent, with the text that introduces it. A server without the route keeps every command. A page that `optionalViews` does not name stays out of the sidebar, its address shows "Page not found", and the Overview leaves out the step that opens it. `compadr-console` does not send the field.
 
 The console reads its reports on `GET /api/reports` (the list) and `GET /api/reports/<id>`. For development, the Vite server serves the same routes from a folder of saved reports:
 

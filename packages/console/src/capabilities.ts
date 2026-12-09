@@ -53,6 +53,11 @@ export interface Capabilities {
   commands: CommandKind[]
   /** The highest cost of a call of each kind, in credits, when billed. */
   maxCost: Partial<Record<AssistKind, number>>
+  /**
+   * The optional views that the server serves, such as `documents`. Absent,
+   * the server serves every optional view.
+   */
+  optionalViews?: string[]
 }
 
 /**
@@ -117,7 +122,20 @@ export function capabilitiesOf(body: unknown): Capabilities | null {
       }
     }
   }
-  return { version: 1, mode, role, actions, commands, maxCost }
+  const capabilities: Capabilities = {
+    version: 1,
+    mode,
+    role,
+    actions,
+    commands,
+    maxCost,
+  }
+  if (Array.isArray(body.optionalViews)) {
+    capabilities.optionalViews = body.optionalViews.filter(
+      (view): view is string => typeof view === 'string'
+    )
+  }
+  return capabilities
 }
 
 export function httpCapabilitySource(

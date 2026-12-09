@@ -40,6 +40,7 @@ export const VIEWS = [
   { id: 'overview', label: 'Overview', group: 'Decisions' },
   { id: 'feature-map', label: 'Feature map', group: 'Decisions' },
   { id: 'decisions', label: 'Decisions', group: 'Decisions', item: 'decision' },
+  { id: 'documents', label: 'Documents', group: 'Decisions' },
   { id: 'reviews', label: 'Reviews', group: 'Decisions' },
   { id: 'draft', label: 'Draft changes', group: 'Decisions' },
   { id: 'drift', label: 'Drift', group: 'Code' },
