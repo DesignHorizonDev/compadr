@@ -30,3 +30,22 @@
   cursor: pointer;
   font-weight: 500;
 }
+
+/* The branches that change one proposed decision, one per line. */
+.review-branches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-branches li + li {
+  margin-top: 6px;
+}
+
+.review-decision {
+  font-weight: 500;
+}
+
+.review-branches .link-button {
+  text-align: left;
+}

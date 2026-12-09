@@ -171,6 +171,57 @@ describe('ReviewsView', () => {
     ).toBeTruthy()
   })
 
+  it('gives one row per decision, and folds the dependency updates that change a record', async () => {
+    const on = (branch: string, change: 'added' | 'changed' = 'changed') => ({
+      ...review,
+      reportId: `app--${branch}`,
+      branch,
+      pullRequest: null,
+      proposed: [{ ...review.proposed[0]!, change }],
+    })
+    const many: ReviewSource = {
+      list: () =>
+        Promise.resolve({
+          reviews: [
+            review,
+            on('feat/other'),
+            on('dependabot/npm/vite-7'),
+            on('renovate/react'),
+          ],
+          changes: [],
+        }),
+    }
+    render(<ReviewsView reviews={many} reports={reports} baseReportId="app" />)
+    const table = await screen.findByRole('table', {
+      name: 'Proposed decisions',
+    })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.textContent).toContain(
+      'New record on 1 branch\u00a0· Changed record on 1 branch'
+    )
+    expect(
+      within(table)
+        .getAllByRole('button')
+        .map(button => button.getAttribute('aria-label'))
+    ).toEqual([
+      'Review ADR-0058 on feat/reply-to',
+      'Review ADR-0058 on feat/other',
+    ])
+    const folded = screen
+      .getByText('Dependency updates that change a record (2)')
+      .closest('details')!
+    expect(folded.open).toBe(false)
+    expect(
+      within(folded)
+        .getAllByRole('button')
+        .map(button => button.getAttribute('aria-label'))
+    ).toEqual([
+      'Review ADR-0058 on dependabot/npm/vite-7',
+      'Review ADR-0058 on renovate/react',
+    ])
+  })
+
   it('hides the commands of the pull request when the server leaves out their kind', async () => {
     const user = userEvent.setup()
     render(
