@@ -545,6 +545,17 @@ describe('DecisionsView', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('stacks its rows on a narrow screen, each cell after its column', () => {
+    render(<Controlled report={makeCitedReport()} />)
+    const table = screen.getByRole('table', { name: 'Decisions' })
+    expect(table.className).toBe('ui-table-grid ui-table-stack')
+    const cells = within(within(table).getAllByRole('row')[1]!).getAllByRole(
+      'cell'
+    )
+    expect(cells[0]!.getAttribute('data-label')).toBeNull()
+    expect(cells[1]!.getAttribute('data-label')).toBe('Status')
+  })
+
   it('filters the list by status, state and feature', async () => {
     const user = userEvent.setup()
     render(<Controlled report={makeCitedReport()} />)
