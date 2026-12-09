@@ -190,6 +190,28 @@ describe('console shell', () => {
   })
 })
 
+describe('the menu on a narrow screen', () => {
+  it('folds the navigation, and folds it again once a view is chosen', async () => {
+    const { user, container } = renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    const toggle = screen.getByRole('button', { name: 'Menu' })
+    const body = container.querySelector('.sidebar-body')!
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle.getAttribute('aria-controls')).toBe(body.id)
+    expect(body.hasAttribute('data-open')).toBe(false)
+    await user.click(toggle)
+    expect(
+      screen
+        .getByRole('button', { name: 'Close the menu' })
+        .getAttribute('aria-expanded')
+    ).toBe('true')
+    expect(body.hasAttribute('data-open')).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Reviews' }))
+    expect(body.hasAttribute('data-open')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy()
+  })
+})
+
 describe('reports', () => {
   it('fills the selectors from the list of reports', async () => {
     const { container } = renderApp()
