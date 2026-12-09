@@ -293,6 +293,8 @@ body {
 }
 
 .table-wrap {
+  /* A label hidden in a cell stays inside the frame that scrolls. */
+  position: relative;
   margin-top: 12px;
   overflow-x: auto;
   background: var(--compadr-surface);
@@ -699,43 +701,12 @@ body {
   background: var(--compadr-state-broken);
 }
 
-/* The Account view: the profile, then the plan, then the invitations. */
-.account {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  max-width: 760px;
-  margin-top: 16px;
-}
-
 .account-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   margin-top: 16px;
-}
-
-.account-buttons .close {
-  padding: 7px 12px;
-  font-size: 13px;
-}
-
-.account .invitations {
-  padding: 20px 22px;
-  background: var(--compadr-surface);
-  border: 1px solid var(--compadr-border);
-  border-radius: var(--compadr-radius-xl);
-}
-
-.account .invitations .section-title {
-  margin: 0 0 14px;
-  font-family: var(--compadr-font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--compadr-text-muted);
 }
 
 /* Two buttons that confirm or cancel an action on one row of a table. */
@@ -876,10 +847,6 @@ body {
 
   .content {
     padding: 20px 16px;
-  }
-
-  .account .invitations {
-    padding: 16px;
   }
 
   .queue-filters {

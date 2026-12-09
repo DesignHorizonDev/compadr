@@ -6,6 +6,7 @@ import type {
   PublicationRules,
   RepositoryRule,
 } from '../portal.ts'
+import { Button, Card } from '../ui/index.ts'
 
 type Loadable<T> =
   | { state: 'loading' }
@@ -64,12 +65,11 @@ export function PublicationRulesPanel({
   if (rules.state === 'loading') return null
   if (rules.state === 'error') {
     return (
-      <section className="publication-rules" aria-label="Publication rules">
-        <h2 className="section-title">Publication rules</h2>
+      <Card title="Publication rules">
         <p className="content-note" role="alert">
           The rules of publication cannot be loaded: {rules.message}
         </p>
-      </section>
+      </Card>
     )
   }
   if (rules.value === null) return null
@@ -87,8 +87,7 @@ export function PublicationRulesPanel({
   }
 
   return (
-    <section className="publication-rules" aria-label="Publication rules">
-      <h2 className="section-title">Publication rules</h2>
+    <Card title="Publication rules">
       <p className="content-note">
         A draft is published once it has the approvals that its repository
         requires. Your organization has {count(value.editors, 'editor')}.
@@ -144,7 +143,7 @@ export function PublicationRulesPanel({
           </tbody>
         </table>
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -183,22 +182,17 @@ function RuleForm({
         value={approvals}
         onChange={event => setApprovals(event.target.value)}
       />
-      <button
+      <Button
         type="submit"
-        className="close"
+        size="small"
         disabled={disabled || !valid || number === rule.approvals}
       >
         Set
-      </button>
+      </Button>
       {rule.source === 'setting' && (
-        <button
-          type="button"
-          className="close"
-          disabled={disabled}
-          onClick={onRemove}
-        >
+        <Button size="small" disabled={disabled} onClick={onRemove}>
           Remove the setting
-        </button>
+        </Button>
       )}
     </form>
   )
