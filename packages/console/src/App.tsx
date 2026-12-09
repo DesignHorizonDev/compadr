@@ -3,11 +3,12 @@ import logoUrl from '@compadr/tokens/logo-light.svg'
 import type { DriftReport } from '@compadr/format'
 import {
   DEFAULT_VIEW,
-  NAVIGATION,
+  navigation,
   viewLabel,
   type ViewId,
 } from './navigation.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
+import { portalView } from './views.ts'
 import {
   draftingCalling,
   plainCalling,
@@ -457,6 +458,17 @@ export function App({
     setView(id)
   }
 
+  // Whether the server is a portal: a person signed in, or a server that
+  // served the overview of a portal. Until the server answers, the views of
+  // the portal wait. Any other answer, a failure included, leaves the
+  // console local.
+  const hosting: 'portal' | 'local' | 'pending' =
+    me !== null || overview !== null
+      ? 'portal'
+      : portal !== undefined && notPortal === undefined
+        ? 'pending'
+        : 'local'
+
   const context: ViewContext = {
     source,
     reviews,
@@ -503,7 +515,7 @@ export function App({
               ))}
             </select>
             <nav aria-label="Main">
-              {NAVIGATION.map(({ group, views }) => (
+              {navigation(hosting === 'portal').map(({ group, views }) => (
                 <div key={group} className="nav-group">
                   <h2 className="nav-group-title">{group}</h2>
                   <ul>
@@ -593,6 +605,28 @@ export function App({
                     </button>
                   </p>
                 </div>
+              ) : portalView(view) && hosting !== 'portal' ? (
+                hosting === 'local' ? (
+                  <div className="content-note">
+                    <p>
+                      This page belongs to the hosted portal. The local console
+                      does not show it.
+                    </p>
+                    <p>
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => selectView('overview')}
+                      >
+                        Open Overview
+                      </button>
+                    </p>
+                  </div>
+                ) : (
+                  <p className="content-note" role="status">
+                    Reading the console…
+                  </p>
+                )
               ) : (
                 (viewContent(view, context) ?? (
                   <Status list={list} report={report} />

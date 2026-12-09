@@ -78,6 +78,8 @@ A record is a file named `NNNN-title.md`. Compadr reads only those files in the 
 
 `compadr console` serves the console on the decisions of one or more repositories. It runs `compadr-console`, the program of `@compadr/console`: the console is under the FCL, so the command line never imports it.
 
+The views Account, People, Integrations and AI credits belong to the hosted portal. A local console leaves them out of its sidebar, and their address shows a page that says so.
+
 ```bash
 yarn build
 node packages/console/dist/server/console.js ../my-repo ../other-repo --ref main

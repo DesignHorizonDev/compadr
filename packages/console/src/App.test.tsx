@@ -4,14 +4,18 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
 import type { PlainSource } from './assist.ts'
-import { NAVIGATION } from './navigation.ts'
+import { navigation } from './navigation.ts'
 import { summarize, type ReportSource } from './reports.ts'
 import {
   makeCitedReport,
   makeReport,
   makeFeatureReport,
 } from './testing/report.ts'
-import type { PortalOverview, PortalSource } from './portal.ts'
+import {
+  AnswerError,
+  type PortalOverview,
+  type PortalSource,
+} from './portal.ts'
 import { fakePortal } from './testing/portal.ts'
 
 // The console writes its place in the address: each test starts at the root.
@@ -65,14 +69,105 @@ describe('console shell', () => {
     expect(logo.getAttribute('src')).toMatch(/logo-light.*\.svg$|^data:/)
   })
 
-  it('lists every view in the main navigation', () => {
+  it('lists the views of a local console in the main navigation', () => {
     renderApp()
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const labels = within(nav)
       .getAllByRole('button')
       .map(button => button.textContent)
     expect(labels).toEqual(
-      NAVIGATION.flatMap(({ views }) => views.map(view => view.label))
+      navigation(false).flatMap(({ views }) => views.map(view => view.label))
+    )
+    // The views of the hosted portal stay out of a local console.
+    for (const label of ['Account', 'People', 'Integrations', 'AI credits']) {
+      expect(labels).not.toContain(label)
+    }
+  })
+
+  it('lists the views of the portal once the server says it is one', async () => {
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          overview: () =>
+            Promise.resolve({
+              repositories: [],
+              problems: [],
+              refreshIntervalSeconds: 0,
+            }),
+        })}
+      />
+    )
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(
+      await within(nav).findByRole('button', { name: 'People' })
+    ).toBeTruthy()
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map(button => button.textContent)
+    ).toEqual(
+      navigation(true).flatMap(({ views }) => views.map(view => view.label))
+    )
+  })
+
+  it('keeps the views of the portal out when the server fails to say what it is', async () => {
+    window.history.replaceState(null, '', '/people')
+    try {
+      render(
+        <App
+          source={memorySource(REPORTS)}
+          portal={fakePortal({
+            // A failure that is not transient: the console does not try again.
+            overview: () => Promise.reject(new AnswerError('Not found', 404)),
+          })}
+        />
+      )
+      // In doubt, the console stays local.
+      expect(
+        await screen.findByText(/This page belongs to the hosted portal\./)
+      ).toBeTruthy()
+      const nav = screen.getByRole('navigation', { name: 'Main' })
+      expect(within(nav).queryByRole('button', { name: 'People' })).toBeNull()
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('waits for the server before it shows a view of the portal', () => {
+    window.history.replaceState(null, '', '/people')
+    try {
+      render(
+        <App
+          source={memorySource(REPORTS)}
+          portal={fakePortal({ overview: () => new Promise(() => {}) })}
+        />
+      )
+      expect(screen.getByRole('status').textContent).toBe(
+        'Reading the console…'
+      )
+      expect(
+        screen.queryByText(/This page belongs to the hosted portal\./)
+      ).toBeNull()
+      const nav = screen.getByRole('navigation', { name: 'Main' })
+      for (const label of ['Account', 'People', 'Integrations', 'AI credits']) {
+        expect(within(nav).queryByRole('button', { name: label })).toBeNull()
+      }
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('says that a view of the portal belongs to the hosted portal', async () => {
+    window.history.replaceState(null, '', '/people')
+    const { user } = renderApp()
+    expect(
+      await screen.findByText(/This page belongs to the hosted portal\./)
+    ).toBeTruthy()
+    expect(screen.queryByText(/available in a later version/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Open Overview' }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Overview'
     )
   })
 
