@@ -1,4 +1,11 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import type { DriftReport } from '@compadr/format'
 import { decisionLabel, formatDate } from '../drift/signals.ts'
 import { Markdown } from '../features/markdown.tsx'
@@ -483,30 +490,34 @@ function ChangesSection({
       active = false
     }
   }, [drafting, baseReportId])
-  const groups = groupChanges(changes)
-  const draftCell = (change: BranchChange) =>
-    kept.state !== 'loading' && (
-      <DraftDecisionCell
-        key={change.commit}
-        source={drafting}
-        reportId={change.reportId}
-        branch={change.branch}
-        prepare={
-          reports.prepare === undefined
-            ? undefined
-            : () => reports.prepare!(change.reportId)
-        }
-        kept={
-          kept.state === 'error'
-            ? {
-                reportId: change.reportId,
-                state: 'error',
-                error: kept.message,
-              }
-            : kept.value?.get(change.reportId)
-        }
-      />
-    )
+  const groups = useMemo(() => groupChanges(changes), [changes])
+  // The tables keep their columns while the drafts stay the same.
+  const draftCell = useCallback(
+    (change: BranchChange) =>
+      kept.state !== 'loading' && (
+        <DraftDecisionCell
+          key={change.commit}
+          source={drafting}
+          reportId={change.reportId}
+          branch={change.branch}
+          prepare={
+            reports.prepare === undefined
+              ? undefined
+              : () => reports.prepare!(change.reportId)
+          }
+          kept={
+            kept.state === 'error'
+              ? {
+                  reportId: change.reportId,
+                  state: 'error',
+                  error: kept.message,
+                }
+              : kept.value?.get(change.reportId)
+          }
+        />
+      ),
+    [kept, drafting, reports]
+  )
   return (
     <section className="findings" aria-labelledby={headingId}>
       <h3 id={headingId} className="rules-title">
@@ -574,58 +585,63 @@ function BranchTable({
   /** The cell of the decision, for the branches that can get one drafted. */
   decision?: (change: BranchChange) => ReactNode
 }) {
-  const rows = [...changes].sort(byLastCommit)
+  const rows = useMemo(() => [...changes].sort(byLastCommit), [changes])
   // An older server gives no date: the column then stays out.
   const dated = changes.some(change => change.lastCommitAt !== undefined)
-  const columns: DataColumn<BranchChange>[] = [
-    {
-      id: 'branch',
-      header: 'Branch',
-      value: change => change.branch,
-      cell: change => (
-        <>
-          <code>{change.branch}</code>
-          <p className="signal-target muted">{shortCommit(change.commit)}</p>
-        </>
-      ),
-      sortable: false,
-      hideable: false,
-    },
-    ...(dated
-      ? [
-          {
-            id: 'lastCommit',
-            header: 'Last commit',
-            value: (change: BranchChange) => change.lastCommitAt ?? '',
-            cell: (change: BranchChange) => (
-              <span className="muted">
-                {change.lastCommitAt ? formatDate(change.lastCommitAt) : '–'}
-              </span>
-            ),
-            sortable: false,
-          },
-        ]
-      : []),
-    {
-      id: 'pullRequest',
-      header: 'Pull request',
-      value: change => change.pullRequest?.number ?? '',
-      cell: change => <PullRequestCell row={change} none="None" />,
-      sortable: false,
-    },
-    ...(decision
-      ? [
-          {
-            id: 'decision',
-            header: 'Decision',
-            value: () => '',
-            cell: (change: BranchChange) => decision(change),
-            sortable: false,
-            hideable: false,
-          },
-        ]
-      : []),
-  ]
+  // DataTable asks for a stable list of columns.
+  const columns = useMemo<DataColumn<BranchChange>[]>(
+    () => [
+      {
+        id: 'branch',
+        header: 'Branch',
+        value: change => change.branch,
+        cell: change => (
+          <>
+            <code>{change.branch}</code>
+            <p className="signal-target muted">{shortCommit(change.commit)}</p>
+          </>
+        ),
+        sortable: false,
+        hideable: false,
+      },
+      ...(dated
+        ? [
+            {
+              id: 'lastCommit',
+              header: 'Last commit',
+              value: (change: BranchChange) => change.lastCommitAt ?? '',
+              cell: (change: BranchChange) => (
+                <span className="muted">
+                  {change.lastCommitAt ? formatDate(change.lastCommitAt) : '–'}
+                </span>
+              ),
+              sortable: false,
+            },
+          ]
+        : []),
+      {
+        id: 'pullRequest',
+        header: 'Pull request',
+        value: change => change.pullRequest?.number ?? '',
+        cell: change => <PullRequestCell row={change} none="None" />,
+        sortable: false,
+      },
+      ...(decision
+        ? [
+            {
+              id: 'decision',
+              header: 'Decision',
+              value: () => '',
+              cell: (change: BranchChange) => decision(change),
+              sortable: false,
+              hideable: false,
+            },
+          ]
+        : []),
+    ],
+    [dated, decision]
+  )
+
   return (
     <DataTable
       label={label}

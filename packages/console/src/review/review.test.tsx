@@ -465,6 +465,45 @@ describe('ReviewsView', () => {
       expect(rows[0]!.textContent).toContain('Dec 8, 2026')
     })
 
+    it('keeps a hidden column hidden when the page renders again', async () => {
+      const dated: ReviewSource = {
+        list: () =>
+          Promise.resolve({
+            reviews: [],
+            changes: [
+              { ...change('fix-a'), lastCommitAt: '2026-12-01T10:00:00Z' },
+            ],
+          }),
+      }
+      const page = () => (
+        <ReviewsView
+          reviews={dated}
+          reports={reports}
+          baseReportId="app"
+          drafting={noDrafting}
+        />
+      )
+      const user = userEvent.setup()
+      const { rerender } = render(page())
+      const table = await screen.findByRole('table', {
+        name: 'Branches that change the code',
+      })
+      const section = table.closest('section')!
+      await user.click(within(section).getByText('Columns'))
+      await user.click(
+        within(section).getByRole('checkbox', { name: 'Last commit' })
+      )
+      expect(
+        within(table).queryByRole('columnheader', { name: 'Last commit' })
+      ).toBeNull()
+      rerender(page())
+      expect(
+        within(
+          screen.getByRole('table', { name: 'Branches that change the code' })
+        ).queryByRole('columnheader', { name: 'Last commit' })
+      ).toBeNull()
+    })
+
     it('keeps the columns of an older server, which gives no date', async () => {
       render(
         <ReviewsView
