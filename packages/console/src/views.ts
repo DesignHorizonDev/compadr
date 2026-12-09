@@ -31,7 +31,7 @@ export const VIEWS = [
   { id: 'feature-map', label: 'Feature map', group: 'Decisions' },
   { id: 'decisions', label: 'Decisions', group: 'Decisions', item: 'decision' },
   { id: 'reviews', label: 'Reviews', group: 'Decisions' },
-  { id: 'draft', label: 'Draft', group: 'Decisions' },
+  { id: 'draft', label: 'Draft changes', group: 'Decisions' },
   { id: 'drift', label: 'Drift', group: 'Code' },
   { id: 'links-to-repair', label: 'Links to repair', group: 'Code' },
   { id: 'files', label: 'Files', group: 'Code' },

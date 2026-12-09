@@ -266,6 +266,7 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       reportId={c.selectedId}
       portal={c.overview ? c.portal : undefined}
       me={c.me}
+      onOpenDrift={() => c.select('drift')}
     />
   )),
   files: content('report', (c, { report, reportId }) => (
