@@ -77,12 +77,19 @@ function headingNumbers(path: string, text: string): Set<string> | null {
   return numbers.size === 0 ? null : numbers
 }
 
+/**
+ * Whether a document holds a cited section. A subsection such as "6.1" also
+ * exists when section 6 has no numbered subheading: the number then names an
+ * item of a numbered list of section 6.
+ */
 function sectionExists(numbers: ReadonlySet<string>, section: string): boolean {
-  if (numbers.has(section)) return true
-  for (const number of numbers) {
-    if (number.startsWith(`${section}.`)) return true
-  }
-  return false
+  const below = (parent: string) =>
+    [...numbers].some(number => number.startsWith(`${parent}.`))
+  if (numbers.has(section) || below(section)) return true
+  const dot = section.lastIndexOf('.')
+  if (dot === -1) return false
+  const parent = section.slice(0, dot)
+  return numbers.has(parent) && !below(parent)
 }
 
 /** `path` without `./` and `..` segments, or null when it leaves the root. */

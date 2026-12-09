@@ -553,3 +553,44 @@ describe('citations', () => {
     ])
   })
 })
+
+describe('cited subsections', () => {
+  it('accepts a subsection of a section without numbered subheadings, and refuses one beside numbered subheadings', async () => {
+    const lists = createFixtureRepo([
+      {
+        date: '2026-03-02T09:00:00Z',
+        files: {
+          'docs/appendix-k.md': [
+            '# Appendix K: Search',
+            '',
+            'Status: Approved',
+            '',
+            '## 1. Scope',
+            '',
+            '1. The index must hold the names.',
+            '2. The index must hold the dates.',
+            '',
+            '## 2. Ranking',
+            '',
+            '### 2.1 Order',
+            '',
+            '## 3. Limits',
+            '',
+          ].join('\n'),
+          'src/search.ts':
+            '// Appendix K §1.2, Appendix K §2.1 and Appendix K §2.4.\nexport {}\n',
+        },
+      },
+    ])
+    try {
+      const inventory = await createInventory(lists.path, {
+        generatorVersion: '0.0.0',
+      })
+      expect(inventory.brokenCitations.map(b => b.cited)).toEqual([
+        'Appendix K §2.4',
+      ])
+    } finally {
+      lists.remove()
+    }
+  })
+})
