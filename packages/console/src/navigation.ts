@@ -1,14 +1,30 @@
 // The sidebar of the console: the views of VIEWS, grouped in the order of
 // VIEW_GROUPS.
 
-import { VIEW_GROUPS, VIEWS, viewEntry, type ViewId } from './views.ts'
+import {
+  VIEW_GROUPS,
+  VIEWS,
+  viewEntry,
+  type ViewEntry,
+  type ViewId,
+} from './views.ts'
 
 export type { ViewId } from './views.ts'
 
-export const NAVIGATION = VIEW_GROUPS.map(group => ({
-  group,
-  views: VIEWS.filter(view => view.group === group),
-}))
+const ENTRIES: readonly ViewEntry[] = VIEWS
+
+/**
+ * The groups of the sidebar and their views. Without a portal, the views of
+ * the portal stay out, and a group without a view too.
+ */
+export function navigation(portal: boolean) {
+  return VIEW_GROUPS.map(group => ({
+    group,
+    views: ENTRIES.filter(
+      view => view.group === group && (portal || view.portal !== true)
+    ) as { id: ViewId; label: string }[],
+  })).filter(({ views }) => views.length > 0)
+}
 
 export const DEFAULT_VIEW: ViewId = 'drift'
 

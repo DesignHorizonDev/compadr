@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
 import type { PlainSource } from './assist.ts'
-import { NAVIGATION } from './navigation.ts'
+import { navigation } from './navigation.ts'
 import { summarize, type ReportSource } from './reports.ts'
 import {
   makeCitedReport,
@@ -65,14 +65,58 @@ describe('console shell', () => {
     expect(logo.getAttribute('src')).toMatch(/logo-light.*\.svg$|^data:/)
   })
 
-  it('lists every view in the main navigation', () => {
+  it('lists the views of a local console in the main navigation', () => {
     renderApp()
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const labels = within(nav)
       .getAllByRole('button')
       .map(button => button.textContent)
     expect(labels).toEqual(
-      NAVIGATION.flatMap(({ views }) => views.map(view => view.label))
+      navigation(false).flatMap(({ views }) => views.map(view => view.label))
+    )
+    // The views of the hosted portal stay out of a local console.
+    for (const label of ['Account', 'People', 'Integrations', 'AI credits']) {
+      expect(labels).not.toContain(label)
+    }
+  })
+
+  it('lists the views of the portal once the server says it is one', async () => {
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          overview: () =>
+            Promise.resolve({
+              repositories: [],
+              problems: [],
+              refreshIntervalSeconds: 0,
+            }),
+        })}
+      />
+    )
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(
+      await within(nav).findByRole('button', { name: 'People' })
+    ).toBeTruthy()
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map(button => button.textContent)
+    ).toEqual(
+      navigation(true).flatMap(({ views }) => views.map(view => view.label))
+    )
+  })
+
+  it('says that a view of the portal belongs to the hosted portal', async () => {
+    window.history.replaceState(null, '', '/people')
+    const { user } = renderApp()
+    expect(
+      await screen.findByText(/This page belongs to the hosted portal\./)
+    ).toBeTruthy()
+    expect(screen.queryByText(/available in a later version/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Open Overview' }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Overview'
     )
   })
 
