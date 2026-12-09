@@ -41,7 +41,6 @@ function documentLine(document: InventoryDocument): string {
           : '')
     )
   }
-  if (document.excludedFromAssist) notes.push('excluded from assist')
   return `  ${document.path}${notes.length > 0 ? `  (${notes.join('; ')})` : ''}`
 }
 
