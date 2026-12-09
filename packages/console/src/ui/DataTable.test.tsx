@@ -235,7 +235,7 @@ describe('DataTable', () => {
     expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBeNull()
   })
 
-  it('names the cells of a stacked row, and marks the current row', () => {
+  it('names the roles and the cells of a stacked row, and marks the current row', () => {
     render(
       <DataTable
         label="Decisions"
@@ -248,12 +248,20 @@ describe('DataTable', () => {
     )
     const table = screen.getByRole('table', { name: 'Decisions' })
     expect(table.className).toBe('ui-table-grid ui-table-stack')
+    // The roles stay explicit, since a stacked row is shown as a block.
+    expect(table.getAttribute('role')).toBe('table')
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map(header => header.getAttribute('role'))
+    ).toEqual(['columnheader', 'columnheader', 'columnheader'])
     const rows = within(table).getAllByRole('row').slice(1)
     expect(
       within(rows[1]!)
         .getAllByRole('cell')
         .map(cell => cell.getAttribute('data-label'))
     ).toEqual([null, 'Title', 'Status'])
+    expect(rows.every(row => row.getAttribute('role') === 'row')).toBe(true)
     expect(rows.map(row => row.getAttribute('aria-current'))).toEqual([
       null,
       'true',

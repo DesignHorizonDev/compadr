@@ -537,7 +537,33 @@
 }
 
 @container (max-width: 560px) {
+  /* The header becomes a line of the sort buttons, above the rows. */
   .ui-table-stack thead {
+    display: block;
+  }
+
+  .ui-table-stack thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    align-items: baseline;
+    padding: 8px 12px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--compadr-border);
+  }
+
+  .ui-table-stack thead tr::before {
+    content: 'Sort by';
+    color: var(--compadr-text-muted);
+  }
+
+  .ui-table-stack th {
+    width: auto !important;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .ui-table-stack th:not(:has(.ui-table-sort, input)) {
     display: none;
   }
 

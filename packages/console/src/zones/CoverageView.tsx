@@ -28,7 +28,7 @@ const TABS: { tab: CoverageTab; label: string; detail: string }[] = [
   {
     tab: 'uncovered',
     label: 'Without decision',
-    detail: 'Where the decisions say nothing yet',
+    detail: 'Code that no decision covers yet',
   },
   { tab: 'all', label: 'All zones', detail: 'Every folder of code' },
 ]
@@ -110,7 +110,7 @@ export function CoverageView({
             pageSize={PAGE_SIZE}
             stack
             empty="No zone in this list."
-            foot="A zone without decision is not a problem: it shows where the decisions say nothing yet. Open a zone to see its decisions and its files."
+            foot="A zone without decision is not a problem: it marks code that no decision covers yet. Open a zone to see its decisions and its files."
           />
         </Card>
       </div>
