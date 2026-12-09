@@ -339,7 +339,13 @@ export function repositoryReports(
         for (const [id, known] of branchFound) {
           if (known.repository === repository) branchFound.delete(id)
         }
-        for (const { branch, from, proposed, changesCode } of branches) {
+        for (const {
+          branch,
+          from,
+          proposed,
+          changesCode,
+          lastCommitAt,
+        } of branches) {
           const pr = pullRequests.find(p => p.branch === branch.name)
           const reportId = branchReportId(repository, branch.ref, branch.name)
           branchFound.set(reportId, {
@@ -354,6 +360,7 @@ export function repositoryReports(
             baseReportId: repository.id,
             branch: branch.name,
             commit: branch.commit,
+            lastCommitAt,
             pullRequest:
               pr === undefined
                 ? null
