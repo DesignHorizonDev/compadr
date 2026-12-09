@@ -10,7 +10,7 @@ import {
 import { decisionLabel } from './drift/signals.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
 import { localView, portalView } from './views.ts'
-import { ServedViewsContext } from './served-views.ts'
+import { ServedViewsContext, servedView } from './served-views.ts'
 import {
   draftingCalling,
   plainCalling,
@@ -483,10 +483,14 @@ export function App({
         ? 'pending'
         : 'local'
   // A portal refuses the address of a view of the local console as it
-  // refuses an address that names no page, and offers its overview.
+  // refuses an address that names no page, and offers its overview. A
+  // server refuses the address of a view that it does not serve the same way.
+  const served = (id: ViewId) => servedView(id, optionalViews)
   const refused =
     unknown ??
-    (hosting === 'portal' && localView(view) ? `/${view}` : undefined)
+    ((hosting === 'portal' && localView(view)) || !served(view)
+      ? `/${view}`
+      : undefined)
   const fallback: ViewId = unknown === undefined ? 'overview' : view
 
   const context: ViewContext = {
@@ -552,7 +556,7 @@ export function App({
                 ))}
               </select>
               <nav aria-label="Main">
-                {navigation(hosting === 'portal').map(
+                {navigation(hosting === 'portal', served).map(
                   ({ group, views, links }) => (
                     <div key={group} className="nav-group">
                       <h2 className="nav-group-title">{group}</h2>

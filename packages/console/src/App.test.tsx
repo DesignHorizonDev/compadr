@@ -466,6 +466,55 @@ describe('reports', () => {
     expect(screen.queryByText(/COMPADR_REPORTS_DIR/)).toBeNull()
   })
 
+  describe('the optional views that the server serves', () => {
+    const served = (optionalViews?: string[]) => ({
+      read: () =>
+        Promise.resolve({
+          version: 1 as const,
+          mode: 'local' as const,
+          role: null,
+          actions: [],
+          commands: [],
+          maxCost: {},
+          ...(optionalViews === undefined ? {} : { optionalViews }),
+        }),
+    })
+    const documentsEntry = () =>
+      within(screen.getByRole('navigation', { name: 'Main' })).queryByRole(
+        'button',
+        { name: 'Documents' }
+      )
+
+    it('shows Documents when the capabilities name no optional view', async () => {
+      const read = vi.fn(served().read)
+      render(<App source={memorySource(REPORTS)} capabilities={{ read }} />)
+      await vi.waitFor(() => expect(read).toHaveBeenCalled())
+      expect(documentsEntry()).not.toBeNull()
+    })
+
+    it('shows Documents when the capabilities name it', async () => {
+      const read = vi.fn(served(['documents']).read)
+      render(<App source={memorySource(REPORTS)} capabilities={{ read }} />)
+      await vi.waitFor(() => expect(read).toHaveBeenCalled())
+      expect(documentsEntry()).not.toBeNull()
+    })
+
+    it('leaves Documents out, and answers its address as a page it does not have, when the capabilities do not name it', async () => {
+      window.history.pushState({}, '', '/documents')
+      try {
+        render(<App source={memorySource(REPORTS)} capabilities={served([])} />)
+        await screen.findByRole('heading', {
+          level: 1,
+          name: 'Page not found',
+        })
+        expect(screen.getByRole('alert').textContent).toContain('/documents')
+        expect(documentsEntry()).toBeNull()
+      } finally {
+        window.history.pushState({}, '', '/')
+      }
+    })
+  })
+
   it('shows every local command when the server has no capabilities', async () => {
     const { container } = render(
       <App
