@@ -541,29 +541,48 @@ export function App({
                 ))}
               </select>
               <nav aria-label="Main">
-                {navigation(hosting === 'portal').map(({ group, views }) => (
-                  <div key={group} className="nav-group">
-                    <h2 className="nav-group-title">{group}</h2>
-                    <ul>
-                      {views.map(item => (
-                        <li key={item.id}>
-                          <button
-                            type="button"
-                            className="nav-item"
-                            aria-current={
-                              unknown === undefined && item.id === view
-                                ? 'page'
-                                : undefined
-                            }
-                            onClick={() => selectView(item.id)}
-                          >
-                            {item.label}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
+                {navigation(hosting === 'portal').map(
+                  ({ group, views, links }) => (
+                    <div key={group} className="nav-group">
+                      <h2 className="nav-group-title">{group}</h2>
+                      <ul>
+                        {views.map(item => (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              className="nav-item"
+                              aria-current={
+                                unknown === undefined && item.id === view
+                                  ? 'page'
+                                  : undefined
+                              }
+                              onClick={() => selectView(item.id)}
+                            >
+                              {item.label}
+                            </button>
+                          </li>
+                        ))}
+                        {links.map(link => (
+                          <li key={link.href}>
+                            <a
+                              className="nav-item nav-link"
+                              href={link.href}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {link.label}
+                              <span aria-hidden="true"> ↗</span>
+                              <span className="visually-hidden">
+                                {' '}
+                                (opens in a new tab)
+                              </span>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )
+                )}
               </nav>
               {me && (
                 <AccountSummary

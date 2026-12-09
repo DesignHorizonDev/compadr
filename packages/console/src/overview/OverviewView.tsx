@@ -5,7 +5,12 @@ import { UnservedNote } from './UnservedNote.tsx'
 import type { NextStepList } from '@compadr/format'
 import { Introduction } from './Introduction.tsx'
 import { DriftByDecision } from './DriftByDecision.tsx'
-import type { StepAction, StepText } from './next-step-text.ts'
+import {
+  proposedInDraft,
+  type DraftAcceptance,
+  type StepAction,
+  type StepText,
+} from './next-step-text.ts'
 import { useAcceptedInDraft } from '../decisions/DecisionsView.tsx'
 import type { ReportSource } from '../reports.ts'
 import {
@@ -13,6 +18,7 @@ import {
   firstStep,
   NextStepsSection,
   useRepositorySteps,
+  type StepsState,
 } from './NextStepsSection.tsx'
 import { Button, Card } from '../ui/index.ts'
 import { formatDate } from '../drift/signals.ts'
@@ -134,6 +140,10 @@ export function OverviewView({
             key={r.reportId}
             repository={r}
             next={firstStep(steps[r.reportId], draftOf(accepted, r.reportId))}
+            inDraft={acceptedOnCard(
+              steps[r.reportId],
+              draftOf(accepted, r.reportId)
+            )}
             onOpen={() => onOpenRepository(r.reportId)}
             onStep={action => openStep(r.reportId, action)}
           />
@@ -219,14 +229,53 @@ function StateBar({ parts }: { parts: BarPart[] }) {
   )
 }
 
+/**
+ * The draft of a repository and how many of its proposed decisions the
+ * draft accepts, or undefined when it accepts none.
+ */
+function acceptedOnCard(
+  state: StepsState | undefined,
+  draft: DraftAcceptance | undefined
+): { name: string; count: number } | undefined {
+  if (draft === undefined || state?.state !== 'ready' || state.list === null) {
+    return undefined
+  }
+  const count = proposedInDraft(state.list, draft)
+  return count === 0 ? undefined : { name: draft.name, count }
+}
+
+/** The line of a card that says which proposed decisions the draft accepts. */
+function DraftLine({
+  name,
+  count,
+  proposed,
+}: {
+  name: string
+  count: number
+  proposed: number
+}) {
+  const accepts =
+    proposed === 1 && count === 1 ? 'accepts it' : `accepts ${count} of them`
+  return (
+    <p className="repository-draft muted">
+      The draft <code>{name}</code> {accepts}.{' '}
+      {count === 1 ? 'It stays' : 'They stay'} proposed until a person publishes
+      the draft.
+    </p>
+  )
+}
+
 function RepositoryCard({
   repository: r,
   next,
+  inDraft,
   onOpen,
   onStep,
 }: {
   repository: RepositoryOverview
   next: StepText | undefined
+  /** The draft that accepts some of the proposed decisions, if any. */
+  inDraft?: { name: string; count: number }
   onOpen: () => void
   onStep: (action: StepAction) => void
 }) {
@@ -268,6 +317,13 @@ function RepositoryCard({
           zones covered
         </div>
       </div>
+      {inDraft && (
+        <DraftLine
+          name={inDraft.name}
+          count={inDraft.count}
+          proposed={r.decisions.proposed}
+        />
+      )}
       {next?.action && (
         <div className="repository-next">
           <span>Next: {next.text}</span>

@@ -20,6 +20,7 @@ import { reviewPage, type OverlapReason } from './overlaps.ts'
 import { safeHref } from '../links.ts'
 import { placeAddress, readPlace } from '../place.ts'
 import {
+  ActionBanner,
   DataTable,
   LocalCommand,
   useLocalCommand,
@@ -120,7 +121,8 @@ export function ReviewsView({
   const unreadable = [...mine, ...changes].some(
     row => row.pullRequestUnreadable === true
   )
-  const onReference = (
+  // What the page says first about the reference and the pull requests.
+  const behindNote = (
     <>
       {behind && <BehindNote base={behind} />}
       {unreadable && (
@@ -129,12 +131,15 @@ export function ReviewsView({
           branch shows the pull request of the previous reading, if any.
         </p>
       )}
-      <ProposedOnReference reports={reports} baseReportId={baseReportId} />
     </>
+  )
+  const onReference = (
+    <ProposedOnReference reports={reports} baseReportId={baseReportId} />
   )
   if (mine.length === 0) {
     return (
       <>
+        {behindNote}
         <p className="content-note">
           No branch adds or changes a decision with the status “proposed”.
         </p>
@@ -149,6 +154,7 @@ export function ReviewsView({
     setOpen({ review, number })
   return (
     <>
+      {behindNote}
       {onReference}
       {people.length > 0 && (
         <ProposedTable
@@ -190,14 +196,30 @@ function BehindNote({ base }: { base: ReviewBase }) {
       ? '1 commit'
       : `${base.behind.toLocaleString('en-US')} commits`
   return (
-    <p className="content-note review-behind" role="status">
-      <code>{base.upstream}</code> has {commits} that the console does not read:
-      the console reads <code>{base.ref}</code>, which is behind it. The
-      branches below are compared with <code>{base.ref}</code>, so they can show
-      changes that <code>{base.upstream}</code> already holds. Once{' '}
-      <code>{base.ref}</code> holds these commits, the list compares the
-      branches with its new commit.
-    </p>
+    // A screen reader hears the banner when it appears after the list.
+    <div role="status">
+      <ActionBanner
+        tone="review"
+        title={
+          <>
+            <code>{base.ref}</code> is {commits} behind{' '}
+            <code>{base.upstream}</code>
+          </>
+        }
+        fine={
+          <>
+            The console reads <code>{base.ref}</code> and runs no git command.
+            The list compares the branches again once <code>{base.ref}</code>{' '}
+            holds these commits.
+          </>
+        }
+      >
+        <p>
+          The branches below are compared with <code>{base.ref}</code>. They can
+          show changes that <code>{base.upstream}</code> already holds.
+        </p>
+      </ActionBanner>
+    </div>
   )
 }
 

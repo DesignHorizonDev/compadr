@@ -113,16 +113,30 @@ describe('the draft in the console', () => {
       },
     ])
 
-    await user.click(screen.getByRole('button', { name: 'Draft' }))
-    const commits = within(
-      screen.getByRole('list', { name: 'Commits of the draft' })
-    ).getAllByRole('listitem')
-    expect(commits.map(item => item.textContent)).toEqual([
-      '11111111 docs(adr): mark a reference as checked · Ann',
-      '22222222 docs(adr): mark a reference as checked · Ann',
-    ])
+    await user.click(screen.getByRole('button', { name: 'Draft changes' }))
     expect(
-      screen.getByText('compadr draft publish /work/shop console --open-pr')
+      screen.getByRole('region', {
+        name: 'Publish 2 corrections as one pull request',
+      })
+    ).toBeTruthy()
+    const commits = within(
+      screen.getByRole('table', { name: 'Commits of the draft' })
+    )
+      .getAllByRole('row')
+      .slice(1)
+    expect(commits.map(row => row.textContent)).toEqual([
+      '11111111docs(adr): mark a reference as checkedAnn',
+      '22222222docs(adr): mark a reference as checkedAnn',
+    ])
+    // The main action leads to the publication, in its own card.
+    expect(
+      screen.getByRole('button', { name: 'Publish the draft' })
+    ).toBeTruthy()
+    const publish = screen.getByRole('region', { name: 'Publish' })
+    expect(
+      within(publish).getByText(
+        'compadr draft publish /work/shop console --open-pr'
+      )
     ).toBeTruthy()
     await user.click(
       screen.getByRole('button', { name: 'Show the report of the draft' })
@@ -156,8 +170,30 @@ describe('the draft in the console', () => {
     )
     expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBe(null)
     expect(screen.getByText(/compadr mark-checked/)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Draft' }))
+    await user.click(screen.getByRole('button', { name: 'Draft changes' }))
     expect(screen.getByText(/This console keeps no draft/)).toBeTruthy()
+  })
+})
+
+describe('an empty draft', () => {
+  it('says that the draft holds no correction, and opens Drift', async () => {
+    const user = userEvent.setup()
+    const server = memoryServer()
+    render(<App source={server.source} drafts={server.drafts} />)
+    await user.click(
+      await screen.findByRole('button', { name: 'Draft changes' })
+    )
+    const corrections = await screen.findByRole('region', {
+      name: 'Corrections',
+    })
+    expect(within(corrections).getByText('No correction yet')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Publish' })).toBeNull()
+    await user.click(
+      within(corrections).getByRole('button', { name: 'Open Drift' })
+    )
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Drift' })
+    ).toBeTruthy()
   })
 })
 
@@ -197,16 +233,20 @@ describe('the drafts of a repository', () => {
       },
     }
     render(<App source={server.source} drafts={drafts} />)
-    await user.click(await screen.findByRole('button', { name: 'Draft' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Draft changes' })
+    )
     const others = within(
       await screen.findByRole('list', {
         name: 'Other drafts of the repository',
       })
     )
     expect(others.getByRole('listitem').textContent).toBe(
-      'release · 1 commit by Bob, Ann'
+      'release · 1 commit by Bob, AnnUse'
     )
-    await user.click(others.getByRole('button', { name: 'release' }))
+    await user.click(
+      others.getByRole('button', { name: 'Use the draft release' })
+    )
     expect(
       await screen.findByText(
         (_, element) =>
