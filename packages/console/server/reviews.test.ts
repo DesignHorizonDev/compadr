@@ -7,6 +7,8 @@ import {
   ghCommandEnvironment,
   listOpenPullRequests,
   openPullRequests,
+  pullRequestReader,
+  type PullRequestListing,
 } from './pull-requests.ts'
 import { ReportCache } from '@compadr/mcp'
 import { repositoryReports } from './repository-reports.ts'
@@ -227,6 +229,60 @@ describe('the reviews of the console server', () => {
     expect(repositories).toEqual([review.baseReportId])
   })
 
+  it('marks the branches when gh fails, and keeps the previous pull requests', async () => {
+    const listed = {
+      number: 12,
+      title: 'Reply-to of team mails',
+      url: 'https://github.com/o/r/pull/12',
+      draft: false,
+      branch: 'feat/reply-to',
+    }
+    const answers: PullRequestListing[] = [
+      { ok: false, problem: 'gh could not list the open pull requests' },
+      { ok: true, pullRequests: [listed] },
+      { ok: false, problem: 'gh could not list the open pull requests' },
+      { ok: true, pullRequests: [] },
+    ]
+    const reports = repositoryReports(
+      [{ repository: fixture.path, ref: 'main', generatorVersion: '0.0.0' }],
+      { pullRequests: () => Promise.resolve(answers.shift()!) }
+    )
+    const rows = async () => {
+      const { reviews, changes, problems } = await reports.reviews()
+      return { rows: [...reviews, ...changes], problems }
+    }
+
+    // A first failure has no previous reading: no pull request.
+    const first = await rows()
+    // The reader of the pull requests writes the reason, not the list.
+    expect(first.problems).toEqual([])
+    expect(first.rows.length).toBeGreaterThan(0)
+    for (const row of first.rows) {
+      expect(row.pullRequest).toBeNull()
+      expect(row.pullRequestUnreadable).toBe(true)
+    }
+
+    // A reading that succeeds leaves the field out.
+    const read = await rows()
+    expect(read.problems).toEqual([])
+    for (const row of read.rows) {
+      expect(row.pullRequestUnreadable).toBeUndefined()
+    }
+
+    // A later failure keeps the pull request of the previous reading.
+    const again = await rows()
+    const reply = again.rows.find(row => row.branch === 'feat/reply-to')!
+    expect(reply.pullRequest?.number).toBe(12)
+    expect(reply.pullRequestUnreadable).toBe(true)
+
+    // A reading with no pull request replaces the previous list.
+    const empty = await rows()
+    for (const row of empty.rows) {
+      expect(row.pullRequest).toBeNull()
+      expect(row.pullRequestUnreadable).toBeUndefined()
+    }
+  })
+
   it('finds the report of a branch before the list of reviews', async () => {
     const first = repositoryReports([
       { repository: fixture.path, ref: 'main', generatorVersion: '0.0.0' },
@@ -374,6 +430,94 @@ describe('listOpenPullRequests', () => {
       Promise.resolve('not json')
     )
     expect(unreadable.ok).toBe(false)
+  })
+
+  it('writes the reason of a failure once, until it changes or a reading succeeds', async () => {
+    const answers: (() => Promise<string>)[] = [
+      () => Promise.reject(new Error('HTTP 401: Bad credentials')),
+      () => Promise.reject(new Error('HTTP 401: Bad credentials')),
+      () => Promise.reject(new Error('gh: command not found')),
+      () => Promise.resolve('[]'),
+      () => Promise.reject(new Error('HTTP 401: Bad credentials')),
+    ]
+    const warned: string[] = []
+    const read = pullRequestReader(
+      message => warned.push(message),
+      () => answers.shift()!()
+    )
+    const listings = []
+    for (let i = 0; i < 5; i++) listings.push(await read('/repo'))
+    expect(listings.map(listing => listing.ok)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ])
+    expect(warned).toEqual([
+      '/repo: gh pr list failed: HTTP 401: Bad credentials',
+      '/repo: gh pr list failed: gh: command not found',
+      '/repo: gh pr list failed: HTTP 401: Bad credentials',
+    ])
+    // Each repository keeps its own reason.
+    answers.push(() => Promise.reject(new Error('HTTP 401: Bad credentials')))
+    await read('/other')
+    expect(warned).toHaveLength(4)
+  })
+
+  it('reads no pull request, without a failure, in a repository without a GitHub remote', async () => {
+    // execFile rejects with the standard error of gh on the error.
+    const ghFails = (stderr: string) => () =>
+      Promise.reject(
+        Object.assign(new Error('Command failed: gh pr list'), { stderr })
+      )
+    for (const stderr of [
+      'none of the git remotes configured for this repository point to a known GitHub host. To tell gh about a new GitHub host, please use `gh auth login`\n',
+      'no git remotes found\n',
+    ]) {
+      const warned: string[] = []
+      expect(
+        await listOpenPullRequests('/repo', ghFails(stderr), message =>
+          warned.push(message)
+        )
+      ).toEqual({ ok: true, pullRequests: [] })
+      expect(warned).toEqual([])
+    }
+    // Another failure of gh, such as a sign-in that expired, stays one.
+    expect(
+      (
+        await listOpenPullRequests(
+          '/repo',
+          ghFails(
+            'HTTP 401: Bad credentials (https://api.github.com/graphql)\n'
+          )
+        )
+      ).ok
+    ).toBe(false)
+  })
+
+  it('leaves the branches of a repository without a GitHub remote unmarked', async () => {
+    const reports = repositoryReports(
+      [{ repository: fixture.path, ref: 'main', generatorVersion: '0.0.0' }],
+      {
+        pullRequests: repository =>
+          listOpenPullRequests(repository, () =>
+            Promise.reject(
+              Object.assign(new Error('Command failed: gh pr list'), {
+                stderr: 'no git remotes found\n',
+              })
+            )
+          ),
+      }
+    )
+    const { reviews, changes, problems } = await reports.reviews()
+    expect(problems).toEqual([])
+    const rows = [...reviews, ...changes]
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      expect(row.pullRequest).toBeNull()
+      expect(row.pullRequestUnreadable).toBeUndefined()
+    }
   })
 })
 

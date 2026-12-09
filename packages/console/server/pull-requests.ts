@@ -52,7 +52,25 @@ export type PullRequestListing =
   { ok: true; pullRequests: OpenPullRequest[] } | { ok: false; problem: string }
 
 /**
- * Lists the open pull requests, and says when gh fails. The problem is a
+ * What gh prints when no remote of the repository is on a GitHub host that
+ * it knows. Such a repository has no pull request to read.
+ */
+const NO_GITHUB_REMOTE = [
+  'none of the git remotes configured for this repository point to a known GitHub host',
+  'no git remotes found',
+] as const
+
+/** Whether gh failed because the repository has no GitHub remote. */
+export function noGitHubRemote(error: unknown): boolean {
+  const stderr = (error as { stderr?: unknown } | null)?.stderr
+  const text = `${typeof stderr === 'string' ? stderr : ''}\n${message(error)}`
+  return NO_GITHUB_REMOTE.some(sentence => text.includes(sentence))
+}
+
+/**
+ * Lists the open pull requests, and says when gh fails. A repository without
+ * a GitHub remote has none: gh then fails, but the list is empty, not
+ * unread. The problem is a
  * stable text that a page can show. The error itself, which can hold local
  * paths and the output of gh, goes to `warn` only.
  */
@@ -74,6 +92,7 @@ export async function listOpenPullRequests(
       'number,title,url,isDraft,headRefName',
     ])
   } catch (error) {
+    if (noGitHubRemote(error)) return { ok: true, pullRequests: [] }
     warn(`gh pr list failed: ${message(error)}`)
     return { ok: false, problem: 'gh could not list the open pull requests' }
   }
@@ -106,4 +125,33 @@ export async function openPullRequests(
 ): Promise<OpenPullRequest[]> {
   const listing = await listOpenPullRequests(repository, run)
   return listing.ok ? listing.pullRequests : []
+}
+
+/**
+ * Reads the open pull requests of a repository, and writes the reason of a
+ * failure of gh with `warn`. Each page of the reviews reads them again: the
+ * same reason is written once, until a reading succeeds or the reason
+ * changes.
+ */
+export function pullRequestReader(
+  warn: (message: string) => void,
+  run: GhRunner = runGh
+): (repository: string) => Promise<PullRequestListing> {
+  const lastReason = new Map<string, string>()
+  return async repository => {
+    const reasons: string[] = []
+    const listing = await listOpenPullRequests(repository, run, reason =>
+      reasons.push(reason)
+    )
+    if (listing.ok) {
+      lastReason.delete(repository)
+      return listing
+    }
+    const reason = reasons.join('; ') || listing.problem
+    if (lastReason.get(repository) !== reason) {
+      lastReason.set(repository, reason)
+      warn(`${repository}: ${reason}`)
+    }
+    return listing
+  }
 }
