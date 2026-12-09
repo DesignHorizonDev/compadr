@@ -51,3 +51,42 @@
   border: 1px solid var(--compadr-border);
   border-radius: var(--compadr-radius-md);
 }
+
+/* The page of the draft: a banner and cards, one under the other. */
+.draft-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.draft-page .ui-card-body > p:first-child {
+  margin-top: 0;
+}
+
+.draft-others {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draft-others li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-top: 1px solid var(--compadr-border-subtle);
+}
+
+.draft-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.draft-publish {
+  scroll-margin-top: 16px;
+}

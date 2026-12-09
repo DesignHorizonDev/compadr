@@ -31,7 +31,7 @@ export const VIEWS = [
   { id: 'feature-map', label: 'Feature map', group: 'Decisions' },
   { id: 'decisions', label: 'Decisions', group: 'Decisions', item: 'decision' },
   { id: 'reviews', label: 'Reviews', group: 'Decisions' },
-  { id: 'draft', label: 'Draft', group: 'Decisions' },
+  { id: 'draft', label: 'Draft changes', group: 'Decisions' },
   { id: 'drift', label: 'Drift', group: 'Code' },
   { id: 'links-to-repair', label: 'Links to repair', group: 'Code' },
   { id: 'files', label: 'Files', group: 'Code' },
@@ -51,8 +51,23 @@ export const VIEWS = [
     aliases: ['ai-credits'],
     portal: true,
   },
-  { id: 'mcp', label: 'MCP & agents', group: 'Settings' },
 ] as const satisfies readonly ViewEntry[]
+
+/** A link of the sidebar to a page outside the console, such as a guide. */
+export interface NavLink {
+  label: string
+  group: ViewGroup
+  href: string
+}
+
+/** The guide of the MCP server, which connects coding agents to Compadr. */
+export const MCP_GUIDE =
+  'https://github.com/DesignHorizonDev/compadr/blob/main/docs/reference.md#mcp-server-for-coding-agents'
+
+/** The links of the sidebar, after the views of their group. */
+export const NAV_LINKS: readonly NavLink[] = [
+  { label: 'MCP & agents', group: 'Settings', href: MCP_GUIDE },
+]
 
 export type ViewId = (typeof VIEWS)[number]['id']
 

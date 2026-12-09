@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
 import type { PlainSource } from './assist.ts'
 import { navigation } from './navigation.ts'
+import { MCP_GUIDE } from './views.ts'
 import { summarize, type ReportSource } from './reports.ts'
 import {
   makeCitedReport,
@@ -84,6 +85,15 @@ describe('console shell', () => {
     for (const label of ['Account', 'People', 'Integrations', 'AI credits']) {
       expect(labels).not.toContain(label)
     }
+  })
+
+  it('links the sidebar to the guide of the MCP server, in a new tab', () => {
+    renderApp()
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const link = within(nav).getByRole('link', { name: /^MCP & agents/ })
+    expect(link.getAttribute('href')).toBe(MCP_GUIDE)
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.textContent).toBe('MCP & agents ↗ (opens in a new tab)')
   })
 
   it('lists the views of the portal once the server says it is one', async () => {
