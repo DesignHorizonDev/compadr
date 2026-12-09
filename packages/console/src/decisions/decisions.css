@@ -217,6 +217,27 @@
   color: var(--compadr-text-secondary);
 }
 
+.decision-tally-detail {
+  font-size: 12px;
+  color: var(--compadr-text-muted);
+}
+
+.decision-list-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.proposed-applied-title,
+.proposed-applied-detail {
+  margin: 0;
+}
+
+.proposed-applied-detail {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+
 .proposed-applied .ui-card {
   border-left: 3px solid var(--compadr-state-order);
 }

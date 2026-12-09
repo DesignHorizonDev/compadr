@@ -21,6 +21,8 @@ import { DecisionsView } from './DecisionsView.tsx'
 
 afterEach(cleanup)
 
+const SEARCH = 'Search in numbers, titles, features and the text of the records'
+
 /** The cell "Last check" of the code link that cites a target. */
 function lastCheck(target: string): string | null {
   const row = within(screen.getByRole('table', { name: 'Code links' }))
@@ -137,10 +139,14 @@ describe('DecisionsView', () => {
     )
     expect(applied.getAllByRole('listitem')).toHaveLength(1)
     expect(
-      applied.getByText('· cited by 1 file of the code · proposed 2026-10-29')
+      applied.getByText(
+        /^Cited by 1 code file · proposed on Oct 29, 2026 · \d+ days? ago$/
+      )
     ).toBeTruthy()
 
-    await user.click(applied.getByRole('button', { name: 'Review ADR-0037' }))
+    await user.click(
+      applied.getByRole('button', { name: 'Open the decision ADR-0037' })
+    )
     const page = within(screen.getByRole('article', { name: 'ADR-0037' }))
     expect(
       page.getByText(
@@ -493,14 +499,158 @@ describe('DecisionsView', () => {
     ])
   })
 
+  it('finds the decisions whose whole file holds the search, as the server says', async () => {
+    const user = userEvent.setup()
+    const asked: string[] = []
+    const source = {
+      searchDecisions: (_id: string, text: string) => {
+        asked.push(text)
+        // The server finds the word in the file of ADR-0027 only.
+        return Promise.resolve(text === 'zebra' ? [27] : [])
+      },
+    } as unknown as ReportSource
+    render(
+      <DecisionsView
+        report={makeCitedReport()}
+        selected={undefined}
+        onSelect={() => {}}
+        searchOf={{ source, id: 'shop' }}
+      />
+    )
+    const table = () => within(screen.getByRole('table', { name: 'Decisions' }))
+    expect(screen.getByText('5 of 5 decisions')).toBeTruthy()
+    await user.type(screen.getByRole('searchbox', { name: SEARCH }), 'zebra')
+    // The text of the report does not hold the word: the page waits for the
+    // server, then shows the decision that it found.
+    expect(await screen.findByText('1 of 5 decisions')).toBeTruthy()
+    expect(table().getByText('Storage')).toBeTruthy()
+    expect(asked).toEqual(['zebra'])
+  })
+
+  it('keeps its own search when the server does not search the files', async () => {
+    const user = userEvent.setup()
+    const source = {
+      searchDecisions: () => Promise.resolve(null),
+    } as unknown as ReportSource
+    render(
+      <DecisionsView
+        report={makeCitedReport()}
+        selected={undefined}
+        onSelect={() => {}}
+        searchOf={{ source, id: 'shop' }}
+      />
+    )
+    await user.type(screen.getByRole('searchbox', { name: SEARCH }), 'payment')
+    expect(screen.getByText('1 of 5 decisions')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('filters the list by status, state and feature', async () => {
+    const user = userEvent.setup()
+    render(<Controlled report={makeCitedReport()} />)
+    const rows = () =>
+      within(screen.getByRole('table', { name: 'Decisions' })).getAllByRole(
+        'row'
+      )
+    await user.selectOptions(screen.getByLabelText('Filter by state'), 'Broken')
+    expect(screen.getByText('4 of 5 decisions')).toBeTruthy()
+    await user.selectOptions(screen.getByLabelText('Filter by state'), '')
+    await user.selectOptions(
+      screen.getByLabelText('Filter by status'),
+      'Superseded'
+    )
+    expect(rows()).toHaveLength(1 + 1)
+    await user.selectOptions(screen.getByLabelText('Filter by status'), '')
+    // This report groups no decision in a feature.
+    const feature =
+      screen.getByLabelText<HTMLSelectElement>('Filter by feature')
+    expect([...feature.options].map(option => option.text)).toEqual([
+      'Any feature',
+      'None',
+    ])
+  })
+
+  it('names the date of the report, or the last check that the portal gives', () => {
+    const report = makeCitedReport()
+    const { rerender } = render(
+      <DecisionsView report={report} selected={undefined} onSelect={() => {}} />
+    )
+    expect(screen.getByText('Report of Nov 2, 2026')).toBeTruthy()
+    rerender(
+      <DecisionsView
+        report={report}
+        selected={undefined}
+        onSelect={() => {}}
+        checkedAt="2026-12-08T10:00:00Z"
+      />
+    )
+    expect(screen.getByText('Checked Dec 8, 2026')).toBeTruthy()
+  })
+
+  it('leaves out of Proposed but applied a decision that the draft accepts', async () => {
+    const cited = makeCitedReport()
+    const report: DriftReport = {
+      ...cited,
+      decisions: cited.decisions.map(d =>
+        d.number === 37 ? { ...d, status: 'proposed', date: '2026-10-29' } : d
+      ),
+    }
+    const accepted: DriftReport = {
+      ...report,
+      decisions: report.decisions.map(d =>
+        d.number === 37 ? { ...d, status: 'accepted' } : d
+      ),
+    }
+    const reject = () => Promise.reject(new Error('not in this test'))
+    render(
+      <DraftContext.Provider
+        value={{
+          draft: {
+            name: 'console',
+            repository: '/repo',
+            baseReportId: 'shop',
+            reportId: 'shop--draft.1',
+            base: 'c'.repeat(40),
+            baseBranch: 'main',
+            commits: [],
+            drafts: [],
+          },
+          check: reject,
+          anchor: reject,
+          init: reject,
+          accept: reject,
+          validateRules: reject,
+          actions: new Set(['accepts'] as const),
+          showReport: () => {},
+          selectDraft: () => {},
+        }}
+      >
+        <DecisionsView
+          report={report}
+          selected={undefined}
+          onSelect={() => {}}
+          draftReports={{ get: () => Promise.resolve(accepted) }}
+        />
+      </DraftContext.Provider>
+    )
+    const card = await screen.findByRole('region', {
+      name: 'Proposed but applied 0',
+    })
+    expect(within(card).queryByRole('listitem')).toBeNull()
+    // The card of the proposed decisions counts as the list does.
+    expect(screen.getByRole('button', { name: /^Proposed/ }).textContent).toBe(
+      'Proposed 1 0 already applied by the code\u00a0· 1 accepted in the draft'
+    )
+    expect(card.textContent).toContain(
+      'The draft console accepts 1 more decision of this list.'
+    )
+  })
+
   it('searches the decisions and opens one with its links', async () => {
     const user = userEvent.setup()
     render(<Controlled report={makeCitedReport()} />)
     expect(screen.getAllByRole('row')).toHaveLength(1 + 5)
-    await user.type(
-      screen.getByRole('searchbox', { name: 'Search the decisions' }),
-      'payment'
-    )
+    await user.type(screen.getByRole('searchbox', { name: SEARCH }), 'payment')
     expect(screen.getAllByRole('row')).toHaveLength(1 + 1)
 
     await user.click(screen.getByRole('button', { name: /Payment provider/ }))
@@ -980,7 +1130,7 @@ describe('DecisionsView', () => {
     await user.click(cards.getByRole('button', { name: /Proposed/ }))
     expect(screen.getByText('No decision is proposed.')).toBeTruthy()
     await user.click(cards.getByRole('button', { name: /All decisions/ }))
-    await user.type(screen.getByLabelText('Search the decisions'), 'zzz')
+    await user.type(screen.getByLabelText(SEARCH), 'zzz')
     expect(screen.getByText('No decision matches the search.')).toBeTruthy()
   })
 
@@ -1013,7 +1163,13 @@ describe('DecisionsView', () => {
     const cards = within(screen.getByRole('group', { name: 'Show' }))
     expect(
       cards.getAllByRole('button').map(button => button.textContent)
-    ).toEqual(['5 All decisions', '3 In force', '1 Proposed', '5 With drift'])
+    ).toEqual([
+      'All decisions 5 No feature',
+      'In force 3 Accepted and not replaced',
+      'Proposed 1 1 already applied by the code',
+      // A link in review order raises no alert: its decision is not counted.
+      'With drift 4 4 broken\u00a0· 0 to review\u00a0· 1 review order',
+    ])
     const table = () => within(screen.getByRole('table', { name: 'Decisions' }))
     expect(table().getAllByRole('row')).toHaveLength(1 + 5)
 
@@ -1029,7 +1185,7 @@ describe('DecisionsView', () => {
     // The search covers the text of a decision, beyond its title.
     await user.click(cards.getByRole('button', { name: /All decisions/ }))
     const words = 'replication'
-    await user.type(screen.getByLabelText('Search the decisions'), words)
+    await user.type(screen.getByLabelText(SEARCH), words)
     expect(table().getAllByRole('row')).toHaveLength(1 + 1)
     expect(table().getByText('Storage')).toBeTruthy()
 
@@ -1038,7 +1194,7 @@ describe('DecisionsView', () => {
     await user.click(screen.getByRole('button', { name: 'Back to the list' }))
     expect(
       screen.getByRole<HTMLInputElement>('searchbox', {
-        name: 'Search the decisions',
+        name: SEARCH,
       }).value
     ).toBe(words)
   })

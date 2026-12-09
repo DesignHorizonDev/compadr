@@ -143,10 +143,38 @@ export interface RepositoryReports extends ReportFolder {
    * report or an unknown decision.
    */
   decisionFile(id: string, decision: number): Promise<DecisionFile | undefined>
+  /**
+   * The numbers of the decisions whose whole file holds `text`, literally
+   * and in any case, at the commit of the report of a repository or of one
+   * of its branches. Undefined for a draft or an unknown report.
+   */
+  searchDecisions(id: string, text: string): Promise<number[] | undefined>
   /** Set by the server when it can ask the assist service. */
   plain?: ConsoleReports['plain']
   /** Set by the server when it can ask the assist service and keeps drafts. */
   draftDecision?: ConsoleReports['draftDecision']
+}
+
+/** How many files of decisions a search reads at once. */
+const READS_AT_ONCE = 8
+
+/** The files of the decisions of a report, in lower case, in its order. */
+async function readDecisionTexts(
+  source: RecordSource
+): Promise<{ number: number; text: string }[]> {
+  const decisions = source.report.decisions
+  const texts: { number: number; text: string }[] = []
+  for (let start = 0; start < decisions.length; start += READS_AT_ONCE) {
+    const batch = decisions.slice(start, start + READS_AT_ONCE)
+    const read = await Promise.all(
+      batch.map(async decision => ({
+        number: decision.number,
+        text: (await source.read(decision.file)).toLowerCase(),
+      }))
+    )
+    texts.push(...read)
+  }
+  return texts
 }
 
 /** A part of a report identifier, from a branch name. */
@@ -171,6 +199,11 @@ export function repositoryReports(
   // The attributed copy of each report, made once per computed report. A
   // copy made while gh failed is made again on the next request.
   const attributed = new WeakMap<DriftReport, Promise<DriftReport>>()
+  // The text of the files of decisions of each report, in lower case.
+  const decisionTexts = new WeakMap<
+    DriftReport,
+    Promise<{ number: number; text: string }[]>
+  >()
   async function served(repository: string, cache: ReportCache) {
     const report = await cache.get()
     const lookup = sources.commitPullRequest
@@ -447,6 +480,26 @@ export function repositoryReports(
             },
           }),
         }))
+    },
+    async searchDecisions(id, text) {
+      const source = await this.recordSource(id)
+      if (source === undefined) return undefined
+      // The files of a report do not change: they are read once per report.
+      let files = decisionTexts.get(source.report)
+      if (files === undefined) {
+        files = readDecisionTexts(source)
+        decisionTexts.set(source.report, files)
+        const kept = files
+        kept.catch(() => {
+          if (decisionTexts.get(source.report) === kept) {
+            decisionTexts.delete(source.report)
+          }
+        })
+      }
+      const wanted = text.toLowerCase()
+      return (await files)
+        .filter(file => file.text.includes(wanted))
+        .map(file => file.number)
     },
     async decisionFile(id, decision) {
       const source = await this.recordSource(id)

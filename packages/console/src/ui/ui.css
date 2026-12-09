@@ -339,7 +339,14 @@
   margin-bottom: 10px;
 }
 
+/* A filter keeps a width that leaves room for the search, whatever its
+   longest value. */
+.ui-table-filter {
+  max-width: 200px;
+}
+
 .ui-table-search {
+  flex: 1 1 260px;
   min-width: 220px;
   padding: 6px 10px;
   font: inherit;

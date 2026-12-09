@@ -9,6 +9,8 @@
 // returns the rules in force that the service consolidated along the chain of
 // decision n, or 404. `GET /api/reports/:id/decision-files/:n`, as optional,
 // returns the whole file of decision n at the commit of the report, or 404.
+// `GET /api/reports/:id/decision-search?q=`, as optional, returns the numbers
+// of the decisions whose whole file holds the text, or 404.
 // The development server implements them from a folder
 // (dev/reports-api.ts); the portal will implement the same routes.
 import {
@@ -22,6 +24,9 @@ import {
 } from '@compadr/format'
 
 export const REPORTS_API = '/api/reports'
+
+/** The longest text that the search in the files of decisions accepts. */
+export const SEARCH_LENGTH = 200
 
 /** What the list route returns for each report. */
 export interface ReportSummary {
@@ -79,6 +84,11 @@ export interface ReportSource {
   ): Promise<AcceptSuggestion | null>
   /** The whole file of a decision, or null when the server does not serve it. */
   decisionFile?(id: string, decision: number): Promise<DecisionFile | null>
+  /**
+   * The numbers of the decisions whose whole file holds `text`, or null when
+   * the server does not search the files.
+   */
+  searchDecisions?(id: string, text: string): Promise<number[] | null>
   /**
    * Has the server compute a report without sending it: a `HEAD` request,
    * which ends once the report is ready.
@@ -185,6 +195,20 @@ export function httpReportSource(
       }
       return suggestion
     },
+    async searchDecisions(id, text) {
+      const url = `${REPORTS_API}/${encodeURIComponent(id)}/decision-search?q=${encodeURIComponent(text)}`
+      const response = await fetch(url, {
+        headers: { accept: 'application/json' },
+      })
+      // A server without the route, or a report it does not search.
+      if (response.status === 404) return null
+      if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+      const body: unknown = await response.json()
+      if (!isSearchResult(body)) {
+        throw new Error(`${url} holds no list of decisions`)
+      }
+      return body.decisions
+    },
     async decisionFile(id, decision) {
       const url = `${REPORTS_API}/${encodeURIComponent(id)}/decision-files/${decision}`
       const response = await fetch(url, {
@@ -200,4 +224,13 @@ export function httpReportSource(
       return file
     },
   }
+}
+
+function isSearchResult(value: unknown): value is { decisions: number[] } {
+  if (typeof value !== 'object' || value === null) return false
+  const { decisions } = value as { decisions?: unknown }
+  return (
+    Array.isArray(decisions) &&
+    decisions.every(n => typeof n === 'number' && Number.isInteger(n))
+  )
 }
