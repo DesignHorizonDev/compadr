@@ -17,7 +17,12 @@ import {
   type DecisionFile,
   type ReportList,
 } from '../src/reports.ts'
-import type { BranchChange, ReviewList, ReviewSummary } from '../src/reviews.ts'
+import type {
+  BranchChange,
+  ReviewBase,
+  ReviewLists,
+  ReviewSummary,
+} from '../src/reviews.ts'
 import { attributeToPullRequests, type CommitLookup } from './attribution.ts'
 import {
   consoleDrafts,
@@ -27,7 +32,7 @@ import {
 import type { ConsoleReports } from './http.ts'
 import type { RecordSource } from './plain.ts'
 import type { OpenPullRequest } from './pull-requests.ts'
-import { findReviews } from './reviews.ts'
+import { baseBehind, findReviews } from './reviews.ts'
 
 function lastFolder(path: string): string {
   const trimmed = path.replace(/\/+$/, '')
@@ -112,9 +117,7 @@ export interface RepositoryReports extends ReportFolder {
    * the last list found them, so that a host can keep one list per
    * repository.
    */
-  reviews(
-    repositoryId?: string
-  ): Promise<Required<ReviewList> & { problems: string[] }>
+  reviews(repositoryId?: string): Promise<ReviewLists & { problems: string[] }>
   /**
    * A branch of a branch report, compared with the reference, when it is
    * still ahead of it. Undefined for another report.
@@ -303,10 +306,11 @@ export function repositoryReports(
     only?: (typeof repositories)[number],
     // A lookup of one report needs the branches, not their pull request.
     withPullRequests = only === undefined
-  ): Promise<Required<ReviewList> & { problems: string[] }> {
+  ): Promise<ReviewLists & { problems: string[] }> {
     unknown.clear()
     const found: ReviewSummary[] = []
     const changes: BranchChange[] = []
+    const bases: ReviewBase[] = []
     const problems: string[] = []
     for (const repository of only === undefined ? repositories : [only]) {
       try {
@@ -316,12 +320,17 @@ export function repositoryReports(
         // reference gives the folder that the engine found.
         const adrDir =
           o.adrDir ?? (await repository.cache.get()).repository.adrDir
-        const [branches, pullRequests] = await Promise.all([
+        const ref = (await repository.cache.get()).repository.ref
+        const [branches, pullRequests, behind] = await Promise.all([
           findReviews(o.repository, adrDir, base),
           withPullRequests
             ? (sources.pullRequests?.(o.repository) ?? Promise.resolve([]))
             : Promise.resolve([]),
+          baseBehind(o.repository, ref, base),
         ])
+        if (behind !== undefined) {
+          bases.push({ baseReportId: repository.id, ...behind })
+        }
         // The branches of the repository are replaced at once, after the
         // last wait: a request meanwhile reads the previous list. A branch
         // merged or removed since is no longer under review.
@@ -360,7 +369,7 @@ export function repositoryReports(
         problems.push(`${repository.id}: ${(error as Error).message}`)
       }
     }
-    return { reviews: found, changes, problems }
+    return { reviews: found, changes, bases, problems }
   }
 
   return {
