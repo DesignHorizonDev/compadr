@@ -150,10 +150,47 @@ export const InventorySchema = z
       'The documents of a repository outside its decision records, each one in a class.',
   })
 
+/**
+ * What the drift report keeps of the inventory, when the folder of the
+ * decision records holds no record.
+ */
+export const InventorySummarySchema = z.object({
+  documents: z.int().min(0).describe('Documents of the inventory'),
+  probableDecisions: z.int().min(0),
+  drafts: z.int().min(0),
+  citations: z
+    .int()
+    .min(0)
+    .describe('Citations of the probable decisions and drafts in the code'),
+  citingFiles: z
+    .int()
+    .min(0)
+    .describe('Code files that cite at least one probable decision or draft'),
+  brokenCitations: z.int().min(0),
+})
+
+export type InventorySummary = z.infer<typeof InventorySummarySchema>
+
 export type InventoryDocument = z.infer<typeof InventoryDocumentSchema>
 export type DocumentCitations = z.infer<typeof DocumentCitationsSchema>
 export type BrokenCitation = z.infer<typeof BrokenCitationSchema>
 export type Inventory = z.infer<typeof InventorySchema>
+
+/** The summary of an inventory, as the drift report keeps it. */
+export function inventorySummary(inventory: Inventory): InventorySummary {
+  const candidates = inventory.documents.filter(
+    d => d.class === 'probable-decision' || d.class === 'draft'
+  )
+  return {
+    documents: inventory.documents.length,
+    probableDecisions: candidates.filter(d => d.class === 'probable-decision')
+      .length,
+    drafts: candidates.filter(d => d.class === 'draft').length,
+    citations: candidates.reduce((sum, d) => sum + d.citations.count, 0),
+    citingFiles: inventory.citingFiles,
+    brokenCitations: inventory.brokenCitations.length,
+  }
+}
 
 /** JSON Schema of the inventory, as published in `schema/`. */
 export function inventoryJsonSchema(): Record<string, unknown> {

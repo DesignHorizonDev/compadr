@@ -415,6 +415,17 @@ export async function createInventory(
   options: InventoryOptions
 ): Promise<Inventory> {
   const repo = await Repository.open(path, options.ref ?? 'HEAD')
+  return inventoryOf(repo, {
+    ...options,
+    name: options.name ?? lastFolder(path),
+  })
+}
+
+/** The inventory of a repository already open, as `createInventory` gives it. */
+export async function inventoryOf(
+  repo: Repository,
+  options: Omit<InventoryOptions, 'ref'> & { name: string }
+): Promise<Inventory> {
   const folder = await resolveDecisionsFolder(repo, options.adrDir)
   const inDecisionsFolder = (file: string) =>
     file.startsWith(`${folder.dir}/`) && isRecordPath(file)
@@ -518,7 +529,7 @@ export async function createInventory(
     schemaVersion: INVENTORY_SCHEMA_VERSION,
     generator: { name: 'compadr', version: options.generatorVersion },
     repository: {
-      name: options.name ?? lastFolder(path),
+      name: options.name,
       ref: repo.ref,
       commit: repo.commit,
       decisionsDir: folder.dir,

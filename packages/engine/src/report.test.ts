@@ -70,3 +70,48 @@ describe('createDriftReport', () => {
     expect(report.repository.name).toBe('example')
   })
 })
+
+describe('the summary of the inventory', () => {
+  it('stays out of a report whose folder holds records', async () => {
+    const report = await createDriftReport(fixture.path, {
+      adrDir: 'decisions',
+      generatorVersion: '1.2.3',
+    })
+    expect(report.inventory).toBeUndefined()
+  })
+
+  it('counts the documents that look like decisions when the folder holds no record', async () => {
+    const documented = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/appendix-h.md': [
+            '# Appendix H: Sync',
+            '',
+            'Status: Approved',
+            '',
+            ...[1, 2, 3].map(n => `## ${n}. Part\n\nThe client must queue.\n`),
+          ].join('\n'),
+          'docs/payments-draft.md': '# Payments\n',
+          'README.md': '# Shop\n',
+          'src/sync.ts': '// Appendix H §2, see docs/gone.md\nexport {}\n',
+        },
+      },
+    ])
+    try {
+      const report = await createDriftReport(documented.path, {
+        generatorVersion: '1.2.3',
+      })
+      expect(report.inventory).toEqual({
+        documents: 3,
+        probableDecisions: 1,
+        drafts: 1,
+        citations: 1,
+        citingFiles: 1,
+        brokenCitations: 1,
+      })
+    } finally {
+      documented.remove()
+    }
+  })
+})

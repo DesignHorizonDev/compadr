@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { FINGERPRINT } from './anchor.ts'
 import { RULE_POLICIES } from './config.ts'
 import { FEATURE_ID, ValidatedRulesSchema } from './features.ts'
+import { InventorySummarySchema } from './inventory.ts'
 import { RULE_SOURCES } from './rule.ts'
 import { DECISION_STATUSES } from './status.ts'
 
@@ -566,6 +567,9 @@ export const DriftReportSchema = z
       ),
     decisionsFolder: DecisionsFolderSchema.optional().describe(
       'Where the folder of the records comes from, and the files that it holds besides the records'
+    ),
+    inventory: InventorySummarySchema.optional().describe(
+      'Summary of the inventory of the documents outside the records, computed only when the folder of the records holds no record'
     ),
   })
   .meta({
