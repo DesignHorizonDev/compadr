@@ -245,7 +245,7 @@ function acceptedOnCard(
 }
 
 /** The line of a card that says which proposed decisions the draft accepts. */
-function DraftLine({
+export function DraftLine({
   name,
   count,
   proposed,
