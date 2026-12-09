@@ -225,6 +225,14 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
           ? undefined
           : { source: c.source, id: reportId }
       }
+      searchOf={
+        c.source.searchDecisions === undefined || reportId === undefined
+          ? undefined
+          : { source: c.source, id: reportId }
+      }
+      checkedAt={
+        c.overview?.repositories.find(r => r.reportId === reportId)?.refreshedAt
+      }
       draftReports={c.source}
     />
   )),

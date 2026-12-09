@@ -131,6 +131,8 @@ COMPADR_REPORTS_DIR=/tmp/reports yarn workspace @compadr/console dev
 
 `GET /api/reports/<id>/decision-files/<n>` gives the whole file of decision `<n>`, as git holds it at the commit of report `<id>`: `{ "path", "commit", "text" }`. `compadr console` serves it for the report of a repository and for the report of a branch. It answers 404 for a draft, an unknown report or an unknown decision. The development server reads no repository, so it answers 404.
 
+`GET /api/reports/<id>/decision-search?q=<text>` gives the numbers of the decisions whose whole file holds `<text>`, as git holds it at the commit of report `<id>`: `{ "decisions": [<n>, …] }`. The search takes the text literally and ignores case. The text has 1 to 200 characters, or the route answers 400. `compadr console` serves the route for the report of a repository and for the report of a branch, and answers 404 for a draft or an unknown report. The search in the Decisions view uses it besides its own search on numbers, titles and features. Without the route, the view keeps its own search.
+
 When `compadr console` starts on a terminal, it prints one line on the standard error about the hosted portal: `Share these decisions with your team in a hosted portal: npx compadr portal`. No other command prints it. The line does not appear when the `CI` variable is set to a value other than empty, `0` or `false`, when the standard output or error is not a terminal, with `--json` or `--format json`, or with `--help` and `--version`. `COMPADR_NO_HINTS=1` turns it off.
 
 ### Command line connections and CI tokens in the console

@@ -151,3 +151,68 @@ describe('the file of a decision', () => {
     expect(asked[0]).toBe(`${REPORTS_API}/app/decision-files/1`)
   })
 })
+
+describe('the search in the files of decisions', () => {
+  it('finds a text anywhere in the file, in any case', async () => {
+    const reports = reportsOf()
+    // "queue" is in the consequences of 0001 and in the title of 0002.
+    const queue = await get(
+      `/${encodeURIComponent(id)}/decision-search?q=QUEUE`,
+      reports
+    )
+    expect(queue).toEqual({ status: 200, body: { decisions: [1, 2] } })
+    const workers = await get(
+      `/${encodeURIComponent(id)}/decision-search?q=${encodeURIComponent('four workers')}`,
+      reports
+    )
+    expect(workers.body).toEqual({ decisions: [1] })
+  })
+
+  it('takes the text literally', async () => {
+    const { body } = await get(
+      `/${encodeURIComponent(id)}/decision-search?q=${encodeURIComponent('w.rkers')}`
+    )
+    expect(body).toEqual({ decisions: [] })
+  })
+
+  it('searches at the commit of a branch report', async () => {
+    const reports = reportsOf()
+    const { changes } = await reports.reviews()
+    const change = changes.find(c => c.branch === 'feat/limit')!
+    const { status, body } = await get(
+      `/${encodeURIComponent(change.reportId)}/decision-search?q=pool`,
+      reports
+    )
+    expect(status).toBe(200)
+    expect(body).toEqual({ decisions: [1] })
+  })
+
+  it('refuses an empty or a long text', async () => {
+    const base = `/${encodeURIComponent(id)}/decision-search`
+    expect((await get(`${base}?q=`)).status).toBe(400)
+    expect((await get(base)).status).toBe(400)
+    expect((await get(`${base}?q=${'a'.repeat(201)}`)).status).toBe(400)
+  })
+
+  // A draft has no record source: the search answers 404 for it, as the
+  // route of the file of a decision does.
+  it('answers 404 for an unknown report', async () => {
+    expect((await get('/gone/decision-search?q=pool')).status).toBe(404)
+  })
+
+  it('reads the route from a page, and gives null without it', async () => {
+    const asked: string[] = []
+    const source = httpReportSource(url => {
+      const address = url as string
+      asked.push(address)
+      return Promise.resolve(
+        address.startsWith(`${REPORTS_API}/app/`)
+          ? Response.json({ decisions: [3, 7] })
+          : new Response('{}', { status: 404 })
+      )
+    })
+    expect(await source.searchDecisions!('app', 'a b&c')).toEqual([3, 7])
+    expect(await source.searchDecisions!('other', 'pool')).toBeNull()
+    expect(asked[0]).toBe(`${REPORTS_API}/app/decision-search?q=a%20b%26c`)
+  })
+})

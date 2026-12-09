@@ -79,8 +79,8 @@ export interface DataTableProps<Row> {
   empty?: ReactNode
   /** What the toolbar shows first, such as filters as chips. */
   before?: ReactNode
-  /** A note under the table, such as the order of its rows. */
-  foot?: ReactNode
+  /** A note under the table, which can give the number of rows shown. */
+  foot?: ReactNode | ((shown: number) => ReactNode)
 }
 
 const features = tableFeatures({
@@ -392,7 +392,11 @@ export function DataTable<Row extends RowData>({
           </Button>
         </nav>
       )}
-      {foot !== undefined && <div className="ui-table-foot">{foot}</div>}
+      {foot !== undefined && (
+        <div className="ui-table-foot">
+          {typeof foot === 'function' ? foot(shown) : foot}
+        </div>
+      )}
     </div>
   )
 }

@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { proposedApplied, type DriftReport } from '@compadr/format'
 import { decisionLabel } from '../drift/signals.ts'
 import { StateBadge } from '../features/FeaturesView.tsx'
+import { useDraft } from '../drafts/draft-context.tsx'
+import { formatDate } from '../drift/signals.ts'
 import { count, shortCommit } from '../format.ts'
-import type { ReportSource } from '../reports.ts'
+import { SEARCH_LENGTH, type ReportSource } from '../reports.ts'
 import type { PlainSource } from '../assist.ts'
 import {
   Button,
@@ -34,6 +36,8 @@ export function DecisionsView({
   fileOf,
   draftReports,
   onOpenDraft,
+  checkedAt,
+  searchOf,
 }: {
   report: DriftReport
   selected: number | undefined
@@ -48,6 +52,10 @@ export function DecisionsView({
   fileOf?: { source: ReportSource; id: string }
   /** Where the report of the tip of the draft comes from. */
   draftReports?: Pick<ReportSource, 'get'>
+  /** The last check of the reference by the portal, when it gives one. */
+  checkedAt?: string | null
+  /** Where the search in the whole files of decisions comes from. */
+  searchOf?: { source: ReportSource; id: string }
 }) {
   // The search and the card outlive the page of a decision, so that Back
   // finds the same list again.
@@ -76,6 +84,9 @@ export function DecisionsView({
       tally={tally}
       onTally={setTally}
       onSelect={onSelect}
+      checkedAt={checkedAt}
+      searchOf={searchOf}
+      draftReports={draftReports}
     />
   )
 }
@@ -92,8 +103,21 @@ const TALLY_EMPTY: Record<Tally, string> = {
   all: 'No decision.',
   'in-force': 'No decision is accepted.',
   proposed: 'No decision is proposed.',
-  drift: 'No decision has a link that drifted.',
+  drift: 'No decision has a broken link or a link to review.',
 }
+
+/** The state of the links of a decision, as its filter names it. */
+const STATE_LABELS: Record<DecisionRow['state'], string> = {
+  broken: 'Broken',
+  review: 'To review',
+  order: 'Review order',
+  'in-sync': 'In sync',
+}
+
+const statusLabel = (row: DecisionRow) =>
+  row.decision.status === 'unknown'
+    ? row.decision.rawStatus || 'No status'
+    : row.decision.status[0]!.toUpperCase() + row.decision.status.slice(1)
 
 /** The text that the search covers, beyond the columns that the table shows. */
 function searchText(row: DecisionRow): string {
@@ -105,6 +129,8 @@ function searchText(row: DecisionRow): string {
       section.heading ?? '',
       section.markdown,
     ]),
+    // The search that the server found in the whole file.
+    row.found ?? '',
   ].join(' ')
 }
 
@@ -138,35 +164,52 @@ function decisionColumns(
     {
       id: 'status',
       header: 'Status',
-      value: row => row.decision.status,
-      cell: row => <DecisionStatus status={row.decision.status} />,
+      value: statusLabel,
+      cell: row => <DecisionStatus status={statusLabel(row)} />,
       filter: true,
       width: 130,
     },
     {
       id: 'state',
       header: 'State',
-      value: row => row.state,
+      value: row => STATE_LABELS[row.state],
       cell: row => <StateBadge state={row.state} />,
-      width: 130,
+      filter: true,
+      width: 140,
     },
     {
       id: 'feature',
       header: 'Feature',
       value: row => row.feature?.label ?? '',
       cell: row => <span className="area">{row.feature?.label ?? '–'}</span>,
+      filter: true,
     },
     {
       id: 'links',
       header: 'Links',
       value: row => row.links,
+      cell: row => <span className="muted">{row.links}</span>,
+      align: 'end',
+      width: 80,
+    },
+    {
+      id: 'citedBy',
+      header: 'Cited by',
+      value: row => row.citingFiles,
+      cell: row => <span className="muted">{row.citingFiles}</span>,
+      align: 'end',
+      width: 90,
+    },
+    {
+      id: 'decided',
+      header: 'Decided',
+      value: row => row.decision.date ?? '',
       cell: row => (
         <span className="muted">
-          {row.links} · {row.citations} cited
+          {row.decision.date ? formatDate(row.decision.date) : '–'}
         </span>
       ),
-      align: 'end',
-      width: 120,
+      width: 130,
     },
     {
       // The text of the decision: searched, never shown.
@@ -180,6 +223,93 @@ function decisionColumns(
   ]
 }
 
+/** How long the page waits after a keystroke before it asks the server. */
+const SEARCH_DELAY_MS = 300
+
+/**
+ * The decisions whose whole file holds the search, as the server found
+ * them, or undefined while it searches, without the route or after a
+ * failure: the page then keeps its own search.
+ */
+function useFileSearch(
+  searchOf: { source: ReportSource; id: string } | undefined,
+  query: string
+): { query: string; decisions: Set<number> } | undefined {
+  const [found, setFound] = useState<{
+    query: string
+    decisions: Set<number>
+  }>()
+  const text = query.trim()
+  useEffect(() => {
+    if (
+      searchOf?.source.searchDecisions === undefined ||
+      text === '' ||
+      text.length > SEARCH_LENGTH
+    ) {
+      return
+    }
+    const { source, id } = searchOf
+    let active = true
+    const timer = setTimeout(() => {
+      source.searchDecisions!(id, text).then(
+        decisions => {
+          if (active && decisions !== null) {
+            setFound({ query: text, decisions: new Set(decisions) })
+          }
+        },
+        () => {}
+      )
+    }, SEARCH_DELAY_MS)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [searchOf, text])
+  return found?.query === text ? found : undefined
+}
+
+/**
+ * The proposed decisions that the draft accepts, read from the report of
+ * the tip of the draft. Empty without a draft or while its report loads.
+ */
+function useAcceptedInDraft(
+  reports: Pick<ReportSource, 'get'> | undefined
+): { name: string; decisions: Set<number> } | undefined {
+  const { draft } = useDraft()
+  const id = draft?.reportId ?? null
+  const [read, setRead] = useState<{ id: string; accepted: Set<number> }>()
+  useEffect(() => {
+    if (reports === undefined || id === null) return
+    let active = true
+    reports.get(id).then(
+      report => {
+        if (!active) return
+        setRead({
+          id,
+          accepted: new Set(
+            report.decisions
+              .filter(decision => decision.status === 'accepted')
+              .map(decision => decision.number)
+          ),
+        })
+      },
+      () => {}
+    )
+    return () => {
+      active = false
+    }
+  }, [reports, id])
+  if (draft === null || draft === undefined || read?.id !== id) {
+    return undefined
+  }
+  return { name: draft.name, decisions: read.accepted }
+}
+
+/** Days from a date to today, in whole days. */
+function daysSince(date: string, now: number): number {
+  return Math.max(0, Math.floor((now - Date.parse(date)) / 86_400_000))
+}
+
 function DecisionList({
   report,
   query,
@@ -187,6 +317,9 @@ function DecisionList({
   tally,
   onTally,
   onSelect,
+  checkedAt,
+  searchOf,
+  draftReports,
 }: {
   report: DriftReport
   query: string
@@ -194,20 +327,61 @@ function DecisionList({
   tally: Tally
   onTally: (tally: Tally) => void
   onSelect: (number: number) => void
+  checkedAt?: string | null
+  searchOf?: { source: ReportSource; id: string }
+  draftReports?: Pick<ReportSource, 'get'>
 }) {
   const rows = useMemo(() => decisionRows(report), [report])
-  const applied = useMemo(() => proposedApplied(report), [report])
+  const fileSearch = useFileSearch(searchOf, query)
+  // A row that the server found holds the search, so that the table keeps
+  // it beside the rows that its own search finds.
+  const searched = useMemo(
+    () =>
+      fileSearch === undefined
+        ? rows
+        : rows.map(row =>
+            fileSearch.decisions.has(row.decision.number)
+              ? { ...row, found: fileSearch.query }
+              : row
+          ),
+    [rows, fileSearch]
+  )
+  const inDraft = useAcceptedInDraft(draftReports)
+  const allApplied = useMemo(() => proposedApplied(report), [report])
+  const applied = allApplied.filter(
+    ({ decision }) => !inDraft?.decisions.has(decision.number)
+  )
+  const acceptedInDraft = allApplied.length - applied.length
   const columns = useMemo(() => decisionColumns(onSelect), [onSelect])
   const shown = useMemo(
-    () => rows.filter(row => tallyOf(row, tally)),
-    [rows, tally]
+    () => searched.filter(row => tallyOf(row, tally)),
+    [searched, tally]
   )
+  const features = new Set(
+    rows.flatMap(row => (row.feature ? [row.feature.id] : []))
+  ).size
+  const states = (state: DecisionRow['state']) =>
+    rows.filter(row => row.state === state).length
+  const detail: Record<Tally, string> = {
+    all: features === 0 ? 'No feature' : `In ${count(features, 'feature')}`,
+    'in-force': 'Accepted and not replaced',
+    proposed: `${allApplied.length} already applied by the code`,
+    drift: `${states('broken')} broken\u00a0· ${states('review')} to review\u00a0· ${states('order')} review order`,
+  }
+  // The day of the page, read once: the ages of the decisions count from it.
+  const [now] = useState(() => Date.now())
   return (
     <div className="decisions">
-      <p className="content-note">
-        {report.repository.ref} at commit{' '}
-        {shortCommit(report.repository.commit)} ·{' '}
-        {count(rows.length, 'decision')}
+      <p className="content-note decision-list-meta">
+        <span>
+          <code>{report.repository.ref}</code> at commit{' '}
+          <code>{shortCommit(report.repository.commit)}</code>
+        </span>
+        <span>
+          {checkedAt
+            ? `Checked ${formatDate(checkedAt)}`
+            : `Report of ${formatDate(report.generatedAt)}`}
+        </span>
       </p>
       {rows.length > 0 && (
         <div className="decision-tallies" role="group" aria-label="Show">
@@ -219,17 +393,18 @@ function DecisionList({
               aria-pressed={tally === candidate}
               onClick={() => onTally(candidate)}
             >
+              <span className="decision-tally-label">
+                {TALLY_LABELS[candidate]}
+              </span>{' '}
               <span className="decision-tally-value">
                 {rows.filter(row => tallyOf(row, candidate)).length}
               </span>{' '}
-              <span className="decision-tally-label">
-                {TALLY_LABELS[candidate]}
-              </span>
+              <span className="decision-tally-detail">{detail[candidate]}</span>
             </button>
           ))}
         </div>
       )}
-      {applied.length > 0 && (
+      {(applied.length > 0 || acceptedInDraft > 0) && (
         <div className="proposed-applied">
           <Card
             title={
@@ -238,30 +413,41 @@ function DecisionList({
                 <span className="tab-count">{applied.length}</span>
               </>
             }
-            description="These decisions are proposed, and files of the code cite them already. If the code applies a decision, a person accepts it, or says in the record why it waits."
+            description="The code cites these decisions already. A person accepts each one, or writes in its record why it waits."
           >
-            <ul className="file-list">
-              {applied.map(({ decision, files }) => (
-                <li key={decision.number} className="proposed-applied-row">
-                  <span>
-                    <code>{decisionLabel(decision.number)}</code>{' '}
-                    {decision.title}
-                    <span className="muted">
-                      {' '}
-                      · cited by {count(files.length, 'file')} of the code
-                      {decision.date && ` · proposed ${decision.date}`}
-                    </span>
-                  </span>
-                  <Button
-                    size="small"
-                    onClick={() => onSelect(decision.number)}
-                    aria-label={`Review ${decisionLabel(decision.number)}`}
-                  >
-                    Review
-                  </Button>
-                </li>
-              ))}
-            </ul>
+            {applied.length > 0 && (
+              <ul className="file-list">
+                {applied.map(({ decision, files }) => (
+                  <li key={decision.number} className="proposed-applied-row">
+                    <div>
+                      <p className="proposed-applied-title">
+                        <code>{decisionLabel(decision.number)}</code>{' '}
+                        {decision.title}
+                      </p>
+                      <p className="proposed-applied-detail muted">
+                        Cited by {count(files.length, 'code file')}
+                        {decision.date &&
+                          `\u00a0· proposed on ${formatDate(decision.date)}\u00a0· ${count(daysSince(decision.date, now), 'day')} ago`}
+                      </p>
+                    </div>
+                    <Button
+                      size="small"
+                      onClick={() => onSelect(decision.number)}
+                      aria-label={`Open the decision ${decisionLabel(decision.number)}`}
+                    >
+                      Open the decision
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {acceptedInDraft > 0 && inDraft && (
+              <p className="hint">
+                The draft <code>{inDraft.name}</code> accepts{' '}
+                {count(acceptedInDraft, 'more decision')} of this list. The list
+                drops them until a person publishes the draft.
+              </p>
+            )}
           </Card>
         </div>
       )}
@@ -287,7 +473,7 @@ function DecisionList({
             rows={shown}
             columns={columns}
             rowId={row => String(row.decision.number)}
-            search="Search the decisions"
+            search="Search in numbers, titles, features and the text of the records"
             query={query}
             onQuery={onQuery}
             initialSort={{ id: 'decision' }}
@@ -296,6 +482,7 @@ function DecisionList({
                 ? 'No decision matches the search.'
                 : TALLY_EMPTY[tally]
             }
+            foot={visible => `${visible} of ${count(rows.length, 'decision')}`}
           />
         )}
       </Card>
