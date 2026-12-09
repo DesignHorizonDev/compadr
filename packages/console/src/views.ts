@@ -29,6 +29,11 @@ export interface ViewEntry {
    * entry of its group.
    */
   footer?: true
+  /**
+   * A view of the local console only. A portal answers its address as an
+   * address that names no page.
+   */
+  local?: true
 }
 
 export const VIEWS = [
@@ -54,6 +59,7 @@ export const VIEWS = [
     label: 'Local and hosted',
     group: 'Settings',
     footer: true,
+    local: true,
   },
   {
     id: 'usage',
@@ -90,6 +96,11 @@ export function viewEntry(id: ViewId): ViewEntry {
 /** Whether a view belongs to the hosted portal. */
 export function portalView(id: ViewId): boolean {
   return viewEntry(id).portal === true
+}
+
+/** Whether a view belongs to the local console only. */
+export function localView(id: ViewId): boolean {
+  return viewEntry(id).local === true
 }
 
 /** The view that a name or one of its aliases names, if any. */

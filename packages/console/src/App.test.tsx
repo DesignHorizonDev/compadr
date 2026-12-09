@@ -125,6 +125,37 @@ describe('console shell', () => {
     expect(screen.queryByRole('button', { name: /^Local console/ })).toBeNull()
   })
 
+  it('answers the address of Local and hosted in a portal as a page it does not have', async () => {
+    window.history.pushState({}, '', '/local-and-hosted')
+    try {
+      render(
+        <App
+          source={memorySource(REPORTS)}
+          portal={fakePortal({
+            overview: () =>
+              Promise.resolve({
+                repositories: [],
+                problems: [],
+                refreshIntervalSeconds: 0,
+              }),
+          })}
+        />
+      )
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' })
+      expect(screen.getByRole('alert').textContent).toContain(
+        '/local-and-hosted'
+      )
+      expect(screen.queryByRole('region', { name: 'Hosted portal' })).toBeNull()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Open Overview' })
+      )
+      await screen.findByRole('heading', { level: 1, name: 'Overview' })
+      expect(window.location.pathname).toBe('/overview')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
   it('names the local console at the bottom of the sidebar, and opens Local and hosted', async () => {
     const { user } = renderApp()
     const nav = screen.getByRole('navigation', { name: 'Main' })

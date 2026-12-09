@@ -9,7 +9,7 @@ import {
 } from './navigation.ts'
 import { decisionLabel } from './drift/signals.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
-import { portalView } from './views.ts'
+import { localView, portalView } from './views.ts'
 import {
   draftingCalling,
   plainCalling,
@@ -478,6 +478,12 @@ export function App({
       : portal !== undefined && notPortal === undefined
         ? 'pending'
         : 'local'
+  // A portal refuses the address of a view of the local console as it
+  // refuses an address that names no page, and offers its overview.
+  const refused =
+    unknown ??
+    (hosting === 'portal' && localView(view) ? `/${view}` : undefined)
+  const fallback: ViewId = unknown === undefined ? 'overview' : view
 
   const context: ViewContext = {
     source,
@@ -553,7 +559,7 @@ export function App({
                               type="button"
                               className="nav-item"
                               aria-current={
-                                unknown === undefined && item.id === view
+                                refused === undefined && item.id === view
                                   ? 'page'
                                   : undefined
                               }
@@ -639,7 +645,7 @@ export function App({
                   </>
                 ) : (
                   <span className="breadcrumb-current">
-                    {unknown === undefined ? viewLabel(view) : NOT_FOUND}
+                    {refused === undefined ? viewLabel(view) : NOT_FOUND}
                   </span>
                 )}
               </p>
@@ -668,22 +674,22 @@ export function App({
             <main className="content">
               {!decisionOpen && (
                 <PageHeader
-                  title={unknown === undefined ? viewLabel(view) : NOT_FOUND}
+                  title={refused === undefined ? viewLabel(view) : NOT_FOUND}
                 />
               )}
-              {unknown !== undefined ? (
+              {refused !== undefined ? (
                 <div className="content-note" role="alert">
                   <p>
-                    The address <code>{unknown}</code> names no page of the
+                    The address <code>{refused}</code> names no page of the
                     console.
                   </p>
                   <p>
                     <button
                       type="button"
                       className="link-button"
-                      onClick={() => selectView(view)}
+                      onClick={() => selectView(fallback)}
                     >
-                      Open {viewLabel(view)}
+                      Open {viewLabel(fallback)}
                     </button>
                   </p>
                 </div>
