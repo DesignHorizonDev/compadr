@@ -247,6 +247,9 @@ export function App({
     return () => window.removeEventListener('popstate', restore)
   }, [])
   const repositoryLabel = useId()
+  const menuId = useId()
+  // On a narrow screen the navigation stays folded until the person opens it.
+  const [menuOpen, setMenuOpen] = useState(false)
   const refLabel = useId()
   // A change of the draft adds its report to the list, and changes that
   // report when it is on screen.
@@ -451,6 +454,7 @@ export function App({
     setView(id)
     setOpenDecision(undefined)
     setOpenFile(undefined)
+    setMenuOpen(false)
   }
 
   function go(id: ViewId, items: OpenItems = {}) {
@@ -498,56 +502,74 @@ export function App({
       <DraftContext.Provider value={draftContext}>
         <div className="shell">
           <aside className="sidebar">
-            <img className="sidebar-logo" src={logoUrl} alt="Compadr" />
-            <label className="visually-hidden" htmlFor={repositoryLabel}>
-              Repository
-            </label>
-            <select
-              id={repositoryLabel}
-              className="select repository-select"
-              value={repository ?? ''}
-              disabled={repositories.length === 0}
-              onChange={event => selectRepository(event.target.value)}
+            <div className="sidebar-head">
+              <img className="sidebar-logo" src={logoUrl} alt="Compadr" />
+              {/* On a narrow screen the navigation folds under this button. */}
+              <button
+                type="button"
+                className="sidebar-toggle"
+                aria-expanded={menuOpen}
+                aria-controls={menuId}
+                onClick={() => setMenuOpen(open => !open)}
+              >
+                {menuOpen ? 'Close the menu' : 'Menu'}
+              </button>
+            </div>
+            <div
+              id={menuId}
+              className="sidebar-body"
+              data-open={menuOpen || undefined}
             >
-              {repositories.map(name => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <nav aria-label="Main">
-              {navigation(hosting === 'portal').map(({ group, views }) => (
-                <div key={group} className="nav-group">
-                  <h2 className="nav-group-title">{group}</h2>
-                  <ul>
-                    {views.map(item => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          className="nav-item"
-                          aria-current={
-                            unknown === undefined && item.id === view
-                              ? 'page'
-                              : undefined
-                          }
-                          onClick={() => selectView(item.id)}
-                        >
-                          {item.label}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </nav>
-            {me && (
-              <AccountSummary
-                me={me}
-                account={account}
-                current={view === 'account'}
-                onOpen={() => selectView('account')}
-              />
-            )}
+              <label className="visually-hidden" htmlFor={repositoryLabel}>
+                Repository
+              </label>
+              <select
+                id={repositoryLabel}
+                className="select repository-select"
+                value={repository ?? ''}
+                disabled={repositories.length === 0}
+                onChange={event => selectRepository(event.target.value)}
+              >
+                {repositories.map(name => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <nav aria-label="Main">
+                {navigation(hosting === 'portal').map(({ group, views }) => (
+                  <div key={group} className="nav-group">
+                    <h2 className="nav-group-title">{group}</h2>
+                    <ul>
+                      {views.map(item => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className="nav-item"
+                            aria-current={
+                              unknown === undefined && item.id === view
+                                ? 'page'
+                                : undefined
+                            }
+                            onClick={() => selectView(item.id)}
+                          >
+                            {item.label}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </nav>
+              {me && (
+                <AccountSummary
+                  me={me}
+                  account={account}
+                  current={view === 'account'}
+                  onOpen={() => selectView('account')}
+                />
+              )}
+            </div>
           </aside>
           <div className="main">
             <header className="topbar">
