@@ -18,7 +18,13 @@ import {
   type Draft,
   type FollowedRecommendation,
 } from '@compadr/cli/drafts'
-import { createDriftReport, runGit, type LocateWasm } from '@compadr/engine'
+import {
+  createDriftReport,
+  readDecisionRecords,
+  runGit,
+  type DecisionRecords,
+  type LocateWasm,
+} from '@compadr/engine'
 import type { DriftReport } from '@compadr/format'
 import { basename } from 'node:path'
 import type {
@@ -57,6 +63,8 @@ export interface DraftOptions {
   generatorVersion: string
   locateWasm?: LocateWasm
   run?: CommandRunner
+  /** Computes the report of a tip; `createDriftReport` by default. Tests delay it. */
+  createReport?: typeof createDriftReport
   /** The date of an acceptance or a validation; now by default. Tests fix it. */
   now?: () => Date
   /**
@@ -257,8 +265,9 @@ export function consoleDrafts(
     )
     return next
   }
-  // The report of each tip, by commit.
+  // The report of each tip, by commit, and the reports already computed.
   const tips = new Map<string, Promise<DriftReport>>()
+  const ready = new Map<string, DriftReport>()
 
   /** A valid draft name, or null. */
   function validName(name: string): string | null {
@@ -297,16 +306,20 @@ export function consoleDrafts(
     ).trim()
     let report = tips.get(tip)
     if (report === undefined) {
-      report = createDriftReport(drafts.clone, {
+      report = (options.createReport ?? createDriftReport)(drafts.clone, {
         ref: tip,
         adrDir: repository.adrDir,
         name: basename(repository.repository),
         generatorVersion: options.generatorVersion,
         locateWasm: options.locateWasm,
-      }).then(computed => ({
-        ...computed,
-        repository: { ...computed.repository, ref: draft.branch },
-      }))
+      }).then(computed => {
+        const kept = {
+          ...computed,
+          repository: { ...computed.repository, ref: draft.branch },
+        }
+        ready.set(tip, kept)
+        return kept
+      })
       tips.set(tip, report)
       report.catch(() => tips.delete(tip))
     }
@@ -387,16 +400,62 @@ export function consoleDrafts(
     return fromReport ?? options.name
   }
 
-  async function add(
+  /**
+   * The records of the tip of a draft and their citations: from the report
+   * of the tip when the server has it, else read without the signals, which
+   * costs a fraction of a report.
+   */
+  async function tipRecords(
+    repository: DraftRepository,
+    draft: Draft
+  ): Promise<DecisionRecords> {
+    const drafts = await store(repository)
+    const tip = (
+      await runGit(drafts.clone, 'rev-parse', [`${draft.branch}^{commit}`])
+    ).trim()
+    // A report still being computed would make the acceptance wait for the
+    // signals: only a report that is ready serves.
+    const known = ready.get(tip)
+    if (known !== undefined) return known
+    const records = await readDecisionRecords(drafts.clone, {
+      ref: tip,
+      adrDir: repository.adrDir,
+      name: basename(repository.repository),
+    })
+    return {
+      ...records,
+      repository: { ...records.repository, ref: draft.branch },
+    }
+  }
+
+  /** A correction built from what `addFrom` reads at the tip of a draft. */
+  type Correct<R> = (
+    repository: DraftRepository,
+    draft: Draft,
+    report: R,
+    read: (file: string) => Promise<string>
+  ) => Promise<Parameters<DraftStore['add']>[1]>
+
+  /** Adds the correction that `correct` builds from the report of the tip. */
+  function add(
     reportId: string,
     requested: unknown,
     author: CommitAuthor | undefined,
-    correct: (
-      repository: DraftRepository,
-      draft: Draft,
-      report: DriftReport,
-      read: (file: string) => Promise<string>
-    ) => Promise<Parameters<DraftStore['add']>[1]>
+    correct: Correct<DriftReport>
+  ): Promise<DraftState> {
+    return addFrom(tipReport, reportId, requested, author, correct)
+  }
+
+  /**
+   * Adds the correction that `correct` builds from the tip of the draft, as
+   * `tipOf` reads it.
+   */
+  async function addFrom<R extends DecisionRecords>(
+    tipOf: (repository: DraftRepository, draft: Draft) => Promise<R>,
+    reportId: string,
+    requested: unknown,
+    author: CommitAuthor | undefined,
+    correct: Correct<R>
   ): Promise<DraftState> {
     const found = owner(reportId)
     if (found === undefined) {
@@ -408,7 +467,7 @@ export function consoleDrafts(
       const drafts = await store(repository)
       const { draft, created } = await open(repository, name)
       try {
-        const report = await tipReport(repository, draft)
+        const report = await tipOf(repository, draft)
         const tip = report.repository.commit
         const correction = await correct(repository, draft, report, file =>
           runGit(drafts.clone, 'show', [`${tip}:${file}`])
@@ -503,7 +562,10 @@ export function consoleDrafts(
         throw new DraftRequestError('decision must be the number of a decision')
       }
       const followed = followedRecommendation(request.recommendation)
-      return add(
+      // The acceptance reads the records and their citations, not the
+      // signals.
+      return addFrom(
+        tipRecords,
         reportId,
         request.draft,
         authorOf(actor),

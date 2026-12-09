@@ -114,3 +114,41 @@ export async function createDriftReport(
   report.zones = computeZones(report, repo.files)
   return DriftReportSchema.parse(report)
 }
+
+/**
+ * What a correction of the status of a record reads in a report: the
+ * repository, the decisions and their citations in the code.
+ */
+export type DecisionRecords = Pick<
+  DriftReport,
+  'repository' | 'decisions' | 'citations'
+>
+
+const DecisionRecordsSchema = DriftReportSchema.pick({
+  repository: true,
+  decisions: true,
+  citations: true,
+})
+
+/**
+ * Reads the decision records of the repository at `path` and their
+ * citations, without computing the signals. The values are those of the
+ * drift report of the same commit, for a fraction of its git commands.
+ */
+export async function readDecisionRecords(
+  path: string,
+  options: Pick<DriftReportOptions, 'ref' | 'adrDir' | 'name'> = {}
+): Promise<DecisionRecords> {
+  const repo = await Repository.open(path, options.ref ?? 'HEAD')
+  const corpus = await readCorpus(repo, options.adrDir)
+  return DecisionRecordsSchema.parse({
+    repository: {
+      name: options.name ?? lastFolder(path),
+      ref: repo.ref,
+      commit: repo.commit,
+      adrDir: corpus.adrDir,
+    },
+    decisions: corpus.decisions,
+    citations: corpus.citations,
+  })
+}

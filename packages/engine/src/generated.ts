@@ -63,7 +63,9 @@ const FRENCH =
  * Language of the records: French when most titles read as French. Compadr
  * writes the generated files in that language.
  */
-export function recordLanguage(report: DriftReport): RecordLanguage {
+export function recordLanguage(
+  report: Pick<DriftReport, 'decisions'>
+): RecordLanguage {
   const french = report.decisions.filter(d => FRENCH.test(d.title)).length
   return french * 2 > report.decisions.length ? 'fr' : 'en'
 }
