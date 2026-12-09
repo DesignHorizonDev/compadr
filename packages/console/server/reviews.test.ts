@@ -7,6 +7,7 @@ import {
   ghCommandEnvironment,
   listOpenPullRequests,
   openPullRequests,
+  pullRequestReader,
   type PullRequestListing,
 } from './pull-requests.ts'
 import { ReportCache } from '@compadr/mcp'
@@ -253,9 +254,8 @@ describe('the reviews of the console server', () => {
 
     // A first failure has no previous reading: no pull request.
     const first = await rows()
-    expect(first.problems).toEqual([
-      expect.stringMatching(/: gh could not list the open pull requests$/),
-    ])
+    // The reader of the pull requests writes the reason, not the list.
+    expect(first.problems).toEqual([])
     expect(first.rows.length).toBeGreaterThan(0)
     for (const row of first.rows) {
       expect(row.pullRequest).toBeNull()
@@ -430,6 +430,39 @@ describe('listOpenPullRequests', () => {
       Promise.resolve('not json')
     )
     expect(unreadable.ok).toBe(false)
+  })
+
+  it('writes the reason of a failure once, until it changes or a reading succeeds', async () => {
+    const answers: (() => Promise<string>)[] = [
+      () => Promise.reject(new Error('HTTP 401: Bad credentials')),
+      () => Promise.reject(new Error('HTTP 401: Bad credentials')),
+      () => Promise.reject(new Error('gh: command not found')),
+      () => Promise.resolve('[]'),
+      () => Promise.reject(new Error('HTTP 401: Bad credentials')),
+    ]
+    const warned: string[] = []
+    const read = pullRequestReader(
+      message => warned.push(message),
+      () => answers.shift()!()
+    )
+    const listings = []
+    for (let i = 0; i < 5; i++) listings.push(await read('/repo'))
+    expect(listings.map(listing => listing.ok)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ])
+    expect(warned).toEqual([
+      '/repo: gh pr list failed: HTTP 401: Bad credentials',
+      '/repo: gh pr list failed: gh: command not found',
+      '/repo: gh pr list failed: HTTP 401: Bad credentials',
+    ])
+    // Each repository keeps its own reason.
+    answers.push(() => Promise.reject(new Error('HTTP 401: Bad credentials')))
+    await read('/other')
+    expect(warned).toHaveLength(4)
   })
 
   it('reads no pull request, without a failure, in a repository without a GitHub remote', async () => {

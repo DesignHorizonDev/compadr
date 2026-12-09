@@ -362,9 +362,8 @@ export function repositoryReports(
         ])
         const pullRequests = pullRequestsRead.list
         const unreadablePullRequests = pullRequestsRead.problem !== undefined
-        if (unreadablePullRequests) {
-          problems.push(`${repository.id}: ${pullRequestsRead.problem}`)
-        }
+        // The reader of the pull requests writes the reason of a failure
+        // itself, once: the page asks again at each visit.
         if (behind !== undefined) {
           bases.push({ baseReportId: repository.id, ...behind })
         }

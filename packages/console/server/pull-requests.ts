@@ -126,3 +126,32 @@ export async function openPullRequests(
   const listing = await listOpenPullRequests(repository, run)
   return listing.ok ? listing.pullRequests : []
 }
+
+/**
+ * Reads the open pull requests of a repository, and writes the reason of a
+ * failure of gh with `warn`. Each page of the reviews reads them again: the
+ * same reason is written once, until a reading succeeds or the reason
+ * changes.
+ */
+export function pullRequestReader(
+  warn: (message: string) => void,
+  run: GhRunner = runGh
+): (repository: string) => Promise<PullRequestListing> {
+  const lastReason = new Map<string, string>()
+  return async repository => {
+    const reasons: string[] = []
+    const listing = await listOpenPullRequests(repository, run, reason =>
+      reasons.push(reason)
+    )
+    if (listing.ok) {
+      lastReason.delete(repository)
+      return listing
+    }
+    const reason = reasons.join('; ') || listing.problem
+    if (lastReason.get(repository) !== reason) {
+      lastReason.set(repository, reason)
+      warn(`${repository}: ${reason}`)
+    }
+    return listing
+  }
+}
