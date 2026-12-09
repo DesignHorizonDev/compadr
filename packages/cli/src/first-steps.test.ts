@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
-import { parseNextSteps } from '@compadr/format'
+import { parseNextSteps, type DriftReport } from '@compadr/format'
 import {
   afterAll,
   beforeAll,
@@ -93,7 +93,7 @@ describe('compadr next', () => {
     const { code, out, err } = await run('next', empty.path)
     expect(code).toBe(0)
     expect(out).toBe(
-      `1. ${empty.path.slice(empty.path.lastIndexOf('/') + 1)} has no decision record in docs/adr. Write a first record with compadr init.`
+      `1. ${empty.path.slice(empty.path.lastIndexOf('/') + 1)} has no decision record in docs/adr.`
     )
     expect(err).toEqual([
       '◇ Compadr read docs/adr (the default folder, since no usual folder holds a record). A record is a Markdown file named NNNN-title.md.',
@@ -101,6 +101,14 @@ describe('compadr next', () => {
       '◇ If the records are in another folder, set decisions.dir in compadr.yml at the root of the repository, or pass --adr-dir.',
       `◇ To write a first record in a local draft, run: compadr init ${empty.path} --draft first`,
     ])
+  })
+
+  it('lists the numbers of the proposed decisions, and names the view where a person accepts them', async () => {
+    const { code, out } = await run('next', filled.path)
+    expect(code).toBe(0)
+    expect(out).toBe(
+      `1. ${filled.path.slice(filled.path.lastIndexOf('/') + 1)} has 1 proposed decision that waits for acceptance: ADR 0002. A person accepts it in the Decisions view of compadr console.`
+    )
   })
 
   it('writes the steps as JSON', async () => {
@@ -220,6 +228,12 @@ describe('compadr init', () => {
       cacheDir
     )
     expect(first.code).toBe(0)
+    const draft = `${shellArgument(empty.path)} again`
+    expect(first.err).toEqual([
+      `✔ draft again: 1 commit. Run compadr draft show ${draft} to review it, then compadr draft publish ${draft} to push it.`,
+      '◇ Next: once the draft is published, fill in the sections of the record on the branch of the draft (compadr/again by default), then change its status to Accepted. The coverage stays at zero until a decision is accepted.',
+      '◇ Then run compadr check in CI, so that a pull request fails when it breaks a decision in force.',
+    ])
     const again = await run(
       'init',
       empty.path,
@@ -280,6 +294,71 @@ describe('nextStepLines', () => {
     ).toEqual([
       '1. shop has 1 broken signal. Each one marks a decision that no longer matches the code: run compadr check.',
       '2. 2 of 9 zones of shop are covered. compadr coverage lists the zones without a decision.',
+    ])
+  })
+
+  const proposedStep = (proposed: number) => ({
+    kind: 'accept-proposed',
+    target: { kind: 'decision' as const, number: 35 },
+    method: 'automatic' as const,
+    verification: 'no-proposed-decision',
+    data: { proposed },
+  })
+  const reportWith = (numbers: number[]) =>
+    ({
+      decisions: [
+        { number: 1, status: 'accepted' },
+        ...numbers.map(number => ({ number, status: 'proposed' })),
+      ],
+    }) as unknown as DriftReport
+
+  it('names the view and the command of the signals to review', () => {
+    expect(
+      nextStepLines({
+        schemaVersion: 1,
+        repository,
+        steps: [
+          {
+            kind: 'review-signals',
+            target: { kind: 'repository' },
+            method: 'automatic',
+            verification: 'no-review-signal',
+            data: { review: 14 },
+          },
+        ],
+      })
+    ).toEqual([
+      '1. shop has 14 signals to review. In the Drift view of compadr console, a person checks that the cited code still follows its decision. The command compadr mark-checked then records the check.',
+    ])
+  })
+
+  it('lists the proposed decisions in order', () => {
+    expect(
+      nextStepLines(
+        { schemaVersion: 1, repository, steps: [proposedStep(2)] },
+        reportWith([36, 35])
+      )
+    ).toEqual([
+      '1. shop has 2 proposed decisions that wait for acceptance: ADR 0035 and 0036. A person accepts them in the Decisions view of compadr console.',
+    ])
+  })
+
+  it('lists the first proposed decisions and counts the rest', () => {
+    expect(
+      nextStepLines(
+        { schemaVersion: 1, repository, steps: [proposedStep(7)] },
+        reportWith([35, 36, 37, 38, 39, 40, 41])
+      )
+    ).toEqual([
+      '1. shop has 7 proposed decisions that wait for acceptance: ADR 0035, 0036, 0037, 0038, 0039 and 2 more. A person accepts them in the Decisions view of compadr console.',
+    ])
+  })
+
+  it('names the first proposed decision without the report', () => {
+    expect(
+      nextStepLines({ schemaVersion: 1, repository, steps: [proposedStep(2)] })
+    ).toEqual([
+      '1. shop has 2 proposed decisions that wait for acceptance, from ADR 0035. A person accepts them in the Decisions view of compadr console.',
     ])
   })
 
