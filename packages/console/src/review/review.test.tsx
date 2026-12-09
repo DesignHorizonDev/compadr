@@ -222,6 +222,40 @@ describe('ReviewsView', () => {
     ])
   })
 
+  it('gives its own row to a record that takes the number of another one', async () => {
+    const clash: ReviewSource = {
+      list: () =>
+        Promise.resolve({
+          reviews: [
+            review,
+            {
+              ...review,
+              reportId: 'app--feat-queue',
+              branch: 'feat/queue',
+              pullRequest: null,
+              proposed: [
+                {
+                  ...review.proposed[0]!,
+                  title: 'Queue of outgoing mails',
+                  file: 'docs/adr/0058-queue.md',
+                },
+              ],
+            },
+          ],
+          changes: [],
+        }),
+    }
+    render(<ReviewsView reviews={clash} reports={reports} baseReportId="app" />)
+    const table = await screen.findByRole('table', {
+      name: 'Proposed decisions',
+    })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows.map(row => row.querySelector('td')!.textContent)).toEqual([
+      'ADR-0058 Queue of outgoing mailsNew record on 1 branch',
+      'ADR-0058 Reply address of team mailsNew record on 1 branch',
+    ])
+  })
+
   it('hides the commands of the pull request when the server leaves out their kind', async () => {
     const user = userEvent.setup()
     render(

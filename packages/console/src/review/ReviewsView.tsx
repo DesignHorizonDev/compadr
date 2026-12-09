@@ -164,20 +164,37 @@ interface ProposedOnBranch {
   record: ProposedRecord
 }
 
-/** The proposed records by decision, in the order of their numbers. */
-function byDecision(
-  reviews: readonly ReviewSummary[]
-): [number, ProposedOnBranch[]][] {
-  const decisions = new Map<number, ProposedOnBranch[]>()
+/**
+ * The proposed records by decision, in the order of their numbers. Two
+ * branches that give one number to records of different titles propose two
+ * records: each gets its own row.
+ */
+function byDecision(reviews: readonly ReviewSummary[]): {
+  key: string
+  number: number
+  title: string
+  entries: ProposedOnBranch[]
+}[] {
+  const decisions = new Map<
+    string,
+    { key: string; number: number; title: string; entries: ProposedOnBranch[] }
+  >()
   for (const review of reviews) {
     for (const record of review.proposed) {
-      decisions.set(record.number, [
-        ...(decisions.get(record.number) ?? []),
-        { review, record },
-      ])
+      const key = `${record.number}:${record.title}`
+      const group = decisions.get(key) ?? {
+        key,
+        number: record.number,
+        title: record.title,
+        entries: [],
+      }
+      group.entries.push({ review, record })
+      decisions.set(key, group)
     }
   }
-  return [...decisions].sort(([a], [b]) => a - b)
+  return [...decisions.values()].sort(
+    (a, b) => a.number - b.number || a.title.localeCompare(b.title)
+  )
 }
 
 const branches = (n: number) => (n === 1 ? '1 branch' : `${n} branches`)
@@ -205,7 +222,7 @@ function ProposedTable({
 }) {
   return (
     <div className="table-wrap">
-      <table className="signals" aria-label={label}>
+      <table className="signals review-table" aria-label={label}>
         <thead>
           <tr>
             <th scope="col">Proposed decision</th>
@@ -213,10 +230,10 @@ function ProposedTable({
           </tr>
         </thead>
         <tbody>
-          {byDecision(reviews).map(([number, entries]) => (
-            <tr key={number}>
+          {byDecision(reviews).map(({ key, number, title, entries }) => (
+            <tr key={key}>
               <td className="review-decision">
-                <code>{decisionLabel(number)}</code> {entries[0]!.record.title}
+                <code>{decisionLabel(number)}</code> {title}
                 <p className="signal-target muted">{changeText(entries)}</p>
               </td>
               <td>
