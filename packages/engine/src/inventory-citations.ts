@@ -61,10 +61,12 @@ const SECTION = /^[ \t,]*(?:§|section[ \t]+|sect\.[ \t]*)[ \t]*(\d+(?:\.\d+)*)/
 const HEADING_NUMBER =
   /^#{1,6}[ \t]+(?:§[ \t]*)?(\d+(?:\.\d+)*)\.?(?=[ \t]|$)/gm
 
+/** Test files, whose paths to documents are often made up. */
+const TEST_FILE =
+  /(?:^|\/)(?:tests?|__tests__|spec|specs|fixtures|testdata|test_data)\/|[._-](?:test|spec)\.[^/]+$|_test\.[^/]+$/i
+
 const escapeRegExp = (value: string) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-// `git grep -E` reads POSIX extended expressions, which escape the same way.
-const escapeExtended = escapeRegExp
 
 /** The cited section numbers that a document can be checked against. */
 function headingNumbers(path: string, text: string): Set<string> | null {
@@ -119,12 +121,29 @@ export class CitationCollector {
   readonly broken: BrokenCitation[] = []
 
   private readonly files: ReadonlySet<string>
+  private readonly folders = new Set<string>()
+  private readonly countedAside: (path: string) => boolean
 
+  /**
+   * `countedAside` names the documents that the inventory counts without
+   * listing, such as release notes: a path to one of them is never broken.
+   */
   constructor(
     documents: readonly CitableDocument[],
-    files: ReadonlySet<string>
+    files: ReadonlySet<string>,
+    countedAside: (path: string) => boolean = () => false
   ) {
     this.files = files
+    this.countedAside = countedAside
+    for (const file of files) {
+      let end = file.lastIndexOf('/')
+      while (end > 0) {
+        const folder = file.slice(0, end)
+        if (this.folders.has(folder)) break
+        this.folders.add(folder)
+        end = folder.lastIndexOf('/')
+      }
+    }
     const own = (term: string, path: string) => {
       if (!this.owners.has(term)) this.owners.set(term, path)
     }
@@ -165,32 +184,33 @@ export class CitationCollector {
           )
   }
 
-  /** The patterns of the search, for `git grep -E`. */
-  searchPatterns(): string[] {
-    return [
-      ...[...this.owners.keys()].map(escapeExtended),
-      DOCUMENT_PATH_SEARCH,
-    ]
+  /** The names that cite a document, for `git grep -F`. */
+  terms(): string[] {
+    return [...this.owners.keys()]
   }
 
   /**
    * The document that a path cited in `file` names. False when the path
-   * names another file of the repository, null when it names none.
+   * names another file of the repository, or when the engine cannot tell:
+   * a test makes up paths, and a path whose folder does not exist is often
+   * built by the code. Null when the path names no file of a folder that
+   * exists.
    */
   private resolvePath(file: string, cited: string): string | false | null {
     const folder = file.includes('/')
       ? file.slice(0, file.lastIndexOf('/'))
       : ''
-    for (const candidate of [
+    const candidates = [
       normalize(cited),
       normalize(folder === '' ? cited : `${folder}/${cited}`),
-    ]) {
-      if (candidate === null || !this.files.has(candidate)) continue
+    ].filter((candidate): candidate is string => candidate !== null)
+    for (const candidate of candidates) {
+      if (!this.files.has(candidate)) continue
       return this.headings.has(candidate) ? candidate : false
     }
     // A path written from another folder: the document whose path ends with it.
     const tail = normalize(cited.replace(/^(?:\.{1,2}\/)+/, ''))
-    if (tail === null || tail === '') return null
+    if (tail === null || tail === '') return false
     const name = tail.slice(tail.lastIndexOf('/') + 1)
     for (const path of this.documentByName.get(name) ?? []) {
       if (path === tail || path.endsWith(`/${tail}`)) return path
@@ -198,6 +218,11 @@ export class CitationCollector {
     for (const tracked of this.files) {
       if (tracked.endsWith(`/${tail}`)) return false
     }
+    if (TEST_FILE.test(file)) return false
+    const missing = candidates.find(candidate =>
+      this.folders.has(candidate.slice(0, candidate.lastIndexOf('/')))
+    )
+    if (missing === undefined || this.countedAside(missing)) return false
     return null
   }
 
@@ -295,39 +320,70 @@ export class CitationCollector {
 }
 
 /**
- * Searches the code of the commit for the citations of the documents, with
- * one `git grep`. `decisionsDir` holds the records, which are not code.
+ * Searches the code of the commit for the citations of the documents. One
+ * `git grep -F` finds the names of all the documents, and one `git grep -E`
+ * finds the paths: a single extended expression with hundreds of names is
+ * many times slower. `decisionsDir` holds the records, which are not code.
  */
 export async function collectCitations(
   repo: Repository,
   documents: readonly CitableDocument[],
-  decisionsDir: string
+  decisionsDir: string,
+  countedAside?: (path: string) => boolean
 ): Promise<CitationCollector> {
-  const collector = new CitationCollector(documents, repo.files)
-  const patterns = collector.searchPatterns().flatMap(p => ['-e', p])
-  await forEachGitLine(
-    repo.path,
-    'grep',
-    [
-      '-n',
-      '-z',
-      '-I',
-      '-E',
-      ...patterns,
-      repo.commit,
-      '--',
-      '.',
-      `:(exclude)${decisionsDir}/**`,
-      ...NOT_CODE,
-    ],
-    row => {
-      // <commit>:<file>\0<line>\0<content>
-      const [location, line, ...content] = row.split('\0')
-      if (location === undefined || line === undefined) return
-      const file = location.slice(location.indexOf(':') + 1)
-      collector.addLine(file, Number(line), content.join('\0'))
-    },
-    { okExitCodes: [1] }
+  const collector = new CitationCollector(documents, repo.files, countedAside)
+  const pathspec = [
+    repo.commit,
+    '--',
+    '.',
+    `:(exclude)${decisionsDir}/**`,
+    ...NOT_CODE,
+  ]
+  // A line that both searches find is read once.
+  const rows = new Map<
+    string,
+    { file: string; line: number; content: string }
+  >()
+  const keep = (row: string) => {
+    // <commit>:<file>\0<line>\0<content>
+    const [location, line, ...content] = row.split('\0')
+    if (location === undefined || line === undefined) return
+    const file = location.slice(location.indexOf(':') + 1)
+    rows.set(`${file}\0${line}`, {
+      file,
+      line: Number(line),
+      content: content.join('\0'),
+    })
+  }
+  const terms = collector.terms()
+  await Promise.all([
+    terms.length === 0
+      ? Promise.resolve()
+      : forEachGitLine(
+          repo.path,
+          'grep',
+          [
+            '-n',
+            '-z',
+            '-I',
+            '-F',
+            ...terms.flatMap(term => ['-e', term]),
+            ...pathspec,
+          ],
+          keep,
+          { okExitCodes: [1] }
+        ),
+    forEachGitLine(
+      repo.path,
+      'grep',
+      ['-n', '-z', '-I', '-E', '-e', DOCUMENT_PATH_SEARCH, ...pathspec],
+      keep,
+      { okExitCodes: [1] }
+    ),
+  ])
+  const sorted = [...rows.values()].sort((a, b) =>
+    a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line
   )
+  for (const row of sorted) collector.addLine(row.file, row.line, row.content)
   return collector
 }

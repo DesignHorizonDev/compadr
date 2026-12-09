@@ -16,7 +16,10 @@
           "type": "string"
         }
       },
-      "required": ["name", "version"],
+      "required": [
+        "name",
+        "version"
+      ],
       "additionalProperties": false
     },
     "repository": {
@@ -36,7 +39,12 @@
           "description": "Folder of the decision records, left out of the inventory"
         }
       },
-      "required": ["name", "ref", "commit", "decisionsDir"],
+      "required": [
+        "name",
+        "ref",
+        "commit",
+        "decisionsDir"
+      ],
       "additionalProperties": false
     },
     "generatedAt": {
@@ -53,22 +61,37 @@
           },
           "title": {
             "description": "First level-one heading of the document, if any",
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "class": {
             "type": "string",
-            "enum": ["probable-decision", "draft", "guide", "working-rules"]
+            "enum": [
+              "probable-decision",
+              "draft",
+              "guide",
+              "working-rules"
+            ]
           },
           "marks": {
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["copy", "superseded", "no-status"]
+              "enum": [
+                "copy",
+                "superseded",
+                "no-status"
+              ]
             }
           },
           "status": {
             "description": "First sentence of the status written in the head of the document, as written",
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "shortNames": {
             "type": "array",
@@ -86,7 +109,10 @@
           },
           "copyOf": {
             "description": "Path of the document that holds the same text, for a copy",
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lines": {
             "type": "integer",
@@ -131,7 +157,10 @@
                       "maximum": 9007199254740991
                     }
                   },
-                  "required": ["section", "count"],
+                  "required": [
+                    "section",
+                    "count"
+                  ],
                   "additionalProperties": false
                 },
                 "description": "Numbered sections that the citations name, such as \"9\" or \"8.3\", by number of citations"
@@ -144,7 +173,12 @@
                 "description": "Zones of the code that cite the document most, by number of files, as the report names its zones"
               }
             },
-            "required": ["count", "files", "sections", "zones"],
+            "required": [
+              "count",
+              "files",
+              "sections",
+              "zones"
+            ],
             "additionalProperties": false
           }
         },
@@ -192,15 +226,27 @@
           },
           "document": {
             "description": "Path of the cited document, for a missing section",
-            "type": ["string", "null"]
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reason": {
             "type": "string",
-            "enum": ["missing-document", "missing-section"],
+            "enum": [
+              "missing-document",
+              "missing-section"
+            ],
             "description": "missing-document: the cited path is not in the repository. missing-section: the document has no heading with the cited number"
           }
         },
-        "required": ["file", "line", "cited", "document", "reason"],
+        "required": [
+          "file",
+          "line",
+          "cited",
+          "document",
+          "reason"
+        ],
         "additionalProperties": false
       },
       "description": "Citations of a document or a section that does not exist"

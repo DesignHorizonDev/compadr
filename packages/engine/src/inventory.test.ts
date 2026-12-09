@@ -95,6 +95,12 @@ beforeAll(() => {
         'server/storage/engine.go':
           '// RFC 12 section 2 picks the engine. RFC 1 is another text.\npackage storage\n',
         'web/app/page.tsx': "import notes from '../../docs/appendix-a.md'\n",
+        // Paths that a script builds, that a test makes up, or that name a
+        // release note: none of them is a broken citation.
+        'scripts/package.sh':
+          'cp README.md "$ARCHIVE_DIR/README.md"\ncp x build/out/notes.md\n',
+        'server/sync/queue.test.ts': "const path = 'docs/made-up.md'\n",
+        'scripts/release.ts': "const fragment = 'changelog.d/99.fix.md'\n",
       },
     },
   ])

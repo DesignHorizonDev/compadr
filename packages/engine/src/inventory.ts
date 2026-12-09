@@ -484,7 +484,8 @@ export async function createInventory(
       copyOf: copies[i]!,
       text: texts[i]!,
     })),
-    folder.dir
+    folder.dir,
+    isReleaseNote
   )
 
   const documents: InventoryDocument[] = listed.map((file, i) => {
