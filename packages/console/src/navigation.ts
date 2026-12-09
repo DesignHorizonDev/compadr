@@ -2,6 +2,7 @@
 // VIEW_GROUPS.
 
 import {
+  NAV_LINKS,
   VIEW_GROUPS,
   VIEWS,
   viewEntry,
@@ -14,8 +15,9 @@ export type { ViewId } from './views.ts'
 const ENTRIES: readonly ViewEntry[] = VIEWS
 
 /**
- * The groups of the sidebar and their views. Without a portal, the views of
- * the portal stay out, and a group without a view too.
+ * The groups of the sidebar, their views and their links. Without a portal,
+ * the views of the portal stay out, and a group without a view or a link
+ * too.
  */
 export function navigation(portal: boolean) {
   return VIEW_GROUPS.map(group => ({
@@ -23,7 +25,8 @@ export function navigation(portal: boolean) {
     views: ENTRIES.filter(
       view => view.group === group && (portal || view.portal !== true)
     ) as { id: ViewId; label: string }[],
-  })).filter(({ views }) => views.length > 0)
+    links: NAV_LINKS.filter(link => link.group === group),
+  })).filter(({ views, links }) => views.length + links.length > 0)
 }
 
 export const DEFAULT_VIEW: ViewId = 'drift'

@@ -34,9 +34,9 @@ function context(change: Partial<ViewContext> = {}): ViewContext {
 }
 
 describe('viewContent', () => {
-  it('gives each view of the sidebar a content, except the views without a page', () => {
+  it('gives each view of the sidebar a content', () => {
     const without = VIEWS.filter(view => VIEW_CONTENT[view.id] === undefined)
-    expect(without.map(view => view.id)).toEqual(['mcp'])
+    expect(without.map(view => view.id)).toEqual([])
   })
 
   it('renders nothing while the data of the view is missing', () => {
@@ -46,7 +46,6 @@ describe('viewContent', () => {
     ).toBeUndefined()
     expect(viewContent('reviews', context())).toBeUndefined()
     expect(viewContent('account', context())).toBeUndefined()
-    expect(viewContent('mcp', context())).toBeUndefined()
   })
 
   it('renders the pages of an administrator for an administrator only', () => {
