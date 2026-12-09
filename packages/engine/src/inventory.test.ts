@@ -529,6 +529,9 @@ describe('citations', () => {
       zones: ['web/app'],
     })
     expect(citations('rfcs/0013-index.md').count).toBe(0)
+    // src/sync.ts, server/sync/queue.ts, server/storage/engine.go and
+    // web/app/page.tsx.
+    expect(inventory.citingFiles).toBe(4)
   })
 
   it('reports a missing document and a missing section', async () => {

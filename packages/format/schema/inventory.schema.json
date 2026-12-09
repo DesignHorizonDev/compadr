@@ -206,6 +206,12 @@
       "maximum": 9007199254740991,
       "description": "Number of release notes and changelog fragments, counted and not listed"
     },
+    "citingFiles": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Code files that cite at least one probable decision or draft"
+    },
     "brokenCitations": {
       "type": "array",
       "items": {
@@ -259,6 +265,7 @@
     "generatedAt",
     "documents",
     "releaseNotes",
+    "citingFiles",
     "brokenCitations"
   ],
   "additionalProperties": false,

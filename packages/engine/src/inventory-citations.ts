@@ -300,6 +300,15 @@ export class CitationCollector {
   }
 
   /** The citations of a document, empty for a copy or an uncited document. */
+  /** Code files that cite at least one of the documents. */
+  filesCiting(paths: Iterable<string>): number {
+    const files = new Set<string>()
+    for (const path of paths) {
+      for (const file of this.tallies.get(path)?.files ?? []) files.add(file)
+    }
+    return files.size
+  }
+
   citationsOf(path: string): DocumentCitations {
     const tally = this.tallies.get(path)
     if (tally === undefined || tally.count === 0) {

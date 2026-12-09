@@ -39,6 +39,7 @@ const inventory: Inventory = {
     },
   ],
   releaseNotes: 4,
+  citingFiles: 2,
   brokenCitations: [
     {
       file: 'server/storage/index.ts',

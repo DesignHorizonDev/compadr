@@ -136,6 +136,10 @@ export const InventorySchema = z
       .describe(
         'Number of release notes and changelog fragments, counted and not listed'
       ),
+    citingFiles: z
+      .int()
+      .min(0)
+      .describe('Code files that cite at least one probable decision or draft'),
     brokenCitations: z
       .array(BrokenCitationSchema)
       .describe('Citations of a document or a section that does not exist'),

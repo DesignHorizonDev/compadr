@@ -528,6 +528,11 @@ export async function createInventory(
     ),
     documents,
     releaseNotes: releaseNotes.length,
+    citingFiles: citations.filesCiting(
+      documents
+        .filter(d => d.class === 'probable-decision' || d.class === 'draft')
+        .map(d => d.path)
+    ),
     brokenCitations: citations.broken,
   })
 }
