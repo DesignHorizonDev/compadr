@@ -567,6 +567,11 @@
     display: none;
   }
 
+  /* A table without a sort button and without selection keeps no header. */
+  .ui-table-stack thead:not(:has(.ui-table-sort, input)) {
+    display: none;
+  }
+
   .ui-table-stack,
   .ui-table-stack tbody,
   .ui-table-stack tr,

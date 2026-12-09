@@ -210,8 +210,9 @@ describe('ReviewsView', () => {
         .getAllByRole('button')
         .map(button => button.getAttribute('aria-label'))
     ).toEqual([
-      'Review ADR-0058 on feat/reply-to',
+      // Without a date from the server, the branches follow their names.
       'Review ADR-0058 on feat/other',
+      'Review ADR-0058 on feat/reply-to',
     ])
     const folded = screen
       .getByText('Dependency updates that change a record (2)')
@@ -403,6 +404,129 @@ describe('ReviewsView', () => {
       branch,
       commit: 'c'.repeat(40),
       pullRequest: null,
+    })
+
+    // The branches without a proposed decision show only where the server
+    // drafts records.
+    const noDrafting: DraftDecisionSource = {
+      available: () => Promise.resolve(false),
+      cached: () => Promise.resolve(null),
+      draft: () => Promise.reject(new Error('not in this test')),
+    }
+
+    it('lists the most recent branches first, then those without a date by name', async () => {
+      const dated: ReviewSource = {
+        list: () =>
+          Promise.resolve({
+            reviews: [],
+            changes: [
+              { ...change('fix-old'), lastCommitAt: '2026-12-01T10:00:00Z' },
+              { ...change('b-undated'), lastCommitAt: null },
+              // 09:30 in Paris is 08:30 UTC: older than fix-new.
+              {
+                ...change('fix-paris'),
+                lastCommitAt: '2026-12-08T09:30:00+01:00',
+              },
+              { ...change('fix-new'), lastCommitAt: '2026-12-08T09:00:00Z' },
+              change('a-undated'),
+            ],
+          }),
+      }
+      render(
+        <ReviewsView
+          reviews={dated}
+          reports={reports}
+          baseReportId="app"
+          drafting={noDrafting}
+        />
+      )
+      const table = await screen.findByRole('table', {
+        name: 'Branches that change the code',
+      })
+      expect(table.className).toContain('ui-table-stack')
+      const rows = within(table).getAllByRole('row').slice(1)
+      expect(rows.map(row => row.querySelector('code')?.textContent)).toEqual([
+        'fix-new',
+        'fix-paris',
+        'fix-old',
+        'a-undated',
+        'b-undated',
+      ])
+      expect(
+        within(table).getByRole('columnheader', { name: 'Last commit' })
+      ).toBeTruthy()
+      expect(rows[0]!.textContent).toContain('Dec 8, 2026')
+    })
+
+    it('keeps the columns of an older server, which gives no date', async () => {
+      render(
+        <ReviewsView
+          reviews={{
+            list: () =>
+              Promise.resolve({
+                reviews: [],
+                changes: [change('fix-b'), change('fix-a')],
+              }),
+          }}
+          reports={reports}
+          baseReportId="app"
+          drafting={noDrafting}
+        />
+      )
+      const table = await screen.findByRole('table', {
+        name: 'Branches that change the code',
+      })
+      expect(
+        within(table).queryByRole('columnheader', { name: 'Last commit' })
+      ).toBeNull()
+      const rows = within(table).getAllByRole('row').slice(1)
+      expect(rows.map(row => row.querySelector('code')?.textContent)).toEqual([
+        'fix-a',
+        'fix-b',
+      ])
+      expect(rows[0]!.textContent).toContain('None')
+      expect(screen.queryByText(/could not read the pull requests/)).toBeNull()
+    })
+
+    it('says when the server could not read the pull requests', async () => {
+      render(
+        <ReviewsView
+          reviews={{
+            list: () =>
+              Promise.resolve({
+                reviews: [],
+                changes: [
+                  { ...change('fix-a'), pullRequestUnreadable: true },
+                  {
+                    ...change('fix-b'),
+                    pullRequestUnreadable: true,
+                    pullRequest: {
+                      number: 7,
+                      title: 'Fix b',
+                      url: 'https://github.com/acme/app/pull/7',
+                      draft: false,
+                    },
+                  },
+                ],
+              }),
+          }}
+          reports={reports}
+          baseReportId="app"
+          drafting={noDrafting}
+        />
+      )
+      expect(
+        await screen.findByText(
+          'The server could not read the pull requests of this repository. Each branch shows the pull request of the previous reading, if any.'
+        )
+      ).toBeTruthy()
+      const table = screen.getByRole('table', {
+        name: 'Branches that change the code',
+      })
+      const rows = within(table).getAllByRole('row').slice(1)
+      expect(rows[0]!.textContent).toContain('Pull requests not read')
+      expect(rows[0]!.textContent).not.toContain('None')
+      expect(rows[1]!.textContent).toContain('#7 · previous reading')
     })
     const withChanges: ReviewSource = {
       list: () =>

@@ -50,21 +50,8 @@
   text-align: left;
 }
 
-/* On a narrow screen, the branches of a decision go under it. */
+/* On a narrow screen, a long branch name wraps. */
 @media (max-width: 720px) {
-  .review-table thead {
-    display: none;
-  }
-
-  .review-table tr,
-  .review-table td {
-    display: block;
-  }
-
-  .review-table td + td {
-    padding-top: 0;
-  }
-
   .review-branches code {
     overflow-wrap: anywhere;
     white-space: normal;

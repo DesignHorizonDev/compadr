@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import type { DriftReport } from '@compadr/format'
-import { decisionLabel } from '../drift/signals.ts'
+import { decisionLabel, formatDate } from '../drift/signals.ts'
 import { Markdown } from '../features/markdown.tsx'
 import { count, shortCommit } from '../format.ts'
 import type { ReportSource } from '../reports.ts'
@@ -13,13 +13,18 @@ import type {
   ReviewSource,
   ReviewSummary,
 } from '../reviews.ts'
-import { groupChanges, isDependencyBranch } from './branches.ts'
+import { byLastCommit, groupChanges, isDependencyBranch } from './branches.ts'
 import { DraftDecisionCell } from './DraftDecisionCell.tsx'
 import { openPullRequestCommand, reviewCommands } from './commands.ts'
 import { reviewPage, type OverlapReason } from './overlaps.ts'
 import { safeHref } from '../links.ts'
 import { placeAddress, readPlace } from '../place.ts'
-import { LocalCommand, useLocalCommand } from '../ui/index.ts'
+import {
+  DataTable,
+  LocalCommand,
+  useLocalCommand,
+  type DataColumn,
+} from '../ui/index.ts'
 import './review.css'
 
 type Loadable<T> =
@@ -112,9 +117,18 @@ export function ReviewsView({
   const behind = list.value.bases?.find(
     base => base.baseReportId === baseReportId && base.behind > 0
   )
+  const unreadable = [...mine, ...changes].some(
+    row => row.pullRequestUnreadable === true
+  )
   const onReference = (
     <>
       {behind && <BehindNote base={behind} />}
+      {unreadable && (
+        <p className="content-note" role="status">
+          The server could not read the pull requests of this repository. Each
+          branch shows the pull request of the previous reading, if any.
+        </p>
+      )}
       <ProposedOnReference reports={reports} baseReportId={baseReportId} />
     </>
   )
@@ -221,6 +235,9 @@ function byDecision(reviews: readonly ReviewSummary[]): {
       decisions.set(key, group)
     }
   }
+  for (const group of decisions.values()) {
+    group.entries.sort((a, b) => byLastCommit(a.review, b.review))
+  }
   return [...decisions.values()].sort(
     (a, b) => a.number - b.number || a.title.localeCompare(b.title)
   )
@@ -239,6 +256,14 @@ function changeText(entries: readonly ProposedOnBranch[]): string {
   return parts.join('\u00a0· ')
 }
 
+/** One proposed decision and the branches that change it. */
+interface ProposedRow {
+  key: string
+  number: number
+  title: string
+  entries: ProposedOnBranch[]
+}
+
 /** The proposed records, one row per decision with the branches that change it. */
 function ProposedTable({
   label,
@@ -249,59 +274,99 @@ function ProposedTable({
   reviews: readonly ReviewSummary[]
   onOpen: (review: ReviewSummary, number: number) => void
 }) {
+  const rows = useMemo(() => byDecision(reviews), [reviews])
+  const columns = useMemo(() => proposedColumns(onOpen), [onOpen])
   return (
-    <div className="table-wrap">
-      <table className="signals review-table" aria-label={label}>
-        <thead>
-          <tr>
-            <th scope="col">Proposed decision</th>
-            <th scope="col">Branches</th>
-          </tr>
-        </thead>
-        <tbody>
-          {byDecision(reviews).map(({ key, number, title, entries }) => (
-            <tr key={key}>
-              <td className="review-decision">
-                <code>{decisionLabel(number)}</code> {title}
-                <p className="signal-target muted">{changeText(entries)}</p>
-              </td>
-              <td>
-                <ul className="review-branches">
-                  {entries.map(({ review, record }) => (
-                    <li key={review.reportId}>
-                      <button
-                        type="button"
-                        className="link-button"
-                        aria-label={`Review ${decisionLabel(number)} on ${review.branch}`}
-                        onClick={() => onOpen(review, record.number)}
-                      >
-                        <code>{review.branch}</code>
-                      </button>{' '}
-                      <span className="muted">
-                        {shortCommit(review.commit)}
-                        {record.change === 'added' ? '\u00a0· new' : ''}
-                        {'\u00a0· '}
-                      </span>
-                      {review.pullRequest ? (
-                        <a
-                          href={safeHref(review.pullRequest.url)}
-                          rel="noreferrer"
-                        >
-                          #{review.pullRequest.number}
-                          {review.pullRequest.draft ? ' (draft)' : ''}
-                        </a>
-                      ) : (
-                        <span className="muted">No pull request</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </td>
-            </tr>
+    <DataTable
+      label={label}
+      rows={rows}
+      columns={columns}
+      rowId={row => row.key}
+      stack
+    />
+  )
+}
+
+function proposedColumns(
+  onOpen: (review: ReviewSummary, number: number) => void
+): DataColumn<ProposedRow>[] {
+  return [
+    {
+      id: 'decision',
+      header: 'Proposed decision',
+      value: row => row.number,
+      cell: ({ number, title, entries }) => (
+        <div className="review-decision">
+          <code>{decisionLabel(number)}</code> {title}
+          <p className="signal-target muted">{changeText(entries)}</p>
+        </div>
+      ),
+      sortable: false,
+      hideable: false,
+    },
+    {
+      id: 'branches',
+      header: 'Branches',
+      value: row => row.entries.map(entry => entry.review.branch).join(' '),
+      cell: ({ number, entries }) => (
+        <ul className="review-branches">
+          {entries.map(({ review, record }) => (
+            <li key={review.reportId}>
+              <button
+                type="button"
+                className="link-button"
+                aria-label={`Review ${decisionLabel(number)} on ${review.branch}`}
+                onClick={() => onOpen(review, record.number)}
+              >
+                <code>{review.branch}</code>
+              </button>{' '}
+              <span className="muted">
+                {shortCommit(review.commit)}
+                {review.lastCommitAt
+                  ? `\u00a0· ${formatDate(review.lastCommitAt)}`
+                  : ''}
+                {record.change === 'added' ? '\u00a0· new' : ''}
+                {'\u00a0· '}
+              </span>
+              <PullRequestCell row={review} none="No pull request" />
+            </li>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </ul>
+      ),
+      sortable: false,
+      hideable: false,
+    },
+  ]
+}
+
+/**
+ * The pull request of a branch. When the server could not read the pull
+ * requests, the cell says so rather than "none", and marks a pull request of
+ * the previous reading.
+ */
+function PullRequestCell({
+  row,
+  none,
+}: {
+  row: Pick<ReviewSummary, 'pullRequest' | 'pullRequestUnreadable'>
+  none: string
+}) {
+  const unreadable = row.pullRequestUnreadable === true
+  if (row.pullRequest) {
+    return (
+      <>
+        <a href={safeHref(row.pullRequest.url)} rel="noreferrer">
+          #{row.pullRequest.number}
+          {row.pullRequest.draft ? ' (draft)' : ''}
+        </a>
+        {unreadable && <span className="muted"> · previous reading</span>}
+      </>
+    )
+  }
+  return (
+    <span className="muted">
+      {unreadable ? 'Pull requests not read' : none}
+    </span>
   )
 }
 
@@ -476,7 +541,7 @@ function ChangesSection({
   )
 }
 
-/** The branches of one group, with their pull request. */
+/** The branches of one group, the most recent first, with their pull request. */
 function BranchTable({
   label,
   changes,
@@ -487,41 +552,66 @@ function BranchTable({
   /** The cell of the decision, for the branches that can get one drafted. */
   decision?: (change: BranchChange) => ReactNode
 }) {
+  const rows = [...changes].sort(byLastCommit)
+  // An older server gives no date: the column then stays out.
+  const dated = changes.some(change => change.lastCommitAt !== undefined)
+  const columns: DataColumn<BranchChange>[] = [
+    {
+      id: 'branch',
+      header: 'Branch',
+      value: change => change.branch,
+      cell: change => (
+        <>
+          <code>{change.branch}</code>
+          <p className="signal-target muted">{shortCommit(change.commit)}</p>
+        </>
+      ),
+      sortable: false,
+      hideable: false,
+    },
+    ...(dated
+      ? [
+          {
+            id: 'lastCommit',
+            header: 'Last commit',
+            value: (change: BranchChange) => change.lastCommitAt ?? '',
+            cell: (change: BranchChange) => (
+              <span className="muted">
+                {change.lastCommitAt ? formatDate(change.lastCommitAt) : '–'}
+              </span>
+            ),
+            sortable: false,
+          },
+        ]
+      : []),
+    {
+      id: 'pullRequest',
+      header: 'Pull request',
+      value: change => change.pullRequest?.number ?? '',
+      cell: change => <PullRequestCell row={change} none="None" />,
+      sortable: false,
+    },
+    ...(decision
+      ? [
+          {
+            id: 'decision',
+            header: 'Decision',
+            value: () => '',
+            cell: (change: BranchChange) => decision(change),
+            sortable: false,
+            hideable: false,
+          },
+        ]
+      : []),
+  ]
   return (
-    <div className="table-wrap">
-      <table className="signals" aria-label={label}>
-        <thead>
-          <tr>
-            <th scope="col">Branch</th>
-            <th scope="col">Pull request</th>
-            {decision && <th scope="col">Decision</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {changes.map(change => (
-            <tr key={change.reportId}>
-              <td>
-                <code>{change.branch}</code>
-                <p className="signal-target muted">
-                  {shortCommit(change.commit)}
-                </p>
-              </td>
-              <td>
-                {change.pullRequest ? (
-                  <a href={safeHref(change.pullRequest.url)} rel="noreferrer">
-                    #{change.pullRequest.number}
-                    {change.pullRequest.draft ? ' (draft)' : ''}
-                  </a>
-                ) : (
-                  <span className="muted">None</span>
-                )}
-              </td>
-              {decision && <td>{decision(change)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label={label}
+      rows={rows}
+      columns={columns}
+      rowId={change => change.reportId}
+      stack
+    />
   )
 }
 
