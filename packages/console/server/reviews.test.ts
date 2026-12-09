@@ -7,6 +7,7 @@ import {
   ghCommandEnvironment,
   listOpenPullRequests,
   openPullRequests,
+  type PullRequestListing,
 } from './pull-requests.ts'
 import { ReportCache } from '@compadr/mcp'
 import { repositoryReports } from './repository-reports.ts'
@@ -225,6 +226,61 @@ describe('the reviews of the console server', () => {
     const { reports: listed, repositories } = await reports.list()
     expect(listed.map(r => r.repository.ref)).toEqual(['main'])
     expect(repositories).toEqual([review.baseReportId])
+  })
+
+  it('marks the branches when gh fails, and keeps the previous pull requests', async () => {
+    const listed = {
+      number: 12,
+      title: 'Reply-to of team mails',
+      url: 'https://github.com/o/r/pull/12',
+      draft: false,
+      branch: 'feat/reply-to',
+    }
+    const answers: PullRequestListing[] = [
+      { ok: false, problem: 'gh could not list the open pull requests' },
+      { ok: true, pullRequests: [listed] },
+      { ok: false, problem: 'gh could not list the open pull requests' },
+      { ok: true, pullRequests: [] },
+    ]
+    const reports = repositoryReports(
+      [{ repository: fixture.path, ref: 'main', generatorVersion: '0.0.0' }],
+      { pullRequests: () => Promise.resolve(answers.shift()!) }
+    )
+    const rows = async () => {
+      const { reviews, changes, problems } = await reports.reviews()
+      return { rows: [...reviews, ...changes], problems }
+    }
+
+    // A first failure has no previous reading: no pull request.
+    const first = await rows()
+    expect(first.problems).toEqual([
+      expect.stringMatching(/: gh could not list the open pull requests$/),
+    ])
+    expect(first.rows.length).toBeGreaterThan(0)
+    for (const row of first.rows) {
+      expect(row.pullRequest).toBeNull()
+      expect(row.pullRequestUnreadable).toBe(true)
+    }
+
+    // A reading that succeeds leaves the field out.
+    const read = await rows()
+    expect(read.problems).toEqual([])
+    for (const row of read.rows) {
+      expect(row.pullRequestUnreadable).toBeUndefined()
+    }
+
+    // A later failure keeps the pull request of the previous reading.
+    const again = await rows()
+    const reply = again.rows.find(row => row.branch === 'feat/reply-to')!
+    expect(reply.pullRequest?.number).toBe(12)
+    expect(reply.pullRequestUnreadable).toBe(true)
+
+    // A reading with no pull request replaces the previous list.
+    const empty = await rows()
+    for (const row of empty.rows) {
+      expect(row.pullRequest).toBeNull()
+      expect(row.pullRequestUnreadable).toBeUndefined()
+    }
   })
 
   it('finds the report of a branch before the list of reviews', async () => {
