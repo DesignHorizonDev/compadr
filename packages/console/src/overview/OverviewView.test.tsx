@@ -8,7 +8,7 @@ import {
   type DraftContextValue,
 } from '../drafts/draft-context.tsx'
 import type { DraftState } from '../drafts.ts'
-import { OverviewView } from './OverviewView.tsx'
+import { DraftLine, OverviewView } from './OverviewView.tsx'
 import { fakePortal } from '../testing/portal.ts'
 
 afterEach(cleanup)
@@ -638,5 +638,24 @@ describe('OverviewView first record', () => {
       await screen.findAllByText(/This repository has no decision record/)
     ).toHaveLength(2)
     expect(screen.queryByRole('button', { name: /first record/ })).toBeNull()
+  })
+})
+
+describe('the line of the draft on a repository card', () => {
+  it('fits the number of the proposed decisions that the draft accepts', () => {
+    const line = (count: number, proposed: number) => {
+      const view = render(
+        <DraftLine name="console" count={count} proposed={proposed} />
+      )
+      const text = view.container.textContent
+      view.unmount()
+      return text
+    }
+    expect(line(1, 1)).toBe(
+      'The draft console accepts it. It stays proposed until a person publishes the draft.'
+    )
+    expect(line(2, 3)).toBe(
+      'The draft console accepts 2 of them. They stay proposed until a person publishes the draft.'
+    )
   })
 })

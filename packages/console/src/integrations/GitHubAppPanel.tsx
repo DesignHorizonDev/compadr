@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GitHubAppState, PortalSource } from '../portal.ts'
 import { safeHref } from '../links.ts'
+import { Button, Card } from '../ui/index.ts'
 
 type Loadable<T> =
   | { state: 'loading' }
@@ -69,8 +70,7 @@ export function GitHubAppPanel({ portal }: { portal: PortalSource }) {
   const managed = state.managed === true
   const settingsUrl = state.installation?.settingsUrl ?? null
   return (
-    <section className="github-app" aria-label="GitHub App">
-      <h2 className="section-title">GitHub App</h2>
+    <Card title="GitHub App">
       {!state.registered ? (
         <>
           <p>
@@ -82,9 +82,8 @@ export function GitHubAppPanel({ portal }: { portal: PortalSource }) {
             them in its database. The administrator types no key.
           </p>
           <p>
-            <button
-              type="button"
-              className="close"
+            <Button
+              variant="primary"
               onClick={() => {
                 setFailure(undefined)
                 portal
@@ -95,7 +94,7 @@ export function GitHubAppPanel({ portal }: { portal: PortalSource }) {
               }}
             >
               Create the GitHub App on GitHub
-            </button>
+            </Button>
           </p>
           {manifest && (
             <form ref={form} method="post" action={manifest.action}>
@@ -175,6 +174,6 @@ export function GitHubAppPanel({ portal }: { portal: PortalSource }) {
           the repositories that it does not serve yet.
         </p>
       )}
-    </section>
+    </Card>
   )
 }

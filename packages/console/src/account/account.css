@@ -138,32 +138,6 @@
   border-radius: inherit;
 }
 
-.account-section {
-  padding: 20px 22px;
-  font-size: 13.5px;
-  background: var(--compadr-surface);
-  border: 1px solid var(--compadr-border);
-  border-radius: var(--compadr-radius-xl);
-}
-
-.account-section p {
-  margin: 0;
-}
-
-.account-section > .hint {
-  margin-top: 10px;
-}
-
-.account-section-title {
-  margin: 0 0 14px;
-  font-family: var(--compadr-font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--compadr-text-muted);
-}
-
 .account-person {
   display: flex;
   gap: 14px;
@@ -200,16 +174,8 @@
   outline-offset: 2px;
 }
 
-.account-section .table-wrap {
-  margin-top: 12px;
-}
-
 @media (max-width: 720px) {
   .sidebar-account {
     margin-top: 16px;
-  }
-
-  .account-section {
-    padding: 16px;
   }
 }

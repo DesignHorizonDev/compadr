@@ -184,10 +184,10 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
     />
   )),
   integrations: content('admin', (_c, { portal }) => (
-    <>
+    <div className="ui-cards">
       <GitHubAppPanel portal={portal} />
       <CiTokensPanel portal={portal} />
-    </>
+    </div>
   )),
   people: content('member', (_c, { portal, me }) => (
     <PeopleView portal={portal} me={me} />

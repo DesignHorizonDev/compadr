@@ -5,6 +5,7 @@ import type { Me, PortalSource } from '../portal.ts'
 import { capNote, creditsLine, planDate, type AccountState } from './account.ts'
 import { CreditsBar, initialOf, ROLE_LABELS } from './AccountSummary.tsx'
 import './account.css'
+import { Button, Card } from '../ui/index.ts'
 
 const RIGHTS = {
   reader: 'You read every page of the portal.',
@@ -40,11 +41,8 @@ export function AccountView({
   const date = plan === null ? null : planDate(plan)
   const admin = me.role === 'admin'
   return (
-    <div className="account">
-      <section className="account-section" aria-labelledby="account-profile">
-        <h2 id="account-profile" className="account-section-title">
-          Profile
-        </h2>
+    <div className="ui-cards account">
+      <Card title="Profile">
         <div className="account-person">
           <span className="account-avatar large" aria-hidden="true">
             {initialOf(me.name)}
@@ -71,13 +69,13 @@ export function AccountView({
           </dd>
         </dl>
         <div className="account-buttons">
-          <button type="button" className="close" onClick={onOpenPeople}>
+          <Button size="small" onClick={onOpenPeople}>
             {admin ? 'Manage the editor seats' : 'See the people'}
-          </button>
+          </Button>
           {me.signsIn && (
-            <button type="button" className="close" onClick={onSignOut}>
+            <Button size="small" onClick={onSignOut}>
               Sign out
-            </button>
+            </Button>
           )}
         </div>
         {signOutFailure && (
@@ -85,12 +83,9 @@ export function AccountView({
             {signOutFailure}
           </p>
         )}
-      </section>
+      </Card>
 
-      <section className="account-section" aria-labelledby="account-plan">
-        <h2 id="account-plan" className="account-section-title">
-          Plan
-        </h2>
+      <Card title="Plan">
         {plan === null ? (
           <p className="content-note">Loading the plan…</p>
         ) : (
@@ -118,9 +113,9 @@ export function AccountView({
               </a>
             ))}
             {usage !== null && (
-              <button type="button" className="close" onClick={onOpenUsage}>
+              <Button size="small" onClick={onOpenUsage}>
                 Manage the AI credits
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -129,7 +124,7 @@ export function AccountView({
             An administrator of the portal manages the plan and the AI credits.
           </p>
         )}
-      </section>
+      </Card>
 
       <CliConnectionsPanel portal={portal} me={me} />
 
