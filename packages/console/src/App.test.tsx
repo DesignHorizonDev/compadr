@@ -249,7 +249,9 @@ describe('reports', () => {
 
 describe('decisions of a file', () => {
   it('opens the page of a decision from the Files view', async () => {
-    const { user } = renderApp(memorySource({ cited: makeCitedReport() }))
+    const { user, container } = renderApp(
+      memorySource({ cited: makeCitedReport() })
+    )
     await screen.findByText(/main at commit 4f1c2a9e/)
     await user.click(screen.getByRole('button', { name: 'Files' }))
     await user.click(screen.getByRole('button', { name: 'src/a.ts' }))
@@ -259,6 +261,18 @@ describe('decisions of a file', () => {
       screen.getAllByRole('heading', { level: 1 }).map(h => h.textContent)
     ).toEqual(['ADR-0027 Storage'])
     expect(screen.getByRole('article', { name: 'ADR-0027' })).toBeTruthy()
+    // The breadcrumb names the decision and leads back to the list.
+    const crumb = container.querySelector('.breadcrumb')!
+    expect(crumb.textContent).toBe('billing-api/Decisions/ADR-0027')
+    expect(screen.queryByRole('button', { name: '← Decisions' })).toBeNull()
+    await user.click(
+      within(crumb as HTMLElement).getByRole('button', { name: 'Decisions' })
+    )
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(container.querySelector('.breadcrumb')?.textContent).toBe(
+      'billing-api/Decisions'
+    )
+    await user.click(screen.getByRole('button', { name: /ADR-0027 Storage/ }))
     // Another view closes the decision: Decisions opens on its list.
     await user.click(screen.getByRole('button', { name: 'Drift' }))
     await user.click(screen.getByRole('button', { name: 'Decisions' }))

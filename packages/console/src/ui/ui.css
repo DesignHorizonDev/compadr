@@ -462,3 +462,57 @@
   font-size: 12.5px;
   color: var(--compadr-text-muted);
 }
+
+/* Filter chips */
+.ui-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ui-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--compadr-text-secondary);
+  background: var(--compadr-surface);
+  border: 1px solid var(--compadr-border-strong);
+  border-radius: var(--compadr-radius-full);
+  cursor: pointer;
+}
+
+.ui-chip[aria-pressed='true'] {
+  font-weight: 500;
+  color: var(--compadr-cobalt);
+  background: var(--compadr-selected);
+  border-color: var(--compadr-cobalt);
+}
+
+.ui-chip b {
+  font-weight: 600;
+}
+
+.ui-chip:focus-visible {
+  outline: 2px solid var(--compadr-cobalt);
+  outline-offset: 2px;
+}
+
+.ui-table-foot {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: var(--compadr-text-muted);
+  border-top: 1px solid var(--compadr-border-subtle);
+}
+
+/* A short label, such as the kind of a file */
+.ui-tag {
+  padding: 1px 6px;
+  font-size: 11px;
+  color: var(--compadr-text-tertiary);
+  white-space: nowrap;
+  background: var(--compadr-state-info-bg);
+  border-radius: var(--compadr-radius-sm);
+}

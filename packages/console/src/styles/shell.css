@@ -139,6 +139,12 @@ body {
   color: var(--compadr-text-muted);
 }
 
+.breadcrumb-link {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
 .breadcrumb-current {
   font-weight: 500;
   color: var(--compadr-text);

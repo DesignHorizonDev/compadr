@@ -20,6 +20,75 @@
   margin: 0;
 }
 
+.decision-fact-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.decision-relation {
+  display: block;
+}
+
+/* The draft that holds a change of the decision, next to its status. */
+.draft-note {
+  font-size: 12.5px;
+  color: var(--compadr-state-in-sync-text);
+}
+
+/* The tabs of a decision underline the tab on screen, as in the mock-up. */
+.decision-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 0;
+  margin: 4px 0 16px;
+  padding: 0;
+  background: none;
+  border-bottom: 1px solid var(--compadr-border);
+  border-radius: 0;
+}
+
+.decision-tabs .tab {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: -1px;
+  padding: 8px 12px;
+  font-size: 13.5px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.decision-tabs .tab[aria-selected='true'] {
+  color: var(--compadr-cobalt);
+  background: none;
+  border-bottom-color: var(--compadr-cobalt);
+  box-shadow: none;
+}
+
+.tab-pill {
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--compadr-text-tertiary);
+  background: var(--compadr-state-info-bg);
+  border-radius: var(--compadr-radius-full);
+}
+
+.tab-pill-review {
+  color: var(--compadr-state-review-text);
+  background: var(--compadr-state-review-bg);
+}
+
+.tab-pill-broken {
+  color: var(--compadr-state-broken-text);
+  background: var(--compadr-state-broken-bg);
+}
+
 .link-bar {
   display: flex;
   gap: 2px;
@@ -56,8 +125,23 @@
   font-size: 13px;
 }
 
+.link-legend li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  color: var(--compadr-text-secondary);
+}
+
 .link-legend li + li {
   margin-top: 6px;
+}
+
+.link-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
 }
 
 @media (max-width: 900px) {

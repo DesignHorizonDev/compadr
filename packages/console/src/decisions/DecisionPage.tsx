@@ -1,8 +1,13 @@
 // The page of one decision. The header gives its status and dates, the
 // banner its next action, and four tabs its text, its code links, the files
 // that cite it and its history.
-import { useEffect, useMemo, useState } from 'react'
-import type { Attribution, DriftReport, ReplacedRule } from '@compadr/format'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import type {
+  Attribution,
+  Decision,
+  DriftReport,
+  ReplacedRule,
+} from '@compadr/format'
 import type { PlainSource } from '../assist.ts'
 import type { DraftState } from '../drafts.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
@@ -15,7 +20,6 @@ import {
   referenceTarget,
 } from '../drift/signals.ts'
 import { ruleWhereabouts } from '../features/features.ts'
-import { StateBadge } from '../features/FeaturesView.tsx'
 import { Markdown } from '../features/markdown.tsx'
 import { count, shortCommit } from '../format.ts'
 import { safeHref } from '../links.ts'
@@ -26,10 +30,13 @@ import {
   Card,
   DataTable,
   DecisionStatus,
+  FilterChips,
   LocalCommand,
   PageHeader,
+  StatusPill,
   useLocalCommand,
   type DataColumn,
+  type Tone,
 } from '../ui/index.ts'
 import { PlainSection } from './PlainSection.tsx'
 import { RecommendationSection } from './RecommendationSection.tsx'
@@ -43,6 +50,7 @@ import {
   decisionPage,
   describeAttribution,
   linkCounts,
+  type LinkCounts,
   markCheckedCommand,
   type CitingFile,
   type CodeLink,
@@ -58,6 +66,103 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'cited', label: 'Cited by' },
   { id: 'history', label: 'History' },
 ]
+
+/** The filters of the code links, as chips above their table. */
+type LinkChip = 'repair' | 'check' | 'review' | 'order' | 'in-sync' | 'all'
+
+const LINK_CHIPS: {
+  id: LinkChip
+  label: string
+  test: (link: CodeLink) => boolean
+}[] = [
+  { id: 'repair', label: 'To repair', test: link => link.level === 'broken' },
+  { id: 'check', label: 'To check', test: link => checkable(link) },
+  { id: 'review', label: 'To review', test: link => link.level === 'review' },
+  { id: 'order', label: 'Review order', test: link => link.level === 'order' },
+  { id: 'in-sync', label: 'In sync', test: link => link.level === null },
+  { id: 'all', label: 'All', test: () => true },
+]
+
+/** The filters of the files that cite a decision. */
+type CitedChip = 'code' | 'documentation'
+
+/** The kind of a banner of the next step, on its pill. */
+const BANNER_KINDS: Record<
+  NonNullable<DecisionBanner>['kind'],
+  { tone: Tone; symbol: string; label: string }
+> = {
+  applies: { tone: 'order', symbol: '✓', label: 'Applied by the code' },
+  broken: { tone: 'broken', symbol: '✗', label: 'Broken links' },
+  review: { tone: 'review', symbol: '⚠', label: 'Links to review' },
+  superseded: { tone: 'info', symbol: '↪', label: 'Replaced' },
+}
+
+/** The kicker of a banner of the next step: its role, then its kind. */
+function NextStepKicker({
+  kind,
+}: {
+  kind: NonNullable<DecisionBanner>['kind']
+}) {
+  const { tone, symbol, label } = BANNER_KINDS[kind]
+  return (
+    <>
+      Next step{' '}
+      <StatusPill tone={tone}>
+        <span aria-hidden="true">{symbol}</span> {label}
+      </StatusPill>
+    </>
+  )
+}
+
+/** The status of a decision, as its pill names it. */
+function statusText(decision: Decision): string {
+  if (decision.status === 'unknown') return decision.rawStatus || 'No status'
+  return decision.status[0]!.toUpperCase() + decision.status.slice(1)
+}
+
+/** The state of the code links of a decision, with its count. */
+function LinkStatePill({ counts }: { counts: LinkCounts }) {
+  if (counts.broken > 0) {
+    return (
+      <StatusPill tone="broken">
+        <span aria-hidden="true">✗</span> {count(counts.broken, 'broken link')}
+      </StatusPill>
+    )
+  }
+  if (counts.review > 0) {
+    return (
+      <StatusPill tone="review">
+        <span aria-hidden="true">⚠</span> {count(counts.review, 'link')} to
+        review
+      </StatusPill>
+    )
+  }
+  if (counts.order > 0) {
+    return (
+      <StatusPill tone="order">
+        <span aria-hidden="true">↻</span> {count(counts.order, 'link')} in
+        review order
+      </StatusPill>
+    )
+  }
+  if (counts['in-sync'] > 0) {
+    return (
+      <StatusPill tone="in-sync">
+        <span aria-hidden="true">✓</span> In sync
+      </StatusPill>
+    )
+  }
+  return null
+}
+
+/** The count of a tab, on a pill. */
+function TabPill({ tone, children }: { tone?: Tone; children: ReactNode }) {
+  return (
+    <span className={`tab-pill${tone ? ` tab-pill-${tone}` : ''}`}>
+      {children}
+    </span>
+  )
+}
 
 /**
  * The names of an attribution, with a link to its pull request. A label that
@@ -105,13 +210,6 @@ function ReplacedRules({
   )
 }
 
-/** What a code link asks of the person, as the filter of the table names it. */
-function linkNeed(link: CodeLink): string {
-  if (link.level === 'broken') return 'To repair'
-  if (link.level === 'review' || link.level === 'order') return 'To check'
-  return 'Nothing'
-}
-
 /** Whether a person can record a link as checked. */
 const checkable = (link: CodeLink) =>
   link.level === 'review' || link.level === 'order'
@@ -123,21 +221,6 @@ function linkRank(link: CodeLink): number {
 }
 
 const LINK_COLUMNS: DataColumn<CodeLink>[] = [
-  {
-    id: 'state',
-    header: 'State',
-    value: linkRank,
-    cell: link =>
-      link.level ? (
-        <LevelBadge level={link.level} />
-      ) : (
-        <span className="badge badge-in-sync">
-          <span aria-hidden="true">✓</span> In sync
-        </span>
-      ),
-    hideable: false,
-    width: 130,
-  },
   {
     id: 'cited',
     header: 'Cited',
@@ -151,13 +234,26 @@ const LINK_COLUMNS: DataColumn<CodeLink>[] = [
       </>
     ),
     hideable: false,
-    width: 320,
+    width: 340,
   },
   {
-    id: 'detail',
-    header: 'Detail',
-    value: link => link.title,
-    width: 180,
+    id: 'state',
+    header: 'State',
+    value: linkRank,
+    cell: link => (
+      <>
+        {link.level ? (
+          <LevelBadge level={link.level} />
+        ) : (
+          <span className="badge badge-in-sync">
+            <span aria-hidden="true">✓</span> In sync
+          </span>
+        )}
+        <p className="signal-target muted">{link.title}</p>
+      </>
+    ),
+    hideable: false,
+    width: 200,
   },
   {
     id: 'citedAt',
@@ -166,27 +262,28 @@ const LINK_COLUMNS: DataColumn<CodeLink>[] = [
     cell: link => (
       <span className="muted">
         {link.reference.citedAt ? formatDate(link.reference.citedAt) : '–'}
-        {link.reference.checkedAt && (
-          <span className="signal-target block">
-            checked {formatDate(link.reference.checkedAt)}
-            {link.reference.checkedBy && (
-              <>
-                {' by '}
-                <AttributionText attribution={link.reference.checkedBy} />
-              </>
-            )}
-          </span>
-        )}
       </span>
     ),
-    width: 150,
+    width: 120,
   },
   {
-    id: 'need',
-    header: 'Next',
-    value: linkNeed,
-    filter: true,
-    width: 110,
+    id: 'checkedAt',
+    header: 'Last check',
+    value: link => link.reference.checkedAt ?? '',
+    cell: link =>
+      link.reference.checkedAt ? (
+        <span className="muted">
+          {formatDate(link.reference.checkedAt)}
+          {link.reference.checkedBy && (
+            <span className="signal-target block">
+              by <AttributionText attribution={link.reference.checkedBy} />
+            </span>
+          )}
+        </span>
+      ) : (
+        <span className="muted">Never</span>
+      ),
+    width: 150,
   },
 ]
 
@@ -202,17 +299,17 @@ const CITED_COLUMNS: DataColumn<CitingFile>[] = [
     id: 'lines',
     header: 'Lines',
     value: file => file.lines.length,
-    cell: file => (
-      <span className="muted">
-        {file.lines.length === 1 ? 'line' : 'lines'} {file.lines.join(', ')}
-      </span>
-    ),
+    cell: file => <span className="muted">{file.lines.join(', ')}</span>,
+    width: 140,
   },
   {
     id: 'kind',
     header: 'Kind',
     value: file => (file.inCode ? 'Code' : 'Documentation'),
-    filter: true,
+    cell: file => (
+      <span className="ui-tag">{file.inCode ? 'Code' : 'Documentation'}</span>
+    ),
+    width: 130,
   },
 ]
 
@@ -235,10 +332,7 @@ const HISTORY_COLUMNS: DataColumn<HistoryEntry>[] = [
       entry.kind === 'commit' ? (
         <>
           {entry.text}{' '}
-          <span className="muted">
-            <code>{shortCommit(entry.commit!)}</code>
-            {entry.by && ` · ${entry.by.names.join(', ')}`}
-          </span>
+          <code className="muted">{shortCommit(entry.commit!)}</code>
         </>
       ) : (
         <>
@@ -246,14 +340,22 @@ const HISTORY_COLUMNS: DataColumn<HistoryEntry>[] = [
             <span aria-hidden="true">✓</span> Checked
           </span>{' '}
           <code>{entry.text}</code>
-          {entry.by && (
-            <span className="muted">
-              {' '}
-              by <AttributionText attribution={entry.by} />
-            </span>
-          )}
         </>
       ),
+  },
+  {
+    id: 'by',
+    header: 'By',
+    value: entry => entry.by?.names.join(', ') ?? '',
+    cell: entry =>
+      entry.by === null ? (
+        <span className="muted">–</span>
+      ) : entry.kind === 'commit' ? (
+        entry.by.names.join(', ')
+      ) : (
+        <AttributionText attribution={entry.by} />
+      ),
+    width: 180,
   },
 ]
 
@@ -262,7 +364,6 @@ const historyId = (entry: HistoryEntry) => entry.id
 export function DecisionPageView({
   report,
   number,
-  onBack,
   onSelect,
   onOpenDraft,
   recommendationOf,
@@ -272,7 +373,6 @@ export function DecisionPageView({
 }: {
   report: DriftReport
   number: number
-  onBack: () => void
   onSelect: (number: number) => void
   /** Shows the Draft view, once a person added to the draft. */
   onOpenDraft?: () => void
@@ -285,12 +385,20 @@ export function DecisionPageView({
 }) {
   const page = useMemo(() => decisionPage(report, number), [report, number])!
   const [tab, setTab] = useState<Tab>('decision')
-  // The filter that the Code links tab opens on. A new value builds a new
-  // table, so that a button of the banner can open the tab on its links.
-  const [linkFilter, setLinkFilter] = useState<string | null>()
-  // Each opening from the banner builds the table again, even on the same
-  // filter, so that the filter shows again after a person changed it.
-  const [linkOpenings, setLinkOpenings] = useState(0)
+  const counts = linkCounts(page)
+  // The links open on those to check, as the mock-up does, then on those to
+  // repair.
+  const firstChip: LinkChip =
+    counts.review + counts.order > 0
+      ? 'check'
+      : counts.broken > 0
+        ? 'repair'
+        : 'all'
+  const [linkChip, setLinkChip] = useState<LinkChip>(firstChip)
+  const codeFiles = page.citedBy.filter(file => file.inCode).length
+  const [citedChip, setCitedChip] = useState<CitedChip>(
+    codeFiles > 0 ? 'code' : 'documentation'
+  )
   const { draft, check, accept, actions } = useDraft()
   // The draft after the last addition from this page.
   const [added, setAdded] = useState<{
@@ -317,21 +425,38 @@ export function DecisionPageView({
       : undefined)
   // The next step stays once a person added to the draft, unless the
   // addition was that step: the report shows the draft only once published.
+  // While the report of the draft loads, the page shows no step yet.
   const next =
     inDraft ||
+    stepInDraft === 'loading' ||
     (added !== undefined &&
       ((added.action === 'accepted' && banner?.kind === 'applies') ||
         (added.action === 'checked' && banner?.kind === 'review')))
       ? null
       : banner
-  const counts = linkCounts(page)
+  const acceptedInDraft = held?.action === 'accepted' ? held.state : undefined
   const history = useMemo(
     () => decisionHistory(report, number),
     [report, number]
   )
-  const openLinks = (filter: string | null) => {
-    setLinkFilter(filter)
-    setLinkOpenings(openings => openings + 1)
+  const chips = LINK_CHIPS.map(chip => ({
+    ...chip,
+    count: page.links.filter(chip.test).length,
+  })).filter(chip => chip.id === 'all' || chip.count > 0)
+  const shownChip = chips.some(chip => chip.id === linkChip) ? linkChip : 'all'
+  const linkRows = useMemo(() => {
+    const test = LINK_CHIPS.find(chip => chip.id === shownChip)!.test
+    return page.links.filter(test)
+  }, [page, shownChip])
+  const citedRows = useMemo(
+    () =>
+      page.citedBy.filter(file =>
+        citedChip === 'code' ? file.inCode : !file.inCode
+      ),
+    [page, citedChip]
+  )
+  const openLinks = (chip: LinkChip) => {
+    setLinkChip(chip)
     setTab('links')
   }
   const goTo = (target: number) => (
@@ -343,18 +468,19 @@ export function DecisionPageView({
       {decisionLabel(target)}
     </button>
   )
-  const opensOn =
-    linkFilter !== undefined
-      ? linkFilter
-      : page.links.some(checkable)
-        ? 'To check'
-        : null
-  const cited = page.citedBy.reduce((sum, file) => sum + file.lines.length, 0)
-  const tabCount: Record<Tab, number | undefined> = {
-    decision: undefined,
-    links: page.links.length,
-    cited,
-    history: history.length,
+  const toCheck = counts.review + counts.order
+  const tabPill: Record<Tab, ReactNode> = {
+    decision: null,
+    links:
+      toCheck > 0 ? (
+        <TabPill tone="review">{toCheck} to check</TabPill>
+      ) : counts.broken > 0 ? (
+        <TabPill tone="broken">{counts.broken} to repair</TabPill>
+      ) : (
+        <TabPill>{page.links.length}</TabPill>
+      ),
+    cited: <TabPill>{count(page.citedBy.length, 'file')}</TabPill>,
+    history: <TabPill>{history.length}</TabPill>,
   }
   // While the report of the draft loads, the page cannot tell whether the
   // draft already accepts the decision: it offers no acceptance yet.
@@ -363,6 +489,7 @@ export function DecisionPageView({
     draft !== undefined &&
     actions.has('accepts') &&
     stepInDraft !== 'loading'
+  const draftName = (state: DraftState) => <code>{state.name}</code>
 
   return (
     <article className="decision-page" aria-label={decisionLabel(number)}>
@@ -374,17 +501,22 @@ export function DecisionPageView({
         }
         meta={
           <>
-            <DecisionStatus status={decision.rawStatus || 'No status'} />{' '}
-            <StateBadge state={page.state} />
-            {decision.date && ` · ${dateLabel(decision)} ${decision.date}`}
-            {decision.revisedAt &&
-              ` · last edit ${formatDate(decision.revisedAt)}`}
+            <DecisionStatus status={statusText(decision)} />
+            <LinkStatePill counts={counts} />
+            {acceptedInDraft && (
+              <span className="draft-note">
+                Accepted in the draft {draftName(acceptedInDraft)}
+              </span>
+            )}
+            {decision.date && (
+              <span>
+                {dateLabel(decision)} {formatDate(decision.date)}
+              </span>
+            )}
+            {decision.revisedAt && (
+              <span>Last edit {formatDate(decision.revisedAt)}</span>
+            )}
           </>
-        }
-        actions={
-          <Button size="small" onClick={onBack}>
-            ← Decisions
-          </Button>
         }
       />
 
@@ -392,9 +524,12 @@ export function DecisionPageView({
         <ActionBanner
           tone="in-sync"
           title={
-            held.action === 'accepted'
-              ? `Accepted in the draft ${held.state.name}`
-              : `Added to the draft ${held.state.name}`
+            <>
+              {held.action === 'accepted'
+                ? 'Accepted in the draft '
+                : 'Added to the draft '}
+              {draftName(held.state)}
+            </>
           }
           actions={
             onOpenDraft && (
@@ -410,13 +545,25 @@ export function DecisionPageView({
           </p>
         </ActionBanner>
       )}
+      {stepInDraft === 'loading' && held === undefined && (
+        <p className="content-note" role="status">
+          Reading the draft…
+        </p>
+      )}
       {next?.kind === 'applies' ? (
         <ActionBanner
           tone="order"
+          kicker={<NextStepKicker kind="applies" />}
           title="The code already applies this decision"
+          fine={
+            accepting
+              ? 'Accepting adds one commit to the draft. The repository changes only when someone publishes the draft.'
+              : undefined
+          }
           actions={
             accepting && (
               <AddToDraftButton
+                primary
                 label="Accept the decision"
                 add={() => accept({ decision: number })}
                 onAdded={state => setAdded({ state, action: 'accepted' })}
@@ -425,19 +572,19 @@ export function DecisionPageView({
           }
         >
           <p>
-            This decision is proposed, and {count(next.files, 'file')} of the
-            code {next.files === 1 ? 'cites' : 'cite'} it.{' '}
-            {accepting
-              ? 'If the code applies the decision, accept it: its status becomes accepted, with the date of the day.'
-              : 'If the code applies the decision, accept it in its record, or say there why it waits.'}
+            {count(next.files, 'code file')}{' '}
+            {next.files === 1 ? 'cites' : 'cite'} {decisionLabel(number)}, and
+            its status is still proposed. Accept the decision, or write in its
+            record why it waits.
           </p>
         </ActionBanner>
       ) : next?.kind === 'broken' ? (
         <ActionBanner
           tone="broken"
+          kicker={<NextStepKicker kind="broken" />}
           title={`${count(next.links, 'link')} no longer ${next.links === 1 ? 'matches' : 'match'} the code`}
           actions={
-            <Button variant="primary" onClick={() => openLinks('To repair')}>
+            <Button variant="primary" onClick={() => openLinks('repair')}>
               Show the broken links
             </Button>
           }
@@ -447,9 +594,10 @@ export function DecisionPageView({
       ) : next?.kind === 'review' ? (
         <ActionBanner
           tone="review"
+          kicker={<NextStepKicker kind="review" />}
           title={`The cited lines of ${count(next.links, 'link')} changed`}
           actions={
-            <Button variant="primary" onClick={() => openLinks('To check')}>
+            <Button variant="primary" onClick={() => openLinks('review')}>
               Review the links
             </Button>
           }
@@ -459,6 +607,7 @@ export function DecisionPageView({
       ) : next?.kind === 'superseded' ? (
         <ActionBanner
           tone="info"
+          kicker={<NextStepKicker kind="superseded" />}
           title={`${decisionLabel(next.by)} replaces this decision`}
           actions={
             <Button variant="primary" onClick={() => onSelect(next.by)}>
@@ -468,7 +617,11 @@ export function DecisionPageView({
         />
       ) : null}
 
-      <div className="tabs" role="tablist" aria-label="Decision page">
+      <div
+        className="tabs decision-tabs"
+        role="tablist"
+        aria-label="Decision page"
+      >
         {TABS.map(candidate => (
           <button
             key={candidate.id}
@@ -477,17 +630,12 @@ export function DecisionPageView({
             className="tab"
             aria-selected={candidate.id === tab}
             onClick={() => {
-              if (candidate.id === 'links') setLinkFilter(undefined)
+              if (candidate.id === 'links') setLinkChip(firstChip)
               setTab(candidate.id)
             }}
           >
             {candidate.label}
-            {tabCount[candidate.id] !== undefined && (
-              <>
-                {' '}
-                <span className="tab-count">{tabCount[candidate.id]}</span>
-              </>
-            )}
+            {tabPill[candidate.id] !== null && <> {tabPill[candidate.id]}</>}
           </button>
         ))}
       </div>
@@ -495,7 +643,7 @@ export function DecisionPageView({
       {tab === 'decision' && (
         <div className="decision-columns">
           <div className="decision-main">
-            <Card title="Decision">
+            <Card title="Decision" description={<code>{decision.file}</code>}>
               {(decision.text?.relations ?? []).length > 0 && (
                 <div className="reading-relations">
                   {decision.text!.relations.map(relation => (
@@ -538,11 +686,18 @@ export function DecisionPageView({
             <Card title="Facts">
               <dl className="facts decision-facts">
                 <dt>Status</dt>
-                <dd>{decision.rawStatus || 'No status'}</dd>
+                <dd className="decision-fact-status">
+                  <DecisionStatus status={statusText(decision)} />
+                  {acceptedInDraft && (
+                    <span className="draft-note">
+                      Accepted in the draft {draftName(acceptedInDraft)}
+                    </span>
+                  )}
+                </dd>
                 {decision.date && (
                   <>
                     <dt>{dateLabel(decision)}</dt>
-                    <dd>{decision.date}</dd>
+                    <dd>{formatDate(decision.date)}</dd>
                   </>
                 )}
                 {decision.attribution && (
@@ -564,26 +719,50 @@ export function DecisionPageView({
                     <dd>{goTo(page.main)}</dd>
                   </>
                 )}
-                {decision.supersededBy.length > 0 && (
+                {(decision.amends.length > 0 ||
+                  decision.amendedBy.length > 0 ||
+                  decision.supersededBy.length > 0) && (
                   <>
-                    <dt>Superseded by</dt>
+                    <dt>Relations</dt>
                     <dd>
-                      {decision.supersededBy.map((n, i) => (
-                        <span key={n}>
-                          {i > 0 && ', '}
-                          {goTo(n)}
-                        </span>
-                      ))}
+                      <Relations
+                        label="Amends"
+                        numbers={decision.amends}
+                        goTo={goTo}
+                      />
+                      <Relations
+                        label="Amended by"
+                        numbers={decision.amendedBy}
+                        goTo={goTo}
+                      />
+                      <Relations
+                        label="Superseded by"
+                        numbers={decision.supersededBy}
+                        goTo={goTo}
+                      />
                     </dd>
                   </>
                 )}
-                <dt>Record</dt>
-                <dd>
-                  <code>{decision.file}</code>
-                </dd>
               </dl>
             </Card>
-            <Card title="Code links">
+            <Card
+              title={
+                <>
+                  Code links <TabPill>{page.links.length}</TabPill>
+                </>
+              }
+              actions={
+                page.links.length > 0 && (
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => openLinks(firstChip)}
+                  >
+                    Open
+                  </button>
+                )
+              }
+            >
               {page.links.length === 0 ? (
                 <p className="hint">The record cites no path and no symbol.</p>
               ) : (
@@ -618,17 +797,23 @@ export function DecisionPageView({
       )}
 
       {tab === 'links' && (
-        <Card title="Code links" flush>
+        <Card flush>
           <DataTable
-            key={`${String(opensOn)}:${linkOpenings}`}
             label="Code links"
-            rows={page.links}
+            rows={linkRows}
             columns={LINK_COLUMNS}
             rowId={link => link.reference.id}
             rowLabel={link => referenceTarget(link.reference)}
             initialSort={{ id: 'state' }}
-            {...(opensOn === null ? {} : { initialFilters: { need: opensOn } })}
-            search="Search the links"
+            before={
+              <FilterChips
+                label="Show the code links"
+                chips={chips}
+                value={shownChip}
+                onChange={setLinkChip}
+              />
+            }
+            search="Search a path or a symbol"
             canSelect={checkable}
             selectionActions={(ids, clear) =>
               draft && actions.has('checks') ? (
@@ -657,25 +842,46 @@ export function DecisionPageView({
                 ? 'The record cites no path and no symbol.'
                 : 'No link matches.'
             }
+            foot="To review comes first: the cited lines changed. Review order follows: only the rest of the file changed."
           />
         </Card>
       )}
 
       {tab === 'cited' && (
-        <Card title="Cited by" flush>
+        <Card flush>
           <DataTable
             label="Files that cite the decision"
-            rows={page.citedBy}
+            rows={citedRows}
             columns={CITED_COLUMNS}
             rowId={file => file.file}
-            initialSort={{ id: 'kind' }}
-            empty="No file cites this decision."
+            initialSort={{ id: 'file' }}
+            before={
+              <FilterChips
+                label="Show the files"
+                chips={[
+                  { id: 'code' as const, label: 'Code', count: codeFiles },
+                  {
+                    id: 'documentation' as const,
+                    label: 'Documentation',
+                    count: page.citedBy.length - codeFiles,
+                  },
+                ]}
+                value={citedChip}
+                onChange={setCitedChip}
+              />
+            }
+            search="Search a file"
+            empty={
+              page.citedBy.length === 0
+                ? 'No file cites this decision.'
+                : 'No file matches.'
+            }
           />
         </Card>
       )}
 
       {tab === 'history' && (
-        <Card title="History" flush>
+        <Card flush>
           <DataTable
             label="History of the record"
             rows={history}
@@ -688,6 +894,38 @@ export function DecisionPageView({
       )}
     </article>
   )
+}
+
+/** The decisions of one relation, as links to their pages. */
+function Relations({
+  label,
+  numbers,
+  goTo,
+}: {
+  label: string
+  numbers: number[]
+  goTo: (number: number) => ReactNode
+}) {
+  if (numbers.length === 0) return null
+  return (
+    <span className="decision-relation">
+      {label}{' '}
+      {numbers.map((n, i) => (
+        <span key={n}>
+          {i > 0 && ', '}
+          {goTo(n)}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** What each state of a code link means, in the legend of the links. */
+const LEGEND: Record<keyof LinkCounts, string> = {
+  broken: 'Broken: the cited path or line no longer exists',
+  review: 'To review: the cited lines changed',
+  order: 'Review order: the file changed elsewhere',
+  'in-sync': 'In sync',
 }
 
 /** The code links of a decision by state, with what each state means. */
@@ -715,15 +953,14 @@ function LinkSummary({
       <ul className="link-legend" aria-label={`${count(total, 'code link')}`}>
         {parts.map(part => (
           <li key={part}>
-            <strong>{counts[part]}</strong>{' '}
-            {part === 'in-sync' ? 'in sync' : LEVELS[part].label.toLowerCase()}
-            <span className="muted">
-              {' '}
-              ·{' '}
-              {part === 'in-sync'
-                ? 'The cited code matches the decision.'
-                : LEVELS[part].hint}
+            <span>
+              <span
+                className={`link-dot link-bar-${part}`}
+                aria-hidden="true"
+              />
+              {LEGEND[part]}
             </span>
+            <strong>{counts[part]}</strong>
           </li>
         ))}
       </ul>
