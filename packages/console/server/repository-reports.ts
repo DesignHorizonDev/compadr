@@ -32,7 +32,7 @@ import {
 } from './drafts.ts'
 import type { ConsoleReports } from './http.ts'
 import type { RecordSource } from './plain.ts'
-import type { OpenPullRequest } from './pull-requests.ts'
+import type { OpenPullRequest, PullRequestListing } from './pull-requests.ts'
 import { baseBehind, findReviews } from './reviews.ts'
 
 function lastFolder(path: string): string {
@@ -193,8 +193,14 @@ const idPart = (name: string) => name.replace(/[^A-Za-z0-9._-]/g, '-')
 export function repositoryReports(
   options: readonly ReportOptions[],
   sources: {
-    /** The open pull requests of a repository, to name those of branches. */
-    pullRequests?: (repository: string) => Promise<OpenPullRequest[]>
+    /**
+     * The open pull requests of a repository, to name those of branches. A
+     * listing that failed marks the branches of the repository, which keep
+     * the pull requests of the previous reading.
+     */
+    pullRequests?: (
+      repository: string
+    ) => Promise<OpenPullRequest[] | PullRequestListing>
     /** The pull request of a commit, to name who approved or merged it. */
     commitPullRequest?: CommitLookup
     /** The local draft that the actions of correction fill. */
@@ -313,6 +319,28 @@ export function repositoryReports(
   // Identifiers asked for and not found since the last list of reviews: a
   // page that asks for them again does not read every branch again.
   const unknown = new Set<string>()
+  // The last open pull requests that each repository listed, kept by the
+  // process only: a listing that fails shows them again.
+  const lastPullRequests = new Map<string, OpenPullRequest[]>()
+
+  /** The pull requests of a repository, or the previous ones on a failure. */
+  async function pullRequestsOf(
+    repository: string
+  ): Promise<{ list: OpenPullRequest[]; problem?: string }> {
+    if (sources.pullRequests === undefined) return { list: [] }
+    const listing = await sources.pullRequests(repository)
+    const result = Array.isArray(listing)
+      ? { ok: true as const, pullRequests: listing }
+      : listing
+    if (result.ok) {
+      lastPullRequests.set(repository, result.pullRequests)
+      return { list: result.pullRequests }
+    }
+    return {
+      list: lastPullRequests.get(repository) ?? [],
+      problem: result.problem,
+    }
+  }
 
   async function reviews(
     only?: (typeof repositories)[number],
@@ -335,13 +363,19 @@ export function repositoryReports(
         // The reference of the options, as the report reads it: the count
         // needs no report, and a report that fails leaves the reviews.
         const ref = o.ref
-        const [branches, pullRequests, behind] = await Promise.all([
+        const [branches, pullRequestsRead, behind] = await Promise.all([
           findReviews(o.repository, adrDir, base),
           withPullRequests
-            ? (sources.pullRequests?.(o.repository) ?? Promise.resolve([]))
-            : Promise.resolve([]),
+            ? pullRequestsOf(o.repository)
+            : Promise.resolve<{ list: OpenPullRequest[]; problem?: string }>({
+                list: [],
+              }),
           baseBehind(o.repository, ref, base),
         ])
+        const pullRequests = pullRequestsRead.list
+        const unreadablePullRequests = pullRequestsRead.problem !== undefined
+        // The reader of the pull requests writes the reason of a failure
+        // itself, once: the page asks again at each visit.
         if (behind !== undefined) {
           bases.push({ baseReportId: repository.id, ...behind })
         }
@@ -382,6 +416,9 @@ export function repositoryReports(
                     url: pr.url,
                     draft: pr.draft,
                   },
+            ...(unreadablePullRequests
+              ? { pullRequestUnreadable: true as const }
+              : {}),
           }
           if (proposed.length > 0) found.push({ ...summary, proposed })
           else changes.push({ ...summary, changesCode: changesCode ?? true })
