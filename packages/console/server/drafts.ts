@@ -87,6 +87,11 @@ export interface ConsoleDrafts {
    * that `draft` names, else the draft of a draft report, else the default.
    */
   state(reportId: string, draft?: string): Promise<DraftState | undefined>
+  /**
+   * Whether the draft that `state` would describe exists. It reads only
+   * that draft: neither the other drafts nor any commit.
+   */
+  exists(reportId: string, draft?: string): Promise<boolean>
   check(
     reportId: string,
     request: CheckRequest,
@@ -493,6 +498,15 @@ export function consoleDrafts(
       return found === undefined
         ? undefined
         : state(found.repository, draftName(found.name, draft))
+    },
+
+    async exists(reportId, draft) {
+      const found = owner(reportId)
+      if (found === undefined) return false
+      const name = draftName(found.name, draft)
+      const drafts = await store(found.repository)
+      // As the list of `state`, a draft that cannot be read is absent.
+      return (await drafts.get(name).catch(() => null)) !== null
     },
 
     check: (reportId, request, actor) => {
