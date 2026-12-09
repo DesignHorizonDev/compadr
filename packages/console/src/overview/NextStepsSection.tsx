@@ -252,7 +252,11 @@ export function NextStepsSection({
             )}
             {(line.step.action || (line.step.firstRecord && firstRecord)) && (
               <div className="next-step-actions">
-                <span className="ui-tag">Automatic</span>
+                {line.step.method && (
+                  <span className="ui-tag">
+                    {line.step.method === 'ai' ? 'AI' : 'Automatic'}
+                  </span>
+                )}
                 {line.step.firstRecord && firstRecord && (
                   <FirstRecordButton
                     reportId={line.reportId}

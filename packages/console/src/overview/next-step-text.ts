@@ -36,6 +36,8 @@ export interface StepText {
   detail?: string
   /** True for the step that a template in a draft can close. */
   firstRecord?: true
+  /** How the step is done, as the server gives it. */
+  method?: NextStep['method']
   /** The kind of the step, on a pill before its text. */
   pill: { tone: Tone; symbol?: string; label: string }
   /**
@@ -185,9 +187,10 @@ export function nextStepText(
 
 /** The texts of the steps that this version knows, the first one first. */
 export function nextStepTexts(list: NextStepList): StepText[] {
-  const texts = list.steps
-    .map(step => nextStepText(step, list))
-    .filter((text): text is StepText => text !== null)
+  const texts = list.steps.flatMap(step => {
+    const text = nextStepText(step, list)
+    return text === null ? [] : [{ ...text, method: step.method }]
+  })
   // A blocking step hides the others, which come from an older report.
   const blocking = texts.filter(text => text.blocking)
   return blocking.length > 0 ? blocking : texts

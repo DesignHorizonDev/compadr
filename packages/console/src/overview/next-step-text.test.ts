@@ -171,6 +171,16 @@ describe('nextStepTexts', () => {
     ])
   })
 
+  it('carries the method of each step, as the server gives it', () => {
+    const texts = nextStepTexts(
+      list(step('fix-broken', { broken: 1 }), {
+        ...step('review-signals', { review: 2 }),
+        method: 'ai',
+      })
+    )
+    expect(texts.map(text => text.method)).toEqual(['automatic', 'ai'])
+  })
+
   it('gives nothing for a list without a known step', () => {
     expect(nextStepTexts(list(step('declare-features')))).toEqual([])
     expect(noStepText().text).toBe('No broken signal and no signal to review.')
