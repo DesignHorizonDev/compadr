@@ -3,11 +3,13 @@ import logoUrl from '@compadr/tokens/logo-light.svg'
 import type { DriftReport } from '@compadr/format'
 import {
   DEFAULT_VIEW,
-  NAVIGATION,
+  navigation,
   viewLabel,
   type ViewId,
 } from './navigation.ts'
+import { decisionLabel } from './drift/signals.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
+import { portalView } from './views.ts'
 import {
   draftingCalling,
   plainCalling,
@@ -203,6 +205,8 @@ export function App({
   // The decision open in the Decisions view, which the Files view can set.
   const [openDecision, setOpenDecision] = useState(initialPlace.decision)
   const [openFile, setOpenFile] = useState(initialPlace.file)
+  // The tab of the Drift view that a step of the Overview opens.
+  const [openLevel, setOpenLevel] = useState<OpenItems['level']>()
 
   // Each change of place adds an entry to the history of the browser, so
   // that its back button returns to the previous screen of the console.
@@ -245,6 +249,9 @@ export function App({
     return () => window.removeEventListener('popstate', restore)
   }, [])
   const repositoryLabel = useId()
+  const menuId = useId()
+  // On a narrow screen the navigation stays folded until the person opens it.
+  const [menuOpen, setMenuOpen] = useState(false)
   const refLabel = useId()
   // A change of the draft adds its report to the list, and changes that
   // report when it is on screen.
@@ -449,13 +456,27 @@ export function App({
     setView(id)
     setOpenDecision(undefined)
     setOpenFile(undefined)
+    setMenuOpen(false)
+    setOpenLevel(undefined)
   }
 
   function go(id: ViewId, items: OpenItems = {}) {
     if ('decision' in items) setOpenDecision(items.decision)
     if ('file' in items) setOpenFile(items.file)
+    setOpenLevel(items.level)
     setView(id)
   }
+
+  // Whether the server is a portal: a person signed in, or a server that
+  // served the overview of a portal. Until the server answers, the views of
+  // the portal wait. Any other answer, a failure included, leaves the
+  // console local.
+  const hosting: 'portal' | 'local' | 'pending' =
+    me !== null || overview !== null
+      ? 'portal'
+      : portal !== undefined && notPortal === undefined
+        ? 'pending'
+        : 'local'
 
   const context: ViewContext = {
     source,
@@ -472,7 +493,7 @@ export function App({
     signOutFailure,
     selectedId,
     report,
-    open: { decision: openDecision, file: openFile },
+    open: { decision: openDecision, file: openFile, level: openLevel },
     selectDecision: setOpenDecision,
     go,
     select: selectView,
@@ -485,56 +506,74 @@ export function App({
       <DraftContext.Provider value={draftContext}>
         <div className="shell">
           <aside className="sidebar">
-            <img className="sidebar-logo" src={logoUrl} alt="Compadr" />
-            <label className="visually-hidden" htmlFor={repositoryLabel}>
-              Repository
-            </label>
-            <select
-              id={repositoryLabel}
-              className="select repository-select"
-              value={repository ?? ''}
-              disabled={repositories.length === 0}
-              onChange={event => selectRepository(event.target.value)}
+            <div className="sidebar-head">
+              <img className="sidebar-logo" src={logoUrl} alt="Compadr" />
+              {/* On a narrow screen the navigation folds under this button. */}
+              <button
+                type="button"
+                className="sidebar-toggle"
+                aria-expanded={menuOpen}
+                aria-controls={menuId}
+                onClick={() => setMenuOpen(open => !open)}
+              >
+                {menuOpen ? 'Close the menu' : 'Menu'}
+              </button>
+            </div>
+            <div
+              id={menuId}
+              className="sidebar-body"
+              data-open={menuOpen || undefined}
             >
-              {repositories.map(name => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <nav aria-label="Main">
-              {NAVIGATION.map(({ group, views }) => (
-                <div key={group} className="nav-group">
-                  <h2 className="nav-group-title">{group}</h2>
-                  <ul>
-                    {views.map(item => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          className="nav-item"
-                          aria-current={
-                            unknown === undefined && item.id === view
-                              ? 'page'
-                              : undefined
-                          }
-                          onClick={() => selectView(item.id)}
-                        >
-                          {item.label}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </nav>
-            {me && (
-              <AccountSummary
-                me={me}
-                account={account}
-                current={view === 'account'}
-                onOpen={() => selectView('account')}
-              />
-            )}
+              <label className="visually-hidden" htmlFor={repositoryLabel}>
+                Repository
+              </label>
+              <select
+                id={repositoryLabel}
+                className="select repository-select"
+                value={repository ?? ''}
+                disabled={repositories.length === 0}
+                onChange={event => selectRepository(event.target.value)}
+              >
+                {repositories.map(name => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <nav aria-label="Main">
+                {navigation(hosting === 'portal').map(({ group, views }) => (
+                  <div key={group} className="nav-group">
+                    <h2 className="nav-group-title">{group}</h2>
+                    <ul>
+                      {views.map(item => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className="nav-item"
+                            aria-current={
+                              unknown === undefined && item.id === view
+                                ? 'page'
+                                : undefined
+                            }
+                            onClick={() => selectView(item.id)}
+                          >
+                            {item.label}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </nav>
+              {me && (
+                <AccountSummary
+                  me={me}
+                  account={account}
+                  current={view === 'account'}
+                  onOpen={() => selectView('account')}
+                />
+              )}
+            </div>
           </aside>
           <div className="main">
             <header className="topbar">
@@ -545,9 +584,25 @@ export function App({
                     <span aria-hidden="true">/</span>
                   </>
                 )}
-                <span className="breadcrumb-current">
-                  {unknown === undefined ? viewLabel(view) : NOT_FOUND}
-                </span>
+                {decisionOpen ? (
+                  <>
+                    <button
+                      type="button"
+                      className="link-button breadcrumb-link"
+                      onClick={() => setOpenDecision(undefined)}
+                    >
+                      {viewLabel(view)}
+                    </button>
+                    <span aria-hidden="true">/</span>
+                    <span className="breadcrumb-current" aria-current="page">
+                      {decisionLabel(openDecision)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="breadcrumb-current">
+                    {unknown === undefined ? viewLabel(view) : NOT_FOUND}
+                  </span>
+                )}
               </p>
               <label className="visually-hidden" htmlFor={refLabel}>
                 Git reference
@@ -593,6 +648,28 @@ export function App({
                     </button>
                   </p>
                 </div>
+              ) : portalView(view) && hosting !== 'portal' ? (
+                hosting === 'local' ? (
+                  <div className="content-note">
+                    <p>
+                      This page belongs to the hosted portal. The local console
+                      does not show it.
+                    </p>
+                    <p>
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => selectView('overview')}
+                      >
+                        Open Overview
+                      </button>
+                    </p>
+                  </div>
+                ) : (
+                  <p className="content-note" role="status">
+                    Reading the console…
+                  </p>
+                )
               ) : (
                 (viewContent(view, context) ?? (
                   <Status list={list} report={report} />

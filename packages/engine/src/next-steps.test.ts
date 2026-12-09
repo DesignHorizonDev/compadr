@@ -105,7 +105,7 @@ describe('nextSteps', () => {
         target: { kind: 'decision', number: 2 },
         method: 'automatic',
         verification: 'has-accepted-decision',
-        data: { proposed: 2 },
+        data: { proposed: 2, proposedDecisions: '2,4' },
       },
     ])
   })
@@ -125,7 +125,7 @@ describe('nextSteps', () => {
     expect(steps.map(s => [s.kind, s.data])).toEqual([
       ['fix-broken', { broken: 2 }],
       ['review-signals', { review: 1 }],
-      ['accept-proposed', { proposed: 1 }],
+      ['accept-proposed', { proposed: 1, proposedDecisions: '7' }],
     ])
     expect(steps[2]!.target).toEqual({ kind: 'decision', number: 7 })
   })
@@ -148,7 +148,13 @@ describe('nextSteps', () => {
         target: { kind: 'repository' },
         method: 'automatic',
         verification: 'half-zones-covered',
-        data: { covered: 1, zones: 4 },
+        data: {
+          covered: 1,
+          zones: 4,
+          largestUncoveredZone: 'b',
+          largestUncoveredZoneFiles: 4,
+          largestUncoveredZoneCoverage: 'thin',
+        },
       },
     ])
     const half = report({
@@ -156,6 +162,88 @@ describe('nextSteps', () => {
       zones: [zone('a', 'strong'), zone('b', 'partial'), zone('c', 'none')],
     })
     expect(kinds(half)).toEqual([])
+  })
+
+  it('dates the oldest citation of the broken signals and of those to review', () => {
+    const reference = (id: string, citedAt: string | null) =>
+      ({ id, citedAt }) as DriftReport['references'][number]
+    const r = report({
+      decisions: [decision(1, 'accepted')],
+      references: [
+        reference('r1', '2025-03-02T09:00:00Z'),
+        reference('r2', '2024-11-20T08:00:00Z'),
+        reference('r3', null),
+      ],
+      signals: [
+        { ...signal('s1', 'broken'), reference: 'r1' } as Signal,
+        { ...signal('s2', 'broken'), reference: 'r2' } as Signal,
+        // A broken signal without a reference has no date of citation.
+        {
+          id: 's3',
+          type: 'unknown-decision-cited',
+          level: 'broken',
+          decision: 9,
+          file: 'src/a.ts',
+          line: 1,
+        },
+        // A signal to review carries its own date of citation.
+        {
+          id: 's4',
+          type: 'cited-line-changed',
+          level: 'review',
+          decision: 1,
+          reference: 'r3',
+          citedAt: '2025-06-01T10:00:00Z',
+          lineChangedAt: '2025-07-01T10:00:00Z',
+        },
+      ],
+    })
+    expect(nextSteps(r).map(s => [s.kind, s.data])).toEqual([
+      ['fix-broken', { broken: 3, oldestCitedAt: '2024-11-20T08:00:00Z' }],
+      ['review-signals', { review: 1, oldestCitedAt: '2025-06-01T10:00:00Z' }],
+    ])
+  })
+
+  it('leaves out the date when no signal carries one', () => {
+    const r = report({
+      decisions: [decision(1, 'accepted')],
+      references: [
+        { id: 'r1', citedAt: null } as DriftReport['references'][number],
+      ],
+      signals: [signal('s1', 'broken')],
+    })
+    expect(nextSteps(r)[0]!.data).toEqual({ broken: 1 })
+  })
+
+  it('names the largest uncovered zone, the first path on a tie', () => {
+    const decisions = [decision(1, 'accepted')]
+    const sized = (path: string, coverage: ZoneCoverage, files: number) => ({
+      ...zone(path, coverage),
+      files,
+    })
+    const tie = report({
+      decisions,
+      zones: [
+        sized('src/web', 'none', 9),
+        sized('src/api', 'folder-only', 9),
+        sized('src/core', 'strong', 30),
+        sized('lib', 'thin', 2),
+      ],
+    })
+    expect(nextSteps(tie)[0]!.data).toMatchObject({
+      largestUncoveredZone: 'src/api',
+      largestUncoveredZoneFiles: 9,
+      largestUncoveredZoneCoverage: 'folder-only',
+    })
+    const empty = report({
+      decisions,
+      zones: [
+        sized('a', 'strong', 3),
+        sized('b', 'none', 0),
+        sized('c', 'none', 0),
+      ],
+    })
+    expect(nextSteps(empty)[0]!.data).toEqual({ covered: 1, zones: 3 })
   })
 
   it('gives no step for a report without zones', () => {

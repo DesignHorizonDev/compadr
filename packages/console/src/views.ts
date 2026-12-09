@@ -19,6 +19,11 @@ export interface ViewEntry {
   item?: 'decision'
   /** Former or familiar names of the view, read as the view itself. */
   aliases?: readonly string[]
+  /**
+   * A view of the hosted portal, such as the account or the people of an
+   * organization. A local console leaves it out of the sidebar.
+   */
+  portal?: true
 }
 
 export const VIEWS = [
@@ -31,14 +36,20 @@ export const VIEWS = [
   { id: 'links-to-repair', label: 'Links to repair', group: 'Code' },
   { id: 'files', label: 'Files', group: 'Code' },
   { id: 'coverage', label: 'Coverage', group: 'Code' },
-  { id: 'account', label: 'Account', group: 'Settings' },
-  { id: 'people', label: 'People', group: 'Settings' },
-  { id: 'integrations', label: 'Integrations', group: 'Settings' },
+  { id: 'account', label: 'Account', group: 'Settings', portal: true },
+  { id: 'people', label: 'People', group: 'Settings', portal: true },
+  {
+    id: 'integrations',
+    label: 'Integrations',
+    group: 'Settings',
+    portal: true,
+  },
   {
     id: 'usage',
     label: 'AI credits',
     group: 'Settings',
     aliases: ['ai-credits'],
+    portal: true,
   },
   { id: 'mcp', label: 'MCP & agents', group: 'Settings' },
 ] as const satisfies readonly ViewEntry[]
@@ -48,6 +59,11 @@ export type ViewId = (typeof VIEWS)[number]['id']
 /** The entry of a view. */
 export function viewEntry(id: ViewId): ViewEntry {
   return VIEWS.find(view => view.id === id)!
+}
+
+/** Whether a view belongs to the hosted portal. */
+export function portalView(id: ViewId): boolean {
+  return viewEntry(id).portal === true
 }
 
 /** The view that a name or one of its aliases names, if any. */

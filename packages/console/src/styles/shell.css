@@ -52,6 +52,23 @@ body {
   margin: 4px 8px 18px;
 }
 
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sidebar-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+/* The button that folds the navigation shows on a narrow screen only. */
+.sidebar-toggle {
+  display: none;
+}
+
 .select {
   font: inherit;
   color: var(--compadr-text-secondary);
@@ -137,6 +154,12 @@ body {
   margin: 0;
   font-size: 13.5px;
   color: var(--compadr-text-muted);
+}
+
+.breadcrumb-link {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
 }
 
 .breadcrumb-current {
@@ -793,8 +816,29 @@ body {
   .sidebar {
     width: auto;
     overflow: visible;
+    padding: 10px 12px;
     border-right: 0;
     border-bottom: 1px solid var(--compadr-border);
+  }
+
+  .sidebar-logo {
+    margin: 4px 8px;
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--compadr-text);
+    cursor: pointer;
+    background: var(--compadr-surface);
+    border: 1px solid var(--compadr-border);
+    border-radius: var(--compadr-radius-lg);
+  }
+
+  .sidebar-body:not([data-open]) {
+    display: none;
   }
 
   .content {

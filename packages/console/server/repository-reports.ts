@@ -17,7 +17,12 @@ import {
   type DecisionFile,
   type ReportList,
 } from '../src/reports.ts'
-import type { BranchChange, ReviewList, ReviewSummary } from '../src/reviews.ts'
+import type {
+  BranchChange,
+  ReviewBase,
+  ReviewLists,
+  ReviewSummary,
+} from '../src/reviews.ts'
 import { attributeToPullRequests, type CommitLookup } from './attribution.ts'
 import {
   consoleDrafts,
@@ -27,7 +32,7 @@ import {
 import type { ConsoleReports } from './http.ts'
 import type { RecordSource } from './plain.ts'
 import type { OpenPullRequest } from './pull-requests.ts'
-import { findReviews } from './reviews.ts'
+import { baseBehind, findReviews } from './reviews.ts'
 
 function lastFolder(path: string): string {
   const trimmed = path.replace(/\/+$/, '')
@@ -112,9 +117,7 @@ export interface RepositoryReports extends ReportFolder {
    * the last list found them, so that a host can keep one list per
    * repository.
    */
-  reviews(
-    repositoryId?: string
-  ): Promise<Required<ReviewList> & { problems: string[] }>
+  reviews(repositoryId?: string): Promise<ReviewLists & { problems: string[] }>
   /**
    * A branch of a branch report, compared with the reference, when it is
    * still ahead of it. Undefined for another report.
@@ -143,10 +146,38 @@ export interface RepositoryReports extends ReportFolder {
    * report or an unknown decision.
    */
   decisionFile(id: string, decision: number): Promise<DecisionFile | undefined>
+  /**
+   * The numbers of the decisions whose whole file holds `text`, literally
+   * and in any case, at the commit of the report of a repository or of one
+   * of its branches. Undefined for a draft or an unknown report.
+   */
+  searchDecisions(id: string, text: string): Promise<number[] | undefined>
   /** Set by the server when it can ask the assist service. */
   plain?: ConsoleReports['plain']
   /** Set by the server when it can ask the assist service and keeps drafts. */
   draftDecision?: ConsoleReports['draftDecision']
+}
+
+/** How many files of decisions a search reads at once. */
+const READS_AT_ONCE = 8
+
+/** The files of the decisions of a report, in lower case, in its order. */
+async function readDecisionTexts(
+  source: RecordSource
+): Promise<{ number: number; text: string }[]> {
+  const decisions = source.report.decisions
+  const texts: { number: number; text: string }[] = []
+  for (let start = 0; start < decisions.length; start += READS_AT_ONCE) {
+    const batch = decisions.slice(start, start + READS_AT_ONCE)
+    const read = await Promise.all(
+      batch.map(async decision => ({
+        number: decision.number,
+        text: (await source.read(decision.file)).toLowerCase(),
+      }))
+    )
+    texts.push(...read)
+  }
+  return texts
 }
 
 /** A part of a report identifier, from a branch name. */
@@ -171,6 +202,11 @@ export function repositoryReports(
   // The attributed copy of each report, made once per computed report. A
   // copy made while gh failed is made again on the next request.
   const attributed = new WeakMap<DriftReport, Promise<DriftReport>>()
+  // The text of the files of decisions of each report, in lower case.
+  const decisionTexts = new WeakMap<
+    DriftReport,
+    Promise<{ number: number; text: string }[]>
+  >()
   async function served(repository: string, cache: ReportCache) {
     const report = await cache.get()
     const lookup = sources.commitPullRequest
@@ -270,10 +306,11 @@ export function repositoryReports(
     only?: (typeof repositories)[number],
     // A lookup of one report needs the branches, not their pull request.
     withPullRequests = only === undefined
-  ): Promise<Required<ReviewList> & { problems: string[] }> {
+  ): Promise<ReviewLists & { problems: string[] }> {
     unknown.clear()
     const found: ReviewSummary[] = []
     const changes: BranchChange[] = []
+    const bases: ReviewBase[] = []
     const problems: string[] = []
     for (const repository of only === undefined ? repositories : [only]) {
       try {
@@ -283,12 +320,19 @@ export function repositoryReports(
         // reference gives the folder that the engine found.
         const adrDir =
           o.adrDir ?? (await repository.cache.get()).repository.adrDir
-        const [branches, pullRequests] = await Promise.all([
+        // The reference of the options, as the report reads it: the count
+        // needs no report, and a report that fails leaves the reviews.
+        const ref = o.ref
+        const [branches, pullRequests, behind] = await Promise.all([
           findReviews(o.repository, adrDir, base),
           withPullRequests
             ? (sources.pullRequests?.(o.repository) ?? Promise.resolve([]))
             : Promise.resolve([]),
+          baseBehind(o.repository, ref, base),
         ])
+        if (behind !== undefined) {
+          bases.push({ baseReportId: repository.id, ...behind })
+        }
         // The branches of the repository are replaced at once, after the
         // last wait: a request meanwhile reads the previous list. A branch
         // merged or removed since is no longer under review.
@@ -327,7 +371,7 @@ export function repositoryReports(
         problems.push(`${repository.id}: ${(error as Error).message}`)
       }
     }
-    return { reviews: found, changes, problems }
+    return { reviews: found, changes, bases, problems }
   }
 
   return {
@@ -447,6 +491,26 @@ export function repositoryReports(
             },
           }),
         }))
+    },
+    async searchDecisions(id, text) {
+      const source = await this.recordSource(id)
+      if (source === undefined) return undefined
+      // The files of a report do not change: they are read once per report.
+      let files = decisionTexts.get(source.report)
+      if (files === undefined) {
+        files = readDecisionTexts(source)
+        decisionTexts.set(source.report, files)
+        const kept = files
+        kept.catch(() => {
+          if (decisionTexts.get(source.report) === kept) {
+            decisionTexts.delete(source.report)
+          }
+        })
+      }
+      const wanted = text.toLowerCase()
+      return (await files)
+        .filter(file => file.text.includes(wanted))
+        .map(file => file.number)
     },
     async decisionFile(id, decision) {
       const source = await this.recordSource(id)

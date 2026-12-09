@@ -24,6 +24,7 @@ import {
 import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
 import {
   REPORTS_API,
+  SEARCH_LENGTH,
   summarize,
   type DecisionFile,
   type ReportList,
@@ -71,6 +72,16 @@ export interface ReportFolder {
     id: string,
     decision: number
   ): DecisionFile | undefined | Promise<DecisionFile | undefined>
+  /**
+   * The numbers of the decisions whose whole file holds `text`, at the
+   * commit of the report, when the server reads the repository. The search
+   * takes `text` literally and ignores case. Undefined for an unknown
+   * report.
+   */
+  searchDecisions?(
+    id: string,
+    text: string
+  ): number[] | undefined | Promise<number[] | undefined>
   /** The rules that the service consolidated along the chain of a decision, when a file holds them. */
   consolidation?(
     id: string,
@@ -258,7 +269,8 @@ export async function handleReportRequest(
     send(response, 405, { error: 'Method not allowed' })
     return
   }
-  const path = new URL(request.url ?? '/', 'http://localhost').pathname
+  const url = new URL(request.url ?? '/', 'http://localhost')
+  const path = url.pathname
   try {
     if (path === '/' || path === '') {
       const { reports, problems, unreadable, repositories } =
@@ -307,6 +319,25 @@ export async function handleReportRequest(
       if (file === undefined) {
         send(response, 404, { error: 'No file for this decision' })
       } else send(response, 200, file)
+      return
+    }
+    const searchOf = /^\/(.+)\/decision-search$/.exec(path)
+    if (searchOf !== null) {
+      const text = url.searchParams.get('q') ?? ''
+      if (text.trim() === '' || text.length > SEARCH_LENGTH) {
+        send(response, 400, {
+          error: `The search needs 1 to ${SEARCH_LENGTH} characters`,
+        })
+        return
+      }
+      const id = decodeId(searchOf[1]!)
+      const decisions =
+        id === undefined || folder.searchDecisions === undefined
+          ? undefined
+          : await folder.searchDecisions(id, text)
+      if (decisions === undefined) {
+        send(response, 404, { error: 'No search for this report' })
+      } else send(response, 200, { decisions })
       return
     }
     const consolidationOf = /^\/(.+)\/consolidations\/(\d{1,4})$/.exec(path)

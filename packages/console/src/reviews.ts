@@ -51,15 +51,54 @@ export interface BranchChange {
   changesCode?: boolean
 }
 
+/**
+ * How far the commit that the console reads is behind the remote-tracking
+ * branch of its reference, as the repository holds it: the server fetches
+ * nothing. A reference without a remote branch to follow has no entry.
+ */
+export interface ReviewBase {
+  /** The report of the followed reference. */
+  baseReportId: string
+  /** The followed reference, such as `develop`. */
+  ref: string
+  /** Its remote-tracking branch, such as `origin/develop`. */
+  upstream: string
+  /** The commits of the remote branch that the console does not read. */
+  behind: number
+  /** True when the remote branch has more commits than the server counts. */
+  limited?: true
+}
+
 export interface ReviewList {
   reviews: ReviewSummary[]
   /** Absent from a server older than the drafting of decisions. */
   changes?: BranchChange[]
+  /** Absent from a server older than this count. */
+  bases?: ReviewBase[]
+}
+
+/** A list of reviews with the lists that an older server leaves out. */
+export type ReviewLists = Required<Omit<ReviewList, 'bases'>> &
+  Pick<ReviewList, 'bases'>
+
+/** The entries of `bases` that read, the others left out. */
+function readBases(value: unknown): ReviewBase[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (base): base is ReviewBase =>
+      typeof base === 'object' &&
+      base !== null &&
+      typeof (base as ReviewBase).baseReportId === 'string' &&
+      typeof (base as ReviewBase).ref === 'string' &&
+      typeof (base as ReviewBase).upstream === 'string' &&
+      Number.isInteger((base as ReviewBase).behind) &&
+      (base as ReviewBase).behind >= 0
+  )
 }
 
 export interface ReviewSource {
   /** The reviews, or null when the server does not serve them. */
-  list(): Promise<Required<ReviewList> | null>
+  list(): Promise<ReviewLists | null>
 }
 
 /** Reads the reviews over HTTP. The development server has none (404). */
@@ -76,7 +115,11 @@ export function httpReviewSource(
         throw new Error(`${REVIEWS_API} answered ${response.status}`)
       }
       const list = (await response.json()) as ReviewList
-      return { reviews: list.reviews, changes: list.changes ?? [] }
+      return {
+        reviews: list.reviews,
+        changes: list.changes ?? [],
+        bases: readBases(list.bases),
+      }
     },
   }
 }

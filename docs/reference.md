@@ -40,7 +40,22 @@ node packages/cli/dist/cli.js next ../my-repo --json
 | `accept-proposed` | Proposed decisions wait for acceptance, next to accepted ones |
 | `read-coverage` | Fewer than half of the zones of the code are covered |
 
+Each line of `compadr next` names the command, or the view of `compadr console`, where a person acts on its step. The line of `accept-proposed` lists the numbers of the proposed decisions: the first five, then a count of the others.
+
 `--json` writes the list as the schema [`next-steps.schema.json`](../packages/format/schema/next-steps.schema.json) describes it. Each step has a kind, a target, a method (`automatic` or `ai`), the condition that closes it and the values of its text. A reader ignores a kind that it does not know. The command exits with 0, whatever the steps.
+
+The values of a step (`data`) are strings, numbers or booleans. A reader ignores a value that it does not know, and some values are optional: the engine leaves out a value that does not exist.
+
+| Step | Value | Meaning |
+|---|---|---|
+| `write-first-decision` | `decisionsDir`, `decisionsDirSource`, `ignoredFiles` | Folder where Compadr looked for the records, where that folder comes from (`option`, `config`, `detected` or `default`), and number of its files not named like a record. The last two are optional |
+| `accept-decision`, `accept-proposed` | `proposed` | Number of proposed decisions |
+| `accept-decision`, `accept-proposed` | `proposedDecisions` | Numbers of all the proposed decisions in ascending order, separated by a comma without a space (`"35,41,43"`). The list is complete, however long: a reader shortens it for display |
+| `fix-broken` | `broken` | Number of broken signals |
+| `review-signals` | `review` | Number of signals to review |
+| `fix-broken`, `review-signals` | `oldestCitedAt` | Optional. Oldest date of citation (UTC) among the signals of the step that concern a reference of a record. It is left out when no such signal has a date, for instance when the code cites a superseded or unknown decision |
+| `read-coverage` | `covered`, `zones` | Number of covered zones, and number of zones |
+| `read-coverage` | `largestUncoveredZone`, `largestUncoveredZoneFiles`, `largestUncoveredZoneCoverage` | Optional, together. Path, number of code files and coverage (`thin`, `folder-only` or `none`) of the uncovered zone with the most files, the first path on a tie. They are left out when no uncovered zone holds a file |
 
 ## First record
 
@@ -51,7 +66,7 @@ node packages/cli/dist/cli.js init ../my-repo --draft first
 node packages/cli/dist/cli.js init ../my-repo --classic --push
 ```
 
-By default the record is `0001-first-decision.md`, a template with the status proposed. It cites the largest folder of code that no decision reaches. A person fills in its sections, then changes its status to accepted. With `--classic`, the record is `0001-record-architecture-decisions.md`, the first record of adr-tools, with the status accepted. The command refuses a folder that already holds a record, at the tip of the draft too. It then proposes to run `compadr check` in CI.
+By default the record is `0001-first-decision.md`, a template with the status proposed. It cites the largest folder of code that no decision reaches. A person fills in its sections, then changes its status to accepted. With `--draft`, the record stays in the local draft until `compadr draft publish` pushes it, on the branch `compadr/<name>` by default: a person fills it in on that branch. With `--classic`, the record is `0001-record-architecture-decisions.md`, the first record of adr-tools, with the status accepted. The command refuses a folder that already holds a record, at the tip of the draft too. It then proposes to run `compadr check` in CI.
 
 ## Folder of the records
 
@@ -76,6 +91,10 @@ A record is a file named `NNNN-title.md`. Compadr reads only those files in the 
 
 `compadr console` serves the console on the decisions of one or more repositories. It runs `compadr-console`, the program of `@compadr/console`: the console is under the FCL, so the command line never imports it.
 
+The Overview gives each repository a card. The card shows a bar of its decisions by state, from `decisionStates` in each repository of the overview: `{ "broken", "review", "order", "inSync" }`. A decision counts once, in the state of its most severe signal, as the list of decisions shows it. The local console computes these counts from the report of the followed reference. A server that leaves the field out gets a bar of its signals by level instead, without an in-sync part.
+
+The views Account, People, Integrations and AI credits belong to the hosted portal. A local console leaves them out of its sidebar, and their address shows a page that says so.
+
 ```bash
 yarn build
 node packages/console/dist/server/console.js ../my-repo ../other-repo --ref main
@@ -86,6 +105,8 @@ The server reads each repository at its reference, without writing to it, and li
 With `--host` on an address other than this machine, the console creates a random token at start and prints its address with the token (`http://<host>:<port>/?token=…`). The first visit keeps the token in a cookie of the site, and every request without it gets 401. The console warns at start in that case.
 
 `GET /api/reviews` lists the branches that propose decisions: each local or remote-tracking branch that adds or changes a record with the status "proposed", compared with the commit where it leaves the followed reference. With the GitHub CLI (`gh`), each branch carries its open pull request. Its `changes` list the branches that propose no record, and `changesCode` says whether a branch changes a file outside the folder of the records that is not Markdown or text. The report of a branch is served on the report routes, and is computed when the console first asks for it.
+
+Its `bases` list, one entry per repository, says how far the commit that the console reads is behind the remote-tracking branch of its reference: `{ "baseReportId", "ref", "upstream", "behind" }`, such as `develop`, `origin/develop` and a number of commits. The server reads the repository as it is, with `git rev-parse` and `git log`, and fetches nothing. It counts at most 1,000 commits; beyond that, `behind` is 1,000 and `limited` is `true`. A reference without a remote branch to follow, such as a tag or a branch with no upstream, has no entry. When the reference is behind, the Reviews view says so above the list: the branches are compared with the commit that the console reads, so they can show changes that the remote branch already holds. The console runs no git command for this.
 
 The Reviews view lists those proposed decisions. The review of one shows its feature and the decision it would be a detail of, then the decisions it may overlap: a relation it declares, a file that both records cite, or a term between backticks that both use. A term that more than six decisions use is left out. The review asks the three questions that justify a record (hard to reverse, surprising, the result of a trade-off). When none holds, it proposes a code note instead. The decision itself is taken on the pull request: the view gives the `gh` commands to accept, request changes or reject with a reason, and never runs them.
 
@@ -126,6 +147,8 @@ COMPADR_REPORTS_DIR=/tmp/reports yarn workspace @compadr/console dev
 ```
 
 `GET /api/reports/<id>/decision-files/<n>` gives the whole file of decision `<n>`, as git holds it at the commit of report `<id>`: `{ "path", "commit", "text" }`. `compadr console` serves it for the report of a repository and for the report of a branch. It answers 404 for a draft, an unknown report or an unknown decision. The development server reads no repository, so it answers 404.
+
+`GET /api/reports/<id>/decision-search?q=<text>` gives the numbers of the decisions whose whole file holds `<text>`, as git holds it at the commit of report `<id>`: `{ "decisions": [<n>, …] }`. The search takes the text literally and ignores case. The text has 1 to 200 characters, or the route answers 400. `compadr console` serves the route for the report of a repository and for the report of a branch, and answers 404 for a draft or an unknown report. The search in the Decisions view uses it besides its own search on numbers, titles and features. Without the route, the view keeps its own search.
 
 When `compadr console` starts on a terminal, it prints one line on the standard error about the hosted portal: `Share these decisions with your team in a hosted portal: npx compadr portal`. No other command prints it. The line does not appear when the `CI` variable is set to a value other than empty, `0` or `false`, when the standard output or error is not a terminal, with `--json` or `--format json`, or with `--help` and `--version`. `COMPADR_NO_HINTS=1` turns it off.
 

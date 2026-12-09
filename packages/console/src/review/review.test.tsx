@@ -8,7 +8,12 @@ import type {
   KeptDraft,
 } from '../assist.ts'
 import type { ReportSource } from '../reports.ts'
-import type { BranchChange, ReviewSource, ReviewSummary } from '../reviews.ts'
+import type {
+  BranchChange,
+  ReviewBase,
+  ReviewSource,
+  ReviewSummary,
+} from '../reviews.ts'
 import { makeDecision, makeReport } from '../testing/report.ts'
 import { reviewCommands, shellQuote } from './commands.ts'
 import { reviewPage } from './overlaps.ts'
@@ -168,6 +173,163 @@ describe('ReviewsView', () => {
     await user.type(screen.getByLabelText('Reject'), 'Duplicate')
     expect(
       screen.getByText("gh pr close 12 --comment 'Rejected: Duplicate'")
+    ).toBeTruthy()
+  })
+
+  it('gives one row per decision, and folds the dependency updates that change a record', async () => {
+    const on = (branch: string, change: 'added' | 'changed' = 'changed') => ({
+      ...review,
+      reportId: `app--${branch}`,
+      branch,
+      pullRequest: null,
+      proposed: [{ ...review.proposed[0]!, change }],
+    })
+    const many: ReviewSource = {
+      list: () =>
+        Promise.resolve({
+          reviews: [
+            review,
+            on('feat/other'),
+            on('dependabot/npm/vite-7'),
+            on('renovate/react'),
+          ],
+          changes: [],
+        }),
+    }
+    render(<ReviewsView reviews={many} reports={reports} baseReportId="app" />)
+    const table = await screen.findByRole('table', {
+      name: 'Proposed decisions',
+    })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.textContent).toContain(
+      'New record on 1 branch\u00a0· Changed record on 1 branch'
+    )
+    expect(
+      within(table)
+        .getAllByRole('button')
+        .map(button => button.getAttribute('aria-label'))
+    ).toEqual([
+      'Review ADR-0058 on feat/reply-to',
+      'Review ADR-0058 on feat/other',
+    ])
+    const folded = screen
+      .getByText('Dependency updates that change a record (2)')
+      .closest('details')!
+    expect(folded.open).toBe(false)
+    expect(
+      within(folded)
+        .getAllByRole('button')
+        .map(button => button.getAttribute('aria-label'))
+    ).toEqual([
+      'Review ADR-0058 on dependabot/npm/vite-7',
+      'Review ADR-0058 on renovate/react',
+    ])
+  })
+
+  it('gives its own row to a record that takes the number of another one', async () => {
+    const clash: ReviewSource = {
+      list: () =>
+        Promise.resolve({
+          reviews: [
+            review,
+            {
+              ...review,
+              reportId: 'app--feat-queue',
+              branch: 'feat/queue',
+              pullRequest: null,
+              proposed: [
+                {
+                  ...review.proposed[0]!,
+                  title: 'Queue of outgoing mails',
+                  file: 'docs/adr/0058-queue.md',
+                },
+              ],
+            },
+          ],
+          changes: [],
+        }),
+    }
+    render(<ReviewsView reviews={clash} reports={reports} baseReportId="app" />)
+    const table = await screen.findByRole('table', {
+      name: 'Proposed decisions',
+    })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows.map(row => row.querySelector('td')!.textContent)).toEqual([
+      'ADR-0058 Queue of outgoing mailsNew record on 1 branch',
+      'ADR-0058 Reply address of team mailsNew record on 1 branch',
+    ])
+  })
+
+  it('says when the reference that the console reads is behind its remote branch', async () => {
+    const withBase = (bases: ReviewBase[] | undefined): ReviewSource => ({
+      list: () => Promise.resolve({ reviews: [review], changes: [], bases }),
+    })
+    const { unmount } = render(
+      <ReviewsView
+        reviews={withBase([
+          {
+            baseReportId: 'app',
+            ref: 'develop',
+            upstream: 'origin/develop',
+            behind: 134,
+          },
+          {
+            baseReportId: 'other',
+            ref: 'main',
+            upstream: 'origin/main',
+            behind: 9,
+          },
+        ])}
+        reports={reports}
+        baseReportId="app"
+      />
+    )
+    expect(
+      (await screen.findByText(/that the console does not read/)).textContent
+    ).toBe(
+      'origin/develop has 134 commits that the console does not read: the console reads develop, which is behind it. The branches below are compared with develop, so they can show changes that origin/develop already holds. Once develop holds these commits, the list compares the branches with its new commit.'
+    )
+    unmount()
+    for (const bases of [
+      undefined,
+      [
+        {
+          baseReportId: 'app',
+          ref: 'develop',
+          upstream: 'origin/develop',
+          behind: 0,
+        },
+      ],
+    ]) {
+      const view = render(
+        <ReviewsView
+          reviews={withBase(bases)}
+          reports={reports}
+          baseReportId="app"
+        />
+      )
+      await screen.findByRole('table', { name: 'Proposed decisions' })
+      expect(screen.queryByText(/that the console does not read/)).toBeNull()
+      view.unmount()
+    }
+    render(
+      <ReviewsView
+        reviews={withBase([
+          {
+            baseReportId: 'app',
+            ref: 'develop',
+            upstream: 'origin/develop',
+            behind: 1000,
+            limited: true,
+          },
+        ])}
+        reports={reports}
+        baseReportId="app"
+      />
+    )
+    expect(
+      await screen.findByText(/more than 1,000 commits that the console/)
     ).toBeTruthy()
   })
 

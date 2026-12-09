@@ -7,11 +7,13 @@ import type { ReportSource } from '../reports.ts'
 import type { DraftDecisionSource, KeptDraft } from '../assist.ts'
 import type {
   BranchChange,
-  ReviewList,
+  ProposedRecord,
+  ReviewBase,
+  ReviewLists,
   ReviewSource,
   ReviewSummary,
 } from '../reviews.ts'
-import { groupChanges } from './branches.ts'
+import { groupChanges, isDependencyBranch } from './branches.ts'
 import { DraftDecisionCell } from './DraftDecisionCell.tsx'
 import { openPullRequestCommand, reviewCommands } from './commands.ts'
 import { reviewPage, type OverlapReason } from './overlaps.ts'
@@ -46,7 +48,7 @@ export function ReviewsView({
   /** The drafting of records, when the server offers it. */
   drafting?: DraftDecisionSource
 }) {
-  const [list, setList] = useState<Loadable<Required<ReviewList> | null>>({
+  const [list, setList] = useState<Loadable<ReviewLists | null>>({
     state: 'loading',
   })
   const [open, setOpen] = useState<{ review: ReviewSummary; number: number }>()
@@ -107,8 +109,14 @@ export function ReviewsView({
         baseReportId={baseReportId}
       />
     )
+  const behind = list.value.bases?.find(
+    base => base.baseReportId === baseReportId && base.behind > 0
+  )
   const onReference = (
-    <ProposedOnReference reports={reports} baseReportId={baseReportId} />
+    <>
+      {behind && <BehindNote base={behind} />}
+      <ProposedOnReference reports={reports} baseReportId={baseReportId} />
+    </>
   )
   if (mine.length === 0) {
     return (
@@ -121,63 +129,179 @@ export function ReviewsView({
       </>
     )
   }
+  const bots = mine.filter(review => isDependencyBranch(review.branch))
+  const people = mine.filter(review => !isDependencyBranch(review.branch))
+  const openReview = (review: ReviewSummary, number: number) =>
+    setOpen({ review, number })
   return (
     <>
       {onReference}
-      <div className="table-wrap">
-        <table className="signals">
-          <thead>
-            <tr>
-              <th scope="col">Proposed decision</th>
-              <th scope="col">Branch</th>
-              <th scope="col">Pull request</th>
-            </tr>
-          </thead>
-          <tbody>
-            {mine.flatMap(review =>
-              review.proposed.map(record => (
-                <tr key={`${review.reportId}:${record.number}`}>
-                  <td>
-                    <button
-                      type="button"
-                      className="signal-title"
-                      onClick={() => setOpen({ review, number: record.number })}
-                    >
-                      <code>{decisionLabel(record.number)}</code> {record.title}
-                    </button>
-                    <p className="signal-target muted">
-                      {record.change === 'added'
-                        ? 'New record'
-                        : 'Changed record'}
-                    </p>
-                  </td>
-                  <td>
-                    <code>{review.branch}</code>
-                    <p className="signal-target muted">
-                      {shortCommit(review.commit)}
-                    </p>
-                  </td>
-                  <td>
-                    {review.pullRequest ? (
-                      <a
-                        href={safeHref(review.pullRequest.url)}
-                        rel="noreferrer"
-                      >
-                        #{review.pullRequest.number}
-                        {review.pullRequest.draft ? ' (draft)' : ''}
-                      </a>
-                    ) : (
-                      <span className="muted">None</span>
-                    )}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      {people.length > 0 && (
+        <ProposedTable
+          label="Proposed decisions"
+          reviews={people}
+          onOpen={openReview}
+        />
+      )}
+      {bots.length > 0 && (
+        <details className="branch-group">
+          <summary>
+            Dependency updates that change a record ({bots.length})
+          </summary>
+          <p className="hint">
+            A dependency update tool opened these branches. A change of a record
+            on such a branch usually comes from a reference that is behind the
+            branch: the record changed on the remote after the last pull.
+          </p>
+          <ProposedTable
+            label="Dependency updates that change a record"
+            reviews={bots}
+            onOpen={openReview}
+          />
+        </details>
+      )}
       {others}
     </>
+  )
+}
+
+/**
+ * Says that the reference that the console reads is behind its remote
+ * branch, as the repository holds it. The console runs nothing.
+ */
+function BehindNote({ base }: { base: ReviewBase }) {
+  const commits = base.limited
+    ? `more than ${base.behind.toLocaleString('en-US')} commits`
+    : base.behind === 1
+      ? '1 commit'
+      : `${base.behind.toLocaleString('en-US')} commits`
+  return (
+    <p className="content-note review-behind" role="status">
+      <code>{base.upstream}</code> has {commits} that the console does not read:
+      the console reads <code>{base.ref}</code>, which is behind it. The
+      branches below are compared with <code>{base.ref}</code>, so they can show
+      changes that <code>{base.upstream}</code> already holds. Once{' '}
+      <code>{base.ref}</code> holds these commits, the list compares the
+      branches with its new commit.
+    </p>
+  )
+}
+
+/** One proposed record on one branch. */
+interface ProposedOnBranch {
+  review: ReviewSummary
+  record: ProposedRecord
+}
+
+/**
+ * The proposed records by decision, in the order of their numbers. Two
+ * branches that give one number to records of different titles propose two
+ * records: each gets its own row.
+ */
+function byDecision(reviews: readonly ReviewSummary[]): {
+  key: string
+  number: number
+  title: string
+  entries: ProposedOnBranch[]
+}[] {
+  const decisions = new Map<
+    string,
+    { key: string; number: number; title: string; entries: ProposedOnBranch[] }
+  >()
+  for (const review of reviews) {
+    for (const record of review.proposed) {
+      const key = `${record.number}:${record.title}`
+      const group = decisions.get(key) ?? {
+        key,
+        number: record.number,
+        title: record.title,
+        entries: [],
+      }
+      group.entries.push({ review, record })
+      decisions.set(key, group)
+    }
+  }
+  return [...decisions.values()].sort(
+    (a, b) => a.number - b.number || a.title.localeCompare(b.title)
+  )
+}
+
+const branches = (n: number) => (n === 1 ? '1 branch' : `${n} branches`)
+
+/** The change of a record on its branches, in words. */
+function changeText(entries: readonly ProposedOnBranch[]): string {
+  const added = entries.filter(e => e.record.change === 'added').length
+  const changed = entries.length - added
+  const parts = [
+    added > 0 && `New record on ${branches(added)}`,
+    changed > 0 && `Changed record on ${branches(changed)}`,
+  ].filter(Boolean)
+  return parts.join('\u00a0· ')
+}
+
+/** The proposed records, one row per decision with the branches that change it. */
+function ProposedTable({
+  label,
+  reviews,
+  onOpen,
+}: {
+  label: string
+  reviews: readonly ReviewSummary[]
+  onOpen: (review: ReviewSummary, number: number) => void
+}) {
+  return (
+    <div className="table-wrap">
+      <table className="signals review-table" aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">Proposed decision</th>
+            <th scope="col">Branches</th>
+          </tr>
+        </thead>
+        <tbody>
+          {byDecision(reviews).map(({ key, number, title, entries }) => (
+            <tr key={key}>
+              <td className="review-decision">
+                <code>{decisionLabel(number)}</code> {title}
+                <p className="signal-target muted">{changeText(entries)}</p>
+              </td>
+              <td>
+                <ul className="review-branches">
+                  {entries.map(({ review, record }) => (
+                    <li key={review.reportId}>
+                      <button
+                        type="button"
+                        className="link-button"
+                        aria-label={`Review ${decisionLabel(number)} on ${review.branch}`}
+                        onClick={() => onOpen(review, record.number)}
+                      >
+                        <code>{review.branch}</code>
+                      </button>{' '}
+                      <span className="muted">
+                        {shortCommit(review.commit)}
+                        {record.change === 'added' ? '\u00a0· new' : ''}
+                        {'\u00a0· '}
+                      </span>
+                      {review.pullRequest ? (
+                        <a
+                          href={safeHref(review.pullRequest.url)}
+                          rel="noreferrer"
+                        >
+                          #{review.pullRequest.number}
+                          {review.pullRequest.draft ? ' (draft)' : ''}
+                        </a>
+                      ) : (
+                        <span className="muted">No pull request</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

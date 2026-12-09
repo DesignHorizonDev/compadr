@@ -4,15 +4,21 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
 import type { PlainSource } from './assist.ts'
-import { NAVIGATION } from './navigation.ts'
+import { navigation } from './navigation.ts'
 import { summarize, type ReportSource } from './reports.ts'
 import {
   makeCitedReport,
+  makeDriftReport,
   makeReport,
   makeFeatureReport,
 } from './testing/report.ts'
-import type { PortalOverview, PortalSource } from './portal.ts'
+import {
+  AnswerError,
+  type PortalOverview,
+  type PortalSource,
+} from './portal.ts'
 import { fakePortal } from './testing/portal.ts'
+import { repositoryOverview } from './local-overview.ts'
 
 // The console writes its place in the address: each test starts at the root.
 afterEach(() => {
@@ -65,14 +71,105 @@ describe('console shell', () => {
     expect(logo.getAttribute('src')).toMatch(/logo-light.*\.svg$|^data:/)
   })
 
-  it('lists every view in the main navigation', () => {
+  it('lists the views of a local console in the main navigation', () => {
     renderApp()
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const labels = within(nav)
       .getAllByRole('button')
       .map(button => button.textContent)
     expect(labels).toEqual(
-      NAVIGATION.flatMap(({ views }) => views.map(view => view.label))
+      navigation(false).flatMap(({ views }) => views.map(view => view.label))
+    )
+    // The views of the hosted portal stay out of a local console.
+    for (const label of ['Account', 'People', 'Integrations', 'AI credits']) {
+      expect(labels).not.toContain(label)
+    }
+  })
+
+  it('lists the views of the portal once the server says it is one', async () => {
+    render(
+      <App
+        source={memorySource(REPORTS)}
+        portal={fakePortal({
+          overview: () =>
+            Promise.resolve({
+              repositories: [],
+              problems: [],
+              refreshIntervalSeconds: 0,
+            }),
+        })}
+      />
+    )
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(
+      await within(nav).findByRole('button', { name: 'People' })
+    ).toBeTruthy()
+    expect(
+      within(nav)
+        .getAllByRole('button')
+        .map(button => button.textContent)
+    ).toEqual(
+      navigation(true).flatMap(({ views }) => views.map(view => view.label))
+    )
+  })
+
+  it('keeps the views of the portal out when the server fails to say what it is', async () => {
+    window.history.replaceState(null, '', '/people')
+    try {
+      render(
+        <App
+          source={memorySource(REPORTS)}
+          portal={fakePortal({
+            // A failure that is not transient: the console does not try again.
+            overview: () => Promise.reject(new AnswerError('Not found', 404)),
+          })}
+        />
+      )
+      // In doubt, the console stays local.
+      expect(
+        await screen.findByText(/This page belongs to the hosted portal\./)
+      ).toBeTruthy()
+      const nav = screen.getByRole('navigation', { name: 'Main' })
+      expect(within(nav).queryByRole('button', { name: 'People' })).toBeNull()
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('waits for the server before it shows a view of the portal', () => {
+    window.history.replaceState(null, '', '/people')
+    try {
+      render(
+        <App
+          source={memorySource(REPORTS)}
+          portal={fakePortal({ overview: () => new Promise(() => {}) })}
+        />
+      )
+      expect(screen.getByRole('status').textContent).toBe(
+        'Reading the console…'
+      )
+      expect(
+        screen.queryByText(/This page belongs to the hosted portal\./)
+      ).toBeNull()
+      const nav = screen.getByRole('navigation', { name: 'Main' })
+      for (const label of ['Account', 'People', 'Integrations', 'AI credits']) {
+        expect(within(nav).queryByRole('button', { name: label })).toBeNull()
+      }
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('says that a view of the portal belongs to the hosted portal', async () => {
+    window.history.replaceState(null, '', '/people')
+    const { user } = renderApp()
+    expect(
+      await screen.findByText(/This page belongs to the hosted portal\./)
+    ).toBeTruthy()
+    expect(screen.queryByText(/available in a later version/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Open Overview' }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Overview'
     )
   })
 
@@ -91,6 +188,90 @@ describe('console shell', () => {
     ).toBe('page')
     expect(container.querySelector('.breadcrumb')?.textContent).toBe(
       'billing-api/Reviews'
+    )
+  })
+})
+
+describe('the menu on a narrow screen', () => {
+  it('folds the navigation, and folds it again once a view is chosen', async () => {
+    const { user, container } = renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    const toggle = screen.getByRole('button', { name: 'Menu' })
+    const body = container.querySelector('.sidebar-body')!
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle.getAttribute('aria-controls')).toBe(body.id)
+    expect(body.hasAttribute('data-open')).toBe(false)
+    await user.click(toggle)
+    expect(
+      screen
+        .getByRole('button', { name: 'Close the menu' })
+        .getAttribute('aria-expanded')
+    ).toBe('true')
+    expect(body.hasAttribute('data-open')).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Reviews' }))
+    expect(body.hasAttribute('data-open')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy()
+  })
+})
+
+describe('a next step of the Overview', () => {
+  it('opens Drift on the tab it names, for its repository only', async () => {
+    const reports: Record<string, DriftReport> = {
+      'api-main': makeDriftReport(),
+      'web-main': makeReport({
+        name: 'billing-web',
+        commit: 'c0ffee1234567890abcdef1234567890abcdef12',
+      }),
+    }
+    const api = {
+      ...repositoryOverview('api-main', reports['api-main']!),
+      steps: [
+        {
+          kind: 'review-signals',
+          target: { kind: 'repository' as const },
+          method: 'automatic' as const,
+          verification: 'no-review-signal',
+          data: { review: 2 },
+        },
+      ],
+    }
+    const web = {
+      ...repositoryOverview('web-main', reports['web-main']!),
+      steps: [],
+    }
+    const user = userEvent.setup()
+    render(
+      <App
+        source={memorySource(reports)}
+        portal={fakePortal({
+          overview: () =>
+            Promise.resolve({
+              repositories: [api, web],
+              problems: [],
+              refreshIntervalSeconds: 0,
+            }),
+          queue: () => Promise.resolve({ rows: [] }),
+        })}
+      />
+    )
+    await user.click(
+      await screen.findByRole('button', {
+        name: `Review the signals of ${api.name}`,
+      })
+    )
+    expect(
+      (await screen.findByRole('tab', { name: /^To review/ })).getAttribute(
+        'aria-selected'
+      )
+    ).toBe('true')
+    // Another repository opens on its broken signals.
+    await user.selectOptions(select('Repository'), 'billing-web')
+    await vi.waitFor(() =>
+      expect(
+        screen
+          .getByRole('tab', { name: /^Broken/ })
+          .getAttribute('aria-selected')
+      ).toBe('true')
     )
   })
 })
@@ -249,7 +430,9 @@ describe('reports', () => {
 
 describe('decisions of a file', () => {
   it('opens the page of a decision from the Files view', async () => {
-    const { user } = renderApp(memorySource({ cited: makeCitedReport() }))
+    const { user, container } = renderApp(
+      memorySource({ cited: makeCitedReport() })
+    )
     await screen.findByText(/main at commit 4f1c2a9e/)
     await user.click(screen.getByRole('button', { name: 'Files' }))
     await user.click(screen.getByRole('button', { name: 'src/a.ts' }))
@@ -259,6 +442,18 @@ describe('decisions of a file', () => {
       screen.getAllByRole('heading', { level: 1 }).map(h => h.textContent)
     ).toEqual(['ADR-0027 Storage'])
     expect(screen.getByRole('article', { name: 'ADR-0027' })).toBeTruthy()
+    // The breadcrumb names the decision and leads back to the list.
+    const crumb = container.querySelector('.breadcrumb')!
+    expect(crumb.textContent).toBe('billing-api/Decisions/ADR-0027')
+    expect(screen.queryByRole('button', { name: '← Decisions' })).toBeNull()
+    await user.click(
+      within(crumb as HTMLElement).getByRole('button', { name: 'Decisions' })
+    )
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(container.querySelector('.breadcrumb')?.textContent).toBe(
+      'billing-api/Decisions'
+    )
+    await user.click(screen.getByRole('button', { name: /ADR-0027 Storage/ }))
     // Another view closes the decision: Decisions opens on its list.
     await user.click(screen.getByRole('button', { name: 'Drift' }))
     await user.click(screen.getByRole('button', { name: 'Decisions' }))

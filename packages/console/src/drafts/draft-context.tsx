@@ -92,10 +92,13 @@ export function AddToDraftButton({
   label,
   add,
   onAdded,
+  primary = false,
 }: {
   label: string
   add: () => Promise<DraftState>
   onAdded?: (draft: DraftState) => void
+  /** The main action of a banner. */
+  primary?: boolean
 }) {
   const [status, setStatus] = useState<
     | { state: 'idle' }
@@ -107,7 +110,7 @@ export function AddToDraftButton({
     <>
       <button
         type="button"
-        className="close"
+        className={primary ? 'ui-button ui-button-primary' : 'close'}
         disabled={status.state === 'adding'}
         onClick={() => {
           setStatus({ state: 'adding' })

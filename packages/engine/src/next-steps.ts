@@ -18,6 +18,35 @@ export const COVERAGE_STEP_THRESHOLD = 0.5
 
 const repository = { kind: 'repository' } as const
 
+/**
+ * The oldest date of citation among the signals of one level, from the
+ * signal or else from its reference. Undefined when none carries one.
+ */
+function oldestCitedAt(
+  report: DriftReport,
+  level: 'broken' | 'review'
+): string | undefined {
+  const citedAt = new Map(report.references.map(r => [r.id, r.citedAt]))
+  let oldest: string | undefined
+  for (const signal of report.signals) {
+    if (signal.level !== level) continue
+    const date =
+      ('citedAt' in signal ? signal.citedAt : null) ??
+      ('reference' in signal ? citedAt.get(signal.reference) : null)
+    // The dates share one UTC format: their text order is their time order.
+    if (date != null && (oldest === undefined || date < oldest)) oldest = date
+  }
+  return oldest
+}
+
+/** The data of a date of citation, or none when there is no date. */
+const citedSince = (date: string | undefined): Record<string, string> =>
+  date === undefined ? {} : { oldestCitedAt: date }
+
+/** Whether the decisions in force reach a zone, as the coverage step counts it. */
+const isCovered = (coverage: string) =>
+  coverage === 'strong' || coverage === 'partial'
+
 /** The steps of a repository, the first one to take first. */
 export function nextSteps(report: DriftReport): NextStep[] {
   const decisions = report.decisions
@@ -46,13 +75,14 @@ export function nextSteps(report: DriftReport): NextStep[] {
   const proposed = decisions
     .filter(d => d.status === 'proposed')
     .sort((a, b) => a.number - b.number)
+  const proposedDecisions = proposed.map(d => d.number).join(',')
   if (accepted === 0 && proposed.length > 0) {
     steps.push({
       kind: NEXT_STEP_KINDS.acceptDecision,
       target: { kind: 'decision', number: proposed[0]!.number },
       method: 'automatic',
       verification: 'has-accepted-decision',
-      data: { proposed: proposed.length },
+      data: { proposed: proposed.length, proposedDecisions },
     })
   }
 
@@ -68,7 +98,7 @@ export function nextSteps(report: DriftReport): NextStep[] {
       target: repository,
       method: 'automatic',
       verification: 'no-broken-signal',
-      data: { broken },
+      data: { broken, ...citedSince(oldestCitedAt(report, 'broken')) },
     })
   }
   if (review > 0) {
@@ -77,7 +107,7 @@ export function nextSteps(report: DriftReport): NextStep[] {
       target: repository,
       method: 'automatic',
       verification: 'no-review-signal',
-      data: { review },
+      data: { review, ...citedSince(oldestCitedAt(report, 'review')) },
     })
   }
 
@@ -87,22 +117,34 @@ export function nextSteps(report: DriftReport): NextStep[] {
       target: { kind: 'decision', number: proposed[0]!.number },
       method: 'automatic',
       verification: 'no-proposed-decision',
-      data: { proposed: proposed.length },
+      data: { proposed: proposed.length, proposedDecisions },
     })
   }
 
   const zones = report.zones
   if (zones !== undefined && zones.length > 0) {
-    const covered = zones.filter(
-      z => z.coverage === 'strong' || z.coverage === 'partial'
-    ).length
+    const covered = zones.filter(z => isCovered(z.coverage)).length
     if (covered < zones.length * COVERAGE_STEP_THRESHOLD) {
+      // The uncovered zone with the most files, the first path on a tie.
+      const largest = zones
+        .filter(z => !isCovered(z.coverage) && z.files > 0)
+        .sort((a, b) => b.files - a.files || (a.path < b.path ? -1 : 1))[0]
       steps.push({
         kind: NEXT_STEP_KINDS.readCoverage,
         target: repository,
         method: 'automatic',
         verification: 'half-zones-covered',
-        data: { covered, zones: zones.length },
+        data: {
+          covered,
+          zones: zones.length,
+          ...(largest === undefined
+            ? {}
+            : {
+                largestUncoveredZone: largest.path,
+                largestUncoveredZoneFiles: largest.files,
+                largestUncoveredZoneCoverage: largest.coverage,
+              }),
+        },
       })
     }
   }

@@ -93,7 +93,9 @@ describe('the draft in the console', () => {
       screen.getAllByRole('checkbox', { name: /^Select services/ })
     await user.click(select()[0]!)
     await user.click(screen.getByRole('button', { name: 'Mark as checked' }))
-    expect(await screen.findByText('Added to the draft console')).toBeTruthy()
+    expect(
+      await screen.findByRole('heading', { name: 'Added to the draft console' })
+    ).toBeTruthy()
     expect(screen.getByText(/The draft now holds 1 commit\./)).toBeTruthy()
     await user.click(select()[1]!)
     await user.click(screen.getByRole('button', { name: 'Mark as checked' }))

@@ -8,6 +8,7 @@ import {
   indexReport,
   type DriftLevel,
 } from './drift/signals.ts'
+import { decisionStates } from './features/features.ts'
 import type {
   DriftQueue,
   PortalOverview,
@@ -35,6 +36,10 @@ export function repositoryOverview(
     ])
   ) as Record<DriftLevel, number>
   const zones = report.zones ?? null
+  const states = { broken: 0, review: 0, order: 0, inSync: 0 }
+  for (const state of decisionStates(report).values()) {
+    states[state === 'in-sync' ? 'inSync' : state] += 1
+  }
   return {
     reportId,
     name: report.repository.name,
@@ -48,6 +53,7 @@ export function repositoryOverview(
       accepted: count('accepted'),
     },
     signals,
+    decisionStates: states,
     zones:
       zones === null
         ? null

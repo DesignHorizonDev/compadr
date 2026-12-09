@@ -218,7 +218,8 @@ describe('compadr-console', () => {
     if (typeof result === 'number') throw new Error(`exit ${result}`)
     const answer = await fetch(`${base(result)}/api/reviews`)
     expect(answer.status).toBe(200)
-    expect(await answer.json()).toEqual({ reviews: [], changes: [] })
+    // The fixture follows no remote branch: the list of bases is empty.
+    expect(await answer.json()).toEqual({ reviews: [], changes: [], bases: [] })
   })
 
   it('refuses a request for another domain name', async () => {

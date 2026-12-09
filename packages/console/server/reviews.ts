@@ -4,7 +4,7 @@
 // commands run, and the repository is never written.
 import { isCode, runGit } from '@compadr/engine'
 import { parseAdr, parseAdrFileName } from '@compadr/format'
-import type { ProposedRecord } from '../src/reviews.ts'
+import type { ProposedRecord, ReviewBase } from '../src/reviews.ts'
 
 export interface Branch {
   /** Full name, `refs/heads/x` or `refs/remotes/origin/x`. */
@@ -226,5 +226,62 @@ async function underReview(
     from,
     proposed,
     changesCode: await changesCode(repository, adrDir, from, branch.commit),
+  }
+}
+
+/** The most commits that `baseBehind` counts. */
+export const BEHIND_LIMIT = 1000
+
+/**
+ * How far the commit that the console reads is behind the remote-tracking
+ * branch of its reference, from what the repository already holds: nothing
+ * is fetched. Undefined when the reference follows no remote branch, or when
+ * git cannot tell.
+ */
+export async function baseBehind(
+  repository: string,
+  ref: string,
+  base: string,
+  limit = BEHIND_LIMIT
+): Promise<Omit<ReviewBase, 'baseReportId'> | undefined> {
+  // A name that reads as an option is no branch of the repository.
+  if (ref === '' || ref.startsWith('-')) return undefined
+  let upstream: string
+  try {
+    upstream = (
+      await runGit(repository, 'rev-parse', [
+        '--symbolic-full-name',
+        `${ref}@{upstream}`,
+      ])
+    ).trim()
+  } catch {
+    return undefined // No remote branch to follow.
+  }
+  if (!upstream.startsWith('refs/')) return undefined
+  try {
+    // The console names the branch that HEAD points to, not HEAD.
+    const name =
+      ref === 'HEAD'
+        ? (
+            await runGit(repository, 'rev-parse', ['--abbrev-ref', 'HEAD'])
+          ).trim()
+        : ref
+    const commits = (
+      await runGit(repository, 'log', [
+        '--format=%H',
+        `--max-count=${limit + 1}`,
+        `${base}..${upstream}`,
+      ])
+    )
+      .split('\n')
+      .filter(line => line !== '')
+    return {
+      ref: name,
+      upstream: upstream.replace(/^refs\/(remotes|heads)\//, ''),
+      behind: Math.min(commits.length, limit),
+      ...(commits.length > limit ? { limited: true as const } : {}),
+    }
+  } catch {
+    return undefined
   }
 }

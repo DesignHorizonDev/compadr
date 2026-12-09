@@ -27,6 +27,13 @@ export interface DecisionRow {
   feature: Feature | undefined
   links: number
   citations: number
+  /** The files that cite the decision, in the code or elsewhere. */
+  citingFiles: number
+  /**
+   * The search whose text the server found in the whole file of the
+   * decision, when it searched.
+   */
+  found?: string
 }
 
 function featureOf(report: DriftReport, number: number): Feature | undefined {
@@ -39,7 +46,9 @@ export type Tally = (typeof TALLIES)[number]
 
 /**
  * Whether a row counts in a card: every decision, the accepted ones, the
- * proposed ones, or those with a link that drifted.
+ * proposed ones, or those with a link that is broken or to review. A link
+ * in review order raises no alert, so it leaves a decision out of "With
+ * drift".
  */
 export function tallyOf(row: DecisionRow, tally: Tally): boolean {
   switch (tally) {
@@ -50,7 +59,7 @@ export function tallyOf(row: DecisionRow, tally: Tally): boolean {
     case 'proposed':
       return row.decision.status === 'proposed'
     case 'drift':
-      return row.state !== 'in-sync'
+      return row.state === 'broken' || row.state === 'review'
   }
 }
 
@@ -67,6 +76,11 @@ export function decisionRows(report: DriftReport): DecisionRow[] {
         .length,
       citations: report.citations.filter(c => c.decision === decision.number)
         .length,
+      citingFiles: new Set(
+        report.citations
+          .filter(c => c.decision === decision.number)
+          .map(c => c.file)
+      ).size,
     }))
 }
 

@@ -1,0 +1,160 @@
+/* The Overview: its next steps, a card per repository, then the drift by
+   decision. */
+.overview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.next-steps-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-step {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-top: 1px solid var(--compadr-border-subtle);
+}
+
+.next-step:first-child {
+  border-top: 0;
+}
+
+.next-step-title,
+.next-step-context {
+  margin: 0;
+}
+
+.next-step-title {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.next-step-context {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+
+.next-step-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+}
+
+/* On a narrow screen, the button of a step goes under its text. */
+@media (max-width: 720px) {
+  .next-step {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.repository-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.repository-cards .ui-card {
+  margin: 0;
+}
+
+.repository-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin: 0 0 8px;
+  overflow: hidden;
+  background: var(--compadr-border-subtle);
+  border-radius: var(--compadr-radius-full);
+}
+
+.repository-bar span {
+  flex-basis: 0;
+}
+
+.repository-bar .link-bar-broken {
+  background: var(--compadr-state-broken);
+}
+
+.repository-bar .link-bar-review {
+  background: var(--compadr-state-review);
+}
+
+.repository-bar .link-bar-order {
+  background: var(--compadr-state-order);
+}
+
+.repository-bar .link-bar-in-sync {
+  background: var(--compadr-state-in-sync);
+}
+
+.repository-signals {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.repository-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--compadr-text-muted);
+}
+
+.repository-numbers b {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--compadr-text);
+}
+
+.repository-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  background: var(--compadr-surface-subtle);
+  border: 1px solid var(--compadr-border-subtle);
+  border-radius: var(--compadr-radius-md);
+}
+
+.repository-checked {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+/* The hidden labels of the table stay inside the frame that scrolls it. */
+.overview .table-wrap {
+  position: relative;
+}
+
+.drift-by-decision .num {
+  text-align: right;
+}
+
+.drift-decision-open {
+  text-align: right;
+}
+
+.drift-signal-group td {
+  padding-left: 32px;
+  font-size: 12.5px;
+  background: var(--compadr-surface-subtle);
+}
+
+.drift-signal td:first-child {
+  padding-left: 48px;
+}

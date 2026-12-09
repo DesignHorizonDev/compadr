@@ -24,6 +24,12 @@ export interface RepositoryOverview {
     accepted?: number
   }
   signals: Record<DriftLevel, number>
+  /**
+   * The decisions by state, when the server gives them. A decision counts
+   * once, in the state of its most severe signal, as the list of decisions
+   * shows it.
+   */
+  decisionStates?: Record<DriftLevel | 'inSync', number>
   /** Zones of code with a strong or partial coverage, or null without zones. */
   zones: { total: number; covered: number } | null
   /**
