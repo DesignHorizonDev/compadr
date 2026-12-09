@@ -285,10 +285,14 @@ describe('ReviewsView', () => {
         baseReportId="app"
       />
     )
-    expect(
-      (await screen.findByText(/that the console does not read/)).textContent
-    ).toBe(
-      'origin/develop has 134 commits that the console does not read: the console reads develop, which is behind it. The branches below are compared with develop, so they can show changes that origin/develop already holds. Once develop holds these commits, the list compares the branches with its new commit.'
+    const banner = await screen.findByRole('region', {
+      name: 'develop is 134 commits behind origin/develop',
+    })
+    expect(banner.textContent).toContain(
+      'The branches below are compared with develop. They can show changes that origin/develop already holds.'
+    )
+    expect(banner.textContent).toContain(
+      'The console reads develop and runs no git command.'
     )
     unmount()
     for (const bases of [
@@ -310,7 +314,7 @@ describe('ReviewsView', () => {
         />
       )
       await screen.findByRole('table', { name: 'Proposed decisions' })
-      expect(screen.queryByText(/that the console does not read/)).toBeNull()
+      expect(screen.queryByText(/commits? behind/)).toBeNull()
       view.unmount()
     }
     render(
@@ -329,7 +333,9 @@ describe('ReviewsView', () => {
       />
     )
     expect(
-      await screen.findByText(/more than 1,000 commits that the console/)
+      await screen.findByRole('region', {
+        name: 'develop is more than 1,000 commits behind origin/develop',
+      })
     ).toBeTruthy()
   })
 
