@@ -10,7 +10,13 @@ import {
 } from './pull-requests.ts'
 import { ReportCache } from '@compadr/mcp'
 import { repositoryReports } from './repository-reports.ts'
-import { baseBehind, branchesOf, changesCode, findReviews } from './reviews.ts'
+import {
+  baseBehind,
+  branchesOf,
+  changesCode,
+  commitDates,
+  findReviews,
+} from './reviews.ts'
 
 // Each test reads branches of a repository with git.
 vi.setConfig({ testTimeout: 20_000 })
@@ -115,6 +121,31 @@ describe('findReviews', () => {
     ])
   })
 
+  it('gives the committer date of the head commit of each branch', async () => {
+    const found = await findReviews(fixture.path, 'docs/adr', main)
+    for (const { branch, lastCommitAt } of found) {
+      expect(lastCommitAt).toBe(
+        fixture.git('log', '-1', '--format=%cI', branch.commit).trim()
+      )
+    }
+  })
+
+  it('reads the dates of many commits with one git command', async () => {
+    const tip = (branch: string) => fixture.git('rev-parse', branch).trim()
+    const dates = await commitDates(fixture.path, [
+      tip('fix/code'),
+      tip('main~1'),
+      tip('fix/code'),
+    ])
+    expect([...dates.keys()].sort()).toEqual(
+      [tip('fix/code'), tip('main~1')].sort()
+    )
+    expect(dates.get(tip('main~1'))).toMatch(/^2026-01-10T09:00:00[+-Z]/)
+    // A commit that git cannot read leaves every date out.
+    expect((await commitDates(fixture.path, ['f'.repeat(40)])).size).toBe(0)
+    expect((await commitDates(fixture.path, [])).size).toBe(0)
+  })
+
   it('tells a change of the code from a change of the records', async () => {
     const tip = (branch: string) => fixture.git('rev-parse', branch).trim()
     expect(
@@ -169,6 +200,11 @@ describe('the reviews of the console server', () => {
       url: 'https://github.com/o/r/pull/12',
       draft: false,
     })
+    // The list gives the date of the head commit, with its offset.
+    const dated = review as { lastCommitAt?: string | null }
+    expect(dated.lastCommitAt).toMatch(
+      /^\d{4}-\d\d-\d\dT[\d:]+([+-]\d\d:\d\d|Z)$/
+    )
     const report = await reports.get(review.reportId)
     expect(report?.repository.ref).toBe('refs/heads/feat/reply-to')
     expect(report?.decisions.map(d => d.number)).toEqual([1, 2, 3, 4])
