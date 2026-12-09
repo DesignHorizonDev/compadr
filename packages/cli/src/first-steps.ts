@@ -57,23 +57,43 @@ export function noDecisionLines(
   return lines
 }
 
-/** The text of one step, or null for a kind that this version does not know. */
-export function stepLine(step: NextStep, list: NextStepList): string | null {
+/** Most numbers of proposed decisions that a step lists before a count of the rest. */
+export const LISTED_PROPOSED = 5
+
+/** "ADR 0035, 0036 and 0041", or the first ones and a count of the rest. */
+function proposedList(numbers: readonly number[], total: number): string {
+  const listed = numbers.slice(0, LISTED_PROPOSED).map(pad)
+  const rest = total - listed.length
+  if (rest > 0) return `ADR ${listed.join(', ')} and ${rest} more`
+  if (listed.length === 1) return `ADR ${listed[0]!}`
+  return `ADR ${listed.slice(0, -1).join(', ')} and ${listed.at(-1)!}`
+}
+
+/**
+ * The text of one step, or null for a kind that this version does not know.
+ * The numbers of the proposed decisions, read from the report, replace the
+ * first one that the step targets.
+ */
+export function stepLine(
+  step: NextStep,
+  list: NextStepList,
+  proposed?: readonly number[]
+): string | null {
   const name = list.repository.name
   const count = (key: string) => Number(step.data[key] ?? 0)
   const decision =
     step.target.kind === 'decision' ? `ADR ${pad(step.target.number)}` : null
   switch (step.kind) {
     case NEXT_STEP_KINDS.writeFirstDecision:
-      return `${name} has no decision record in ${String(step.data.decisionsDir ?? list.repository.decisionsDir)}. Write a first record with compadr init.`
+      return `${name} has no decision record in ${String(step.data.decisionsDir ?? list.repository.decisionsDir)}.`
     case NEXT_STEP_KINDS.acceptDecision:
       return `${name} has ${plural(count('proposed'), 'proposed decision')} and none accepted. The coverage stays at zero until a decision is accepted: start with ${decision}.`
     case NEXT_STEP_KINDS.fixBroken:
       return `${name} has ${plural(count('broken'), 'broken signal')}. Each one marks a decision that no longer matches the code: run compadr check.`
     case NEXT_STEP_KINDS.reviewSignals:
-      return `${name} has ${plural(count('review'), 'signal')} to review. A person checks that the cited code still follows its decision.`
+      return `${name} has ${plural(count('review'), 'signal')} to review. In the Drift view of compadr console, a person checks that the cited code still follows its decision. The command compadr mark-checked then records the check.`
     case NEXT_STEP_KINDS.acceptProposed:
-      return `${name} has ${plural(count('proposed'), 'proposed decision')} that wait${count('proposed') === 1 ? 's' : ''} for acceptance, from ${decision}.`
+      return `${name} has ${plural(count('proposed'), 'proposed decision')} that wait${count('proposed') === 1 ? 's' : ''} for acceptance${proposed === undefined ? `, from ${decision}` : `: ${proposedList(proposed, count('proposed'))}`}. A person accepts ${count('proposed') === 1 ? 'it' : 'them'} in the Decisions view of compadr console.`
     case NEXT_STEP_KINDS.readCoverage:
       return `${count('covered')} of ${plural(count('zones'), 'zone')} of ${name} ${count('zones') === 1 ? 'is' : 'are'} covered. compadr coverage lists the zones without a decision.`
     case NEXT_STEP_KINDS.addCheckToCi:
@@ -83,10 +103,20 @@ export function stepLine(step: NextStep, list: NextStepList): string | null {
   }
 }
 
-/** The lines of `compadr next`: one per step that this version knows. */
-export function nextStepLines(list: NextStepList): string[] {
+/**
+ * The lines of `compadr next`: one per step that this version knows. With the
+ * report, the step of the proposed decisions lists their numbers.
+ */
+export function nextStepLines(
+  list: NextStepList,
+  report?: DriftReport
+): string[] {
+  const proposed = report?.decisions
+    .filter(d => d.status === 'proposed')
+    .map(d => d.number)
+    .sort((a, b) => a - b)
   const lines = list.steps
-    .map(step => stepLine(step, list))
+    .map(step => stepLine(step, list, proposed))
     .filter((line): line is string => line !== null)
   if (lines.length === 0) {
     return [

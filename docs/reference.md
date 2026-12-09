@@ -40,6 +40,8 @@ node packages/cli/dist/cli.js next ../my-repo --json
 | `accept-proposed` | Proposed decisions wait for acceptance, next to accepted ones |
 | `read-coverage` | Fewer than half of the zones of the code are covered |
 
+Each line of `compadr next` names the command, or the view of `compadr console`, where a person acts on its step. The line of `accept-proposed` lists the numbers of the proposed decisions: the first five, then a count of the others.
+
 `--json` writes the list as the schema [`next-steps.schema.json`](../packages/format/schema/next-steps.schema.json) describes it. Each step has a kind, a target, a method (`automatic` or `ai`), the condition that closes it and the values of its text. A reader ignores a kind that it does not know. The command exits with 0, whatever the steps.
 
 ## First record
@@ -51,7 +53,7 @@ node packages/cli/dist/cli.js init ../my-repo --draft first
 node packages/cli/dist/cli.js init ../my-repo --classic --push
 ```
 
-By default the record is `0001-first-decision.md`, a template with the status proposed. It cites the largest folder of code that no decision reaches. A person fills in its sections, then changes its status to accepted. With `--classic`, the record is `0001-record-architecture-decisions.md`, the first record of adr-tools, with the status accepted. The command refuses a folder that already holds a record, at the tip of the draft too. It then proposes to run `compadr check` in CI.
+By default the record is `0001-first-decision.md`, a template with the status proposed. It cites the largest folder of code that no decision reaches. A person fills in its sections, then changes its status to accepted. With `--draft`, the record stays in the local draft until `compadr draft publish` pushes it, on the branch `compadr/<name>` by default: a person fills it in on that branch. With `--classic`, the record is `0001-record-architecture-decisions.md`, the first record of adr-tools, with the status accepted. The command refuses a folder that already holds a record, at the tip of the draft too. It then proposes to run `compadr check` in CI.
 
 ## Folder of the records
 

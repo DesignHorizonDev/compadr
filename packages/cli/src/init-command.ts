@@ -125,13 +125,19 @@ export function buildInitCorrection(
   }
 }
 
-/** The lines that follow a first record: what to do next. */
-export function initNextLines(kind: InitKind): string[] {
+/**
+ * The lines that follow a first record: what to do next. A record added to a
+ * draft is not in the repository until the draft is published, on the branch
+ * compadr/<draft> by default.
+ */
+export function initNextLines(kind: InitKind, draft?: string): string[] {
+  const fill =
+    draft === undefined
+      ? '◇ Next: fill in the sections of the record, then change its status to Accepted.'
+      : `◇ Next: once the draft is published, fill in the sections of the record on the branch compadr/${draft}, then change its status to Accepted.`
   return [
     ...(kind === 'template'
-      ? [
-          '◇ Next: fill in the sections of the record, then change its status to Accepted. The coverage stays at zero until a decision is accepted.',
-        ]
+      ? [`${fill} The coverage stays at zero until a decision is accepted.`]
       : []),
     '◇ Then run compadr check in CI, so that a pull request fails when it breaks a decision in force.',
   ]

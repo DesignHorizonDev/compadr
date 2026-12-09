@@ -28,7 +28,7 @@ import {
   type DriftReport,
 } from '@compadr/format'
 import { formatCoverage } from './coverage-command.ts'
-import { nextStepLines, noDecisionLines } from './first-steps.ts'
+import { nextStepLines, noDecisionLines, shellArgument } from './first-steps.ts'
 import {
   buildInitCorrection,
   InitCommandError,
@@ -1546,8 +1546,9 @@ async function correctionTarget(
     publish: async correction => {
       output.out((await store.add(draft, correction)).trimEnd())
       const count = (await store.commits(draft)).length
+      const draftArguments = `${shellArgument(repository)} ${shellArgument(name)}`
       output.err(
-        `✔ draft ${name}: ${count} ${count === 1 ? 'commit' : 'commits'}. Run compadr draft show ${repository} ${name} to review it, then compadr draft publish to push it.`
+        `✔ draft ${name}: ${count} ${count === 1 ? 'commit' : 'commits'}. Run compadr draft show ${draftArguments} to review it, then compadr draft publish ${draftArguments} to push it.`
       )
       return 0
     },
@@ -1636,7 +1637,7 @@ async function next(
     output.out(JSON.stringify(list, null, 2))
     return 0
   }
-  for (const line of nextStepLines(list)) output.out(line)
+  for (const line of nextStepLines(list, report)) output.out(line)
   if (report.decisions.length === 0) {
     for (const line of noDecisionLines(report, positionals[0]!)) {
       output.err(line)
@@ -1676,7 +1677,9 @@ async function init(
     body: values.body,
   })
   const code = await target.publish(correction)
-  if (code === 0) for (const line of initNextLines(kind)) output.err(line)
+  if (code === 0) {
+    for (const line of initNextLines(kind, values.draft)) output.err(line)
+  }
   return code
 }
 
