@@ -419,3 +419,66 @@ describe('measured cases', () => {
     }
   })
 })
+
+describe('reviewed cases', () => {
+  const classify = (path: string, text: string) =>
+    classifyDocument(documentTraits(path, text))
+
+  it('reads no status in a code block', () => {
+    const text = [
+      '# Usage',
+      '',
+      '```yaml',
+      'status: approved',
+      '```',
+      '',
+      numbered(4),
+    ].join('\n')
+    expect(headStatus(text)).toBeNull()
+    expect(documentTraits('docs/usage.md', text).status).toBeNull()
+    expect(
+      headStatus('= Usage\n\n----\nStatus: approved\n----\n', 'adoc')
+    ).toBeNull()
+  })
+
+  it('keeps a design whose title names a template or a guide', () => {
+    const decided = `# Design\n\nStatus: Accepted\n\n${numbered(4)}`
+    for (const path of [
+      'rfcs/0012-template-literals.md',
+      'rfcs/0042-user-guide-redesign.md',
+    ]) {
+      expect(classify(path, decided).class).toBe('probable-decision')
+    }
+    expect(classify('rfcs/guides/setup.md', decided).class).toBe('guide')
+    expect(classify('docs/user-guide.md', decided).class).toBe('guide')
+  })
+
+  it('takes "Accepted, pending implementation" as decided', () => {
+    const designed = (status: string) =>
+      `# Design\n\nStatus: ${status}\n\n${numbered(4)}`
+    expect(
+      classify('docs/design.md', designed('Accepted, pending implementation'))
+        .class
+    ).toBe('probable-decision')
+    expect(classify('docs/design.md', designed('Pending approval')).class).toBe(
+      'draft'
+    )
+    expect(classify('docs/design.md', designed('Pending')).class).toBe('draft')
+  })
+
+  it('keeps a # that belongs to the title', () => {
+    expect(documentTraits('docs/c.md', '# Learning C#\n').title).toBe(
+      'Learning C#'
+    )
+    expect(documentTraits('docs/c.md', '# Closed title ##\n').title).toBe(
+      'Closed title'
+    )
+  })
+
+  it('leaves the test inputs of a design folder out of the probable decisions', () => {
+    expect(classify('spec/fixtures/a.md', '# hello\n')).toEqual({
+      class: 'guide',
+      marks: [],
+    })
+  })
+})

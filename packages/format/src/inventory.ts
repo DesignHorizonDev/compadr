@@ -2,7 +2,7 @@
 // and AsciiDoc files outside the folder of the decision records, each one in a
 // class. The inventory lets a person find the decisions that a repository
 // writes in other documents, such as design notes, before any record exists.
-// The engine computes it without AI, and `compadr inventory --json` prints it.
+// The engine computes it without AI, with `createInventory`.
 import { z } from 'zod'
 
 export const INVENTORY_SCHEMA_VERSION = 1

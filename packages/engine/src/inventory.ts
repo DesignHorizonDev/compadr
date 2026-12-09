@@ -63,8 +63,16 @@ const GUIDE_PATH =
 const DESIGN_FOLDER =
   /(?:^|\/)(?:rfcs?|designs?|design[-_]docs?|proposals?|decisions|specs?|keps|enhancements)\//i
 
-/** File names of a template: `_YYYY-MM-DD-title.md`, `template.md`. */
-const TEMPLATE_NAME = /^_|template|yyyy/i
+/** Folders of tests, whose documents are inputs of the tests. */
+const TEST_FOLDER =
+  /(?:^|\/)(?:tests?|__tests__|fixtures?|__fixtures__|testdata)\//i
+
+/**
+ * File names of a template: `_YYYY-MM-DD-title.md`, `template.md`,
+ * `0000-template.md`. A title that starts with the word, such as
+ * `0012-template-literals.md`, is not one.
+ */
+const TEMPLATE_NAME = /^_|(?:^|[_.-])template\.[^.]+$|yyyy/i
 
 /** File names of a draft. */
 const DRAFT_NAME = /(?:^|[/_.-])(?:draft|brouillon|wip)(?:[_.-])/i
@@ -79,7 +87,7 @@ const words = (list: string) =>
  * says: "Final draft", "Not approved yet", "Proposed, to be approved".
  */
 const UNDECIDED = words(
-  'draft|brouillon|proposed|propos[ée]+s?|wip|work in progress|under review|[àa] relire|pending|to be (?:approved|accepted|decided)|not (?:yet )?(?:approved|accepted|decided|validated|final)|pas (?:encore )?(?:approuv[ée]+s?|valid[ée]+s?|d[ée]cid[ée]+s?)|non (?:approuv[ée]+s?|valid[ée]+s?)'
+  'draft|brouillon|proposed|propos[ée]+s?|wip|work in progress|under review|[àa] relire|pending (?:approval|review|acceptance|decision)|to be (?:approved|accepted|decided)|not (?:yet )?(?:approved|accepted|decided|validated|final)|pas (?:encore )?(?:approuv[ée]+s?|valid[ée]+s?|d[ée]cid[ée]+s?)|non (?:approuv[ée]+s?|valid[ée]+s?)'
 )
 /** A status that says that the document is decided. */
 const DECIDED = words(
@@ -157,6 +165,8 @@ export interface DocumentTraits {
   numberedHeadings: number
 }
 
+type Syntax = 'markdown' | 'rst' | 'adoc'
+
 /** The first sentence of a status, without the marks of Markdown. */
 function firstSentence(value: string): string | null {
   const plain = value
@@ -175,18 +185,28 @@ function firstSentence(value: string): string | null {
  * The status written in the head of a document: a key of its YAML front
  * matter, or a status line in its first lines. Null without one.
  */
-export function headStatus(text: string): string | null {
+export function headStatus(
+  text: string,
+  syntax: Syntax = 'markdown'
+): string | null {
   const front = FRONT_MATTER.exec(text)
   if (front !== null) {
     const value = FRONT_MATTER_STATUS.exec(front[1]!)?.[1]
     if (value !== undefined) return firstSentence(value)
   }
-  const head = text.split('\n', STATUS_HEAD_LINES).join('\n')
+  // A code block never gives the status. Its lines stay, empty, so that
+  // the head keeps its length.
+  const blank = (block: string) => block.replace(/[^\n]/g, '')
+  const code =
+    syntax === 'markdown'
+      ? text.replace(FRONT_MATTER, blank).replace(MARKDOWN_FENCE, blank)
+      : syntax === 'adoc'
+        ? text.replace(ADOC_BLOCK, blank)
+        : text
+  const head = code.split('\n', STATUS_HEAD_LINES).join('\n')
   const value = STATUS_LINE.exec(head)?.[1]
   return value === undefined ? null : firstSentence(value)
 }
-
-type Syntax = 'markdown' | 'rst' | 'adoc'
 
 function syntaxOf(path: string): Syntax {
   if (/\.rst$/i.test(path)) return 'rst'
@@ -225,7 +245,7 @@ function structure(
     }
   }
   return {
-    title: /^#[ \t]+(.+?)[ \t#]*$/m.exec(body)?.[1]?.trim() ?? null,
+    title: /^#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/m.exec(body)?.[1]?.trim() ?? null,
     numberedHeadings: body.match(NUMBERED_HEADING.markdown)?.length ?? 0,
   }
 }
@@ -258,7 +278,7 @@ export function documentTraits(path: string, text: string): DocumentTraits {
   return {
     path,
     title,
-    status: headStatus(text),
+    status: headStatus(text, syntax),
     shortNames: [...shortNames],
     rules: [...new Set([...body.matchAll(ruleDefinition)].map(m => m[1]!))],
     lines,
@@ -281,7 +301,13 @@ export function classifyDocument(traits: DocumentTraits): {
   if (WORKING_RULES_FILE.test(path) || TOOL_FOLDER.test(path)) {
     return { class: 'working-rules', marks: [] }
   }
-  if (GUIDE_PATH.test(path)) return { class: 'guide', marks: [] }
+  // In a design folder, only a folder names a guide: a file name such as
+  // `0042-user-guide-redesign.md` is the title of a design.
+  const designed = DESIGN_FOLDER.test(path) && !TEST_FOLDER.test(path)
+  const folders = path.slice(0, path.lastIndexOf('/') + 1)
+  if (GUIDE_PATH.test(designed ? folders : path)) {
+    return { class: 'guide', marks: [] }
+  }
   if (TEMPLATE_NAME.test(path.slice(path.lastIndexOf('/') + 1))) {
     return { class: 'guide', marks: [] }
   }
@@ -301,7 +327,7 @@ export function classifyDocument(traits: DocumentTraits): {
     traits.rules.length > 0 ||
     traits.decisionDensity >= DENSE_DECISION_WORDS
   const readme = /^readme\.[^/]+$/i.test(fileName)
-  if (DESIGN_FOLDER.test(path) && !readme) {
+  if (designed && !readme) {
     return {
       class: 'probable-decision',
       marks: status === null ? [...marks, 'no-status'] : marks,
