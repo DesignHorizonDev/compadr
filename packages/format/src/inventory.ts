@@ -42,6 +42,44 @@ export type DocumentMark = (typeof DOCUMENT_MARKS)[number]
  */
 export const STATUS_HEAD_LINES = 30
 
+/** Most zones that the citations of one document list. */
+export const CITING_ZONES_LISTED = 3
+
+export const DocumentCitationsSchema = z.object({
+  count: z.int().min(0).describe('Citations of the document in the code'),
+  files: z.int().min(0).describe('Code files that cite the document'),
+  sections: z
+    .array(z.object({ section: z.string(), count: z.int().min(1) }))
+    .describe(
+      'Numbered sections that the citations name, such as "9" or "8.3", by number of citations'
+    ),
+  zones: z
+    .array(z.string())
+    .describe(
+      'Zones of the code that cite the document most, by number of files, as the report names its zones'
+    ),
+})
+
+export const BROKEN_CITATION_REASONS = [
+  'missing-document',
+  'missing-section',
+] as const
+
+export const BrokenCitationSchema = z.object({
+  file: z.string().describe('Code file that holds the citation'),
+  line: z.int().min(1),
+  cited: z.string().describe('The citation, as written in the code'),
+  document: z
+    .string()
+    .nullable()
+    .describe('Path of the cited document, for a missing section'),
+  reason: z
+    .enum(BROKEN_CITATION_REASONS)
+    .describe(
+      'missing-document: the cited path is not in the repository. missing-section: the document has no heading with the cited number'
+    ),
+})
+
 export const InventoryDocumentSchema = z.object({
   path: z.string().describe('Path of the document in the repository'),
   title: z
@@ -73,6 +111,7 @@ export const InventoryDocumentSchema = z.object({
   excludedFromAssist: z
     .boolean()
     .describe('Whether assist.exclude of compadr.yml names the document'),
+  citations: DocumentCitationsSchema,
 })
 
 export const InventorySchema = z
@@ -97,6 +136,13 @@ export const InventorySchema = z
       .describe(
         'Number of release notes and changelog fragments, counted and not listed'
       ),
+    citingFiles: z
+      .int()
+      .min(0)
+      .describe('Code files that cite at least one probable decision or draft'),
+    brokenCitations: z
+      .array(BrokenCitationSchema)
+      .describe('Citations of a document or a section that does not exist'),
   })
   .meta({
     title: 'Compadr inventory',
@@ -104,8 +150,47 @@ export const InventorySchema = z
       'The documents of a repository outside its decision records, each one in a class.',
   })
 
+/**
+ * What the drift report keeps of the inventory, when the folder of the
+ * decision records holds no record.
+ */
+export const InventorySummarySchema = z.object({
+  documents: z.int().min(0).describe('Documents of the inventory'),
+  probableDecisions: z.int().min(0),
+  drafts: z.int().min(0),
+  citations: z
+    .int()
+    .min(0)
+    .describe('Citations of the probable decisions and drafts in the code'),
+  citingFiles: z
+    .int()
+    .min(0)
+    .describe('Code files that cite at least one probable decision or draft'),
+  brokenCitations: z.int().min(0),
+})
+
+export type InventorySummary = z.infer<typeof InventorySummarySchema>
+
 export type InventoryDocument = z.infer<typeof InventoryDocumentSchema>
+export type DocumentCitations = z.infer<typeof DocumentCitationsSchema>
+export type BrokenCitation = z.infer<typeof BrokenCitationSchema>
 export type Inventory = z.infer<typeof InventorySchema>
+
+/** The summary of an inventory, as the drift report keeps it. */
+export function inventorySummary(inventory: Inventory): InventorySummary {
+  const candidates = inventory.documents.filter(
+    d => d.class === 'probable-decision' || d.class === 'draft'
+  )
+  return {
+    documents: inventory.documents.length,
+    probableDecisions: candidates.filter(d => d.class === 'probable-decision')
+      .length,
+    drafts: candidates.filter(d => d.class === 'draft').length,
+    citations: candidates.reduce((sum, d) => sum + d.citations.count, 0),
+    citingFiles: inventory.citingFiles,
+    brokenCitations: inventory.brokenCitations.length,
+  }
+}
 
 /** JSON Schema of the inventory, as published in `schema/`. */
 export function inventoryJsonSchema(): Record<string, unknown> {

@@ -132,6 +132,40 @@ export interface BranchUnderReview {
    * documentation. Read for a branch that proposes no record only.
    */
   changesCode?: boolean
+  /**
+   * The committer date of the head commit of the branch, in ISO 8601 with
+   * its offset, or null when git could not read it.
+   */
+  lastCommitAt: string | null
+}
+
+/**
+ * The committer dates of commits, by commit, read with one git command. The
+ * map is empty when git cannot read them, and lacks a commit it did not show.
+ */
+export async function commitDates(
+  repository: string,
+  commits: readonly string[]
+): Promise<Map<string, string>> {
+  const dates = new Map<string, string>()
+  const unique = [...new Set(commits)]
+  if (unique.length === 0) return dates
+  let output: string
+  try {
+    // Each commit is a full object name: none reads as an option.
+    output = await runGit(repository, 'log', [
+      '--no-walk=unsorted',
+      '--format=%H %cI',
+      ...unique,
+    ])
+  } catch {
+    return dates
+  }
+  for (const line of output.split('\n')) {
+    const [commit, date] = line.split(' ')
+    if (commit && date) dates.set(commit, date)
+  }
+  return dates
 }
 
 /**
@@ -163,7 +197,8 @@ export const REVIEWS_AT_ONCE = 8
 /**
  * The branches ahead of `base`, compared with it: those that propose
  * decisions, and those that propose none. REVIEWS_AT_ONCE branches are
- * compared at once, and the list is sorted by name.
+ * compared at once, and the list is sorted by name. One git command reads the
+ * date of the head commit of every branch.
  */
 export async function findReviews(
   repository: string,
@@ -173,7 +208,7 @@ export async function findReviews(
   const branches = (await branchesOf(repository)).filter(
     branch => branch.commit !== base
   )
-  const found: (BranchUnderReview | undefined)[] = []
+  const found: (Omit<BranchUnderReview, 'lastCommitAt'> | undefined)[] = []
   let next = 0
   async function work() {
     while (next < branches.length) {
@@ -191,8 +226,16 @@ export async function findReviews(
       work()
     )
   )
-  return found
-    .filter(review => review !== undefined)
+  const ahead = found.filter(review => review !== undefined)
+  const dates = await commitDates(
+    repository,
+    ahead.map(review => review.branch.commit)
+  )
+  return ahead
+    .map(review => ({
+      ...review,
+      lastCommitAt: dates.get(review.branch.commit) ?? null,
+    }))
     .sort((a, b) => a.branch.name.localeCompare(b.branch.name))
 }
 
@@ -202,7 +245,7 @@ async function underReview(
   adrDir: string,
   base: string,
   branch: Branch
-): Promise<BranchUnderReview | undefined> {
+): Promise<Omit<BranchUnderReview, 'lastCommitAt'> | undefined> {
   // The commit the branch starts from: a branch behind the base does not
   // propose the records that the base changed since.
   let from: string

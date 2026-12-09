@@ -33,7 +33,8 @@ node packages/cli/dist/cli.js next ../my-repo --json
 
 | Step | When |
 |---|---|
-| `write-first-decision` | The folder holds no record. This step is then the only one |
+| `candidate-documents` | The folder holds no record, and the inventory finds documents that look like decisions. This step then comes first |
+| `write-first-decision` | The folder holds no record. This step is then the last one |
 | `accept-decision` | Decisions are proposed, and none is accepted. The coverage stays at zero until then |
 | `fix-broken` | Signals say that decisions no longer match the code |
 | `review-signals` | Signals ask a person for a review |
@@ -48,6 +49,8 @@ The values of a step (`data`) are strings, numbers or booleans. A reader ignores
 
 | Step | Value | Meaning |
 |---|---|---|
+| `candidate-documents` | `probableDecisions`, `drafts` | Number of probable decisions and of drafts in the inventory |
+| `candidate-documents` | `citations`, `citingFiles` | Citations of these documents in the code, and code files that cite them |
 | `write-first-decision` | `decisionsDir`, `decisionsDirSource`, `ignoredFiles` | Folder where Compadr looked for the records, where that folder comes from (`option`, `config`, `detected` or `default`), and number of its files not named like a record. The last two are optional |
 | `accept-decision`, `accept-proposed` | `proposed` | Number of proposed decisions |
 | `accept-decision`, `accept-proposed` | `proposedDecisions` | Numbers of all the proposed decisions in ascending order, separated by a comma without a space (`"35,41,43"`). The list is complete, however long: a reader shortens it for display |
@@ -86,6 +89,39 @@ decisions:
 The settings file is `compadr.yml` at the root of the repository, or else `compadr.yml` in the folder of the records. When both exist, the file at the root applies, and the other one is not read. Only the file at the root can set `decisions.dir`.
 
 A record is a file named `NNNN-title.md`. Compadr reads only those files in the folder. The report lists the other files of the folder under `decisionsFolder.ignored`, without reading them: the first 50 by name, and their count. `README.md`, `compadr.yml`, `features.yml`, `INDEX.md` and `MAP.md` are not listed, since Compadr reads or writes them. `decisionsFolder.source` says where the folder comes from (`option`, `config`, `detected` or `default`), and `decisionsFolder.configFile` names the `compadr.yml` that was read.
+
+## Inventory of the documents
+
+`compadr inventory` lists the documents of a repository outside its decision records. A repository without records often writes its decisions in other documents, such as design notes or RFCs, and its code cites them. The command computes the inventory without AI, sends nothing, and reads the repository through `git ls-tree`, `git show` and `git grep` only.
+
+```bash
+node packages/cli/dist/cli.js inventory ../my-repo
+node packages/cli/dist/cli.js inventory ../my-repo --json
+```
+
+The inventory reads the `.md`, `.mdx`, `.markdown`, `.rst` and `.adoc` files, outside the records and outside `node_modules`, `vendor`, `third_party` and `.yarn`. Release notes and changelog fragments (`CHANGELOG`, `changelog.d/`, `.changeset/` and the like) are counted and not listed.
+
+The status of a document is read in its head only: the key `status` of a YAML front matter, or a line `Status:` in its first 30 lines. The inventory keeps the first sentence of the status, as written.
+
+Each document gets one class, tried in this order:
+
+| Class | Documents |
+|---|---|
+| `working-rules` | `CONTRIBUTING`, `CODE_OF_CONDUCT`, `SECURITY`, `AGENTS.md` and the like, at the root or in `docs/`, and the documents of a folder whose name starts with a dot at the root, such as `.github/` |
+| `guide` | A path that names a guide, a tutorial, a how-to or a runbook |
+| `draft` | A file name with `draft` or `wip`, or a status that is not decided yet, such as proposed or exploration |
+| `probable-decision` | A decided or superseded status, with numbered headings, named rules such as `**R6a**`, or many words of decision. A document of a design folder (`rfcs/`, `design/`, `proposals/`, `specs/`, `decisions/`, `keps/`). A document without a status that has both the structure and the words of a decision, on 60 lines or more |
+| `guide` | Every other document |
+
+Three marks complete the class. `copy` marks a document with the same text as another one, and `copyOf` names the original: a document under `docs/` first, then the shortest path. `superseded` marks a status that says that the document was replaced, deprecated or rejected. `no-status` marks a probable decision that writes no status.
+
+The inventory counts the citations of each document in the code, outside the documentation files and the third-party code. The code cites a document by a short name of its title ("RFC 12", "Appendix H"), by its file name, by its path, or by a rule that it defines. Generic file names such as `README.md` do not count. A number of section after the name is kept ("Appendix H §9", "RFC 12 section 2"). `citations.zones` lists the zones of the code that cite the document most, as the drift report names its zones.
+
+A citation is broken in two cases. Its path names a folder of the repository but no file of it. Or its section names no numbered heading of the cited document. The inventory does not report a path in a test file, a path whose folder does not exist (scripts often build such paths), a path to a release note, or a short name that matches no document.
+
+`--all` lists the guides and the working rules, which the text counts otherwise. `--json` writes the inventory as the schema [`inventory.schema.json`](../packages/format/schema/inventory.schema.json) describes it. The command exits with 0, whatever the inventory. The engine gives the same inventory with `createInventory(path, options)`.
+
+When the folder of the records holds no record, the drift report carries a summary of the inventory in its optional field `inventory`: the number of documents, of probable decisions and of drafts, the citations of the probable decisions and drafts, the code files that cite them, and the broken citations. A report whose folder holds records has no such field. The commands that print where Compadr looked for the records then add one line, such as "3 documents of the repository look like they hold decisions, and 12 code files cite them 40 times", with the command that lists them.
 
 ## Console
 

@@ -38,7 +38,11 @@ export function shellArgument(value: string): string {
  */
 export function noDecisionLines(
   report: DriftReport,
-  repository: string
+  repository: string,
+  options: {
+    /** False for `compadr next`, whose step of documents says the same. */
+    inventory?: boolean
+  } = {}
 ): string[] {
   const dir = report.repository.adrDir
   const lines = [
@@ -48,6 +52,22 @@ export function noDecisionLines(
   if (ignored > 0) {
     lines.push(
       `◇ ${plural(ignored, 'other file')} of ${dir} ${ignored === 1 ? 'is' : 'are'} not named like a record, and Compadr did not read ${ignored === 1 ? 'it' : 'them'}.`
+    )
+  }
+  const inventory = report.inventory
+  const candidates =
+    inventory === undefined ? 0 : inventory.probableDecisions + inventory.drafts
+  if (
+    options.inventory !== false &&
+    inventory !== undefined &&
+    candidates > 0
+  ) {
+    const cited =
+      inventory.citations === 0
+        ? ''
+        : `, and ${plural(inventory.citingFiles, 'code file')} cite${inventory.citingFiles === 1 ? 's' : ''} ${candidates === 1 ? 'it' : 'them'} ${inventory.citations} ${inventory.citations === 1 ? 'time' : 'times'}`
+    lines.push(
+      `◇ ${plural(candidates, 'document')} of the repository ${candidates === 1 ? 'looks' : 'look'} like ${candidates === 1 ? 'it holds' : 'they hold'} decisions${cited}. To list ${candidates === 1 ? 'it' : 'them'}, run: compadr inventory ${shellArgument(repository)}${report.decisionsFolder?.source === 'option' ? ` --adr-dir ${shellArgument(dir)}` : ''}`
     )
   }
   lines.push(
@@ -83,6 +103,15 @@ export function stepLine(
   const decision =
     step.target.kind === 'decision' ? `ADR ${pad(step.target.number)}` : null
   switch (step.kind) {
+    case NEXT_STEP_KINDS.candidateDocuments: {
+      const candidates = count('probableDecisions') + count('drafts')
+      const one = candidates === 1
+      const cited =
+        count('citations') === 0
+          ? ''
+          : `, and ${plural(count('citingFiles'), 'code file')} cite${count('citingFiles') === 1 ? 's' : ''} ${one ? 'it' : 'them'} ${count('citations')} ${count('citations') === 1 ? 'time' : 'times'}`
+      return `${plural(candidates, 'document')} of the repository ${one ? 'looks' : 'look'} like ${one ? 'it holds' : 'they hold'} decisions${cited}. compadr inventory lists ${one ? 'it' : 'them'}.`
+    }
     case NEXT_STEP_KINDS.writeFirstDecision:
       return `The repository has no decision record in ${String(step.data.decisionsDir ?? list.repository.decisionsDir)}.`
     case NEXT_STEP_KINDS.acceptDecision:

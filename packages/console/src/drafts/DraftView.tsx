@@ -197,6 +197,7 @@ function DraftContent({
           columns={COMMIT_COLUMNS}
           rowId={commit => commit.commit}
           foot={shown => count(shown, 'commit')}
+          stack
         />
       </Card>
       {canPublish && (

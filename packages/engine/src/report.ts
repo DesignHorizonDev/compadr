@@ -1,5 +1,6 @@
 import {
   DriftReportSchema,
+  inventorySummary,
   REPORT_SCHEMA_VERSION,
   type AnchorProposal,
   type DriftReport,
@@ -10,6 +11,7 @@ import {
   featureProblems,
   findReplacedRules,
 } from './features.ts'
+import { inventoryOf } from './inventory.ts'
 import { readCorpus } from './read-corpus.ts'
 import { computeFamilies } from './relations.ts'
 import { Repository, toTimestamp } from './repository.ts'
@@ -112,6 +114,18 @@ export async function createDriftReport(
         }
   )
   report.zones = computeZones(report, repo.files)
+  // Without a record, the documents of the repository may hold its
+  // decisions: the report says how many, and `compadr inventory` lists them.
+  if (corpus.decisions.length === 0) {
+    report.inventory = inventorySummary(
+      await inventoryOf(repo, {
+        adrDir: corpus.adrDir,
+        name: report.repository.name,
+        generatorVersion: options.generatorVersion,
+        now: options.now,
+      })
+    )
+  }
   return DriftReportSchema.parse(report)
 }
 

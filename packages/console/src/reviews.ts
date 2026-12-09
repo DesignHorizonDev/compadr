@@ -32,6 +32,18 @@ export interface ReviewSummary {
   commit: string
   pullRequest: PullRequestLink | null
   proposed: ProposedRecord[]
+  /**
+   * When the head commit of the branch was committed (ISO 8601, with its
+   * offset), or null when the server could not read it. An older server
+   * leaves it out.
+   */
+  lastCommitAt?: string | null
+  /**
+   * Set when the server could not read the pull requests of the repository
+   * of the branch. The pull request is then the one of the previous reading,
+   * or null.
+   */
+  pullRequestUnreadable?: true
 }
 
 /** A branch ahead of the reference that proposes no record. */
@@ -49,6 +61,18 @@ export interface BranchChange {
    * a change of the code.
    */
   changesCode?: boolean
+  /**
+   * When the head commit of the branch was committed (ISO 8601, with its
+   * offset), or null when the server could not read it. An older server
+   * leaves it out.
+   */
+  lastCommitAt?: string | null
+  /**
+   * Set when the server could not read the pull requests of the repository
+   * of the branch. The pull request is then the one of the previous reading,
+   * or null.
+   */
+  pullRequestUnreadable?: true
 }
 
 /**

@@ -394,3 +394,47 @@ describe('nextStepLines', () => {
     ])
   })
 })
+
+describe('compadr next on documents that hold decisions', () => {
+  let documented: FixtureRepo
+  beforeAll(() => {
+    documented = createFixtureRepo([
+      {
+        date: '2026-03-02T09:00:00Z',
+        files: {
+          'docs/appendix-h.md': [
+            '# Appendix H: Sync',
+            '',
+            'Status: Approved',
+            '',
+            ...[1, 2, 3].map(n => `## ${n}. Part\n\nThe client must queue.\n`),
+          ].join('\n'),
+          'src/sync.ts': '// Appendix H §2\nexport {}\n',
+          'src/queue.ts': '// Appendix H §3 and Appendix H §1\nexport {}\n',
+        },
+      },
+    ])
+  })
+  afterAll(() => documented.remove())
+
+  it('counts the documents that look like decisions, and names the command that lists them', async () => {
+    const { code, out, err } = await run('next', documented.path)
+    expect(code).toBe(0)
+    const lines = out.split('\n')
+    expect(lines).toContain(
+      '1. 1 document of the repository looks like it holds decisions, and 2 code files cite it 3 times. compadr inventory lists it.'
+    )
+    expect(lines.findIndex(line => line.startsWith('2. '))).toBeGreaterThan(
+      lines.findIndex(line => line.startsWith('1. '))
+    )
+    // The step says it: the lines after "no decision record" do not repeat it.
+    expect(err.join('\n')).not.toContain('compadr inventory')
+  })
+
+  it('counts the documents in the lines of the other commands', async () => {
+    const { err } = await run('coverage', documented.path)
+    expect(err).toContain(
+      `◇ 1 document of the repository looks like it holds decisions, and 2 code files cite it 3 times. To list it, run: compadr inventory ${documented.path}`
+    )
+  })
+})
