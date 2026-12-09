@@ -52,7 +52,25 @@ export type PullRequestListing =
   { ok: true; pullRequests: OpenPullRequest[] } | { ok: false; problem: string }
 
 /**
- * Lists the open pull requests, and says when gh fails. The problem is a
+ * What gh prints when no remote of the repository is on a GitHub host that
+ * it knows. Such a repository has no pull request to read.
+ */
+const NO_GITHUB_REMOTE = [
+  'none of the git remotes configured for this repository point to a known GitHub host',
+  'no git remotes found',
+] as const
+
+/** Whether gh failed because the repository has no GitHub remote. */
+export function noGitHubRemote(error: unknown): boolean {
+  const stderr = (error as { stderr?: unknown } | null)?.stderr
+  const text = `${typeof stderr === 'string' ? stderr : ''}\n${message(error)}`
+  return NO_GITHUB_REMOTE.some(sentence => text.includes(sentence))
+}
+
+/**
+ * Lists the open pull requests, and says when gh fails. A repository without
+ * a GitHub remote has none: gh then fails, but the list is empty, not
+ * unread. The problem is a
  * stable text that a page can show. The error itself, which can hold local
  * paths and the output of gh, goes to `warn` only.
  */
@@ -74,6 +92,7 @@ export async function listOpenPullRequests(
       'number,title,url,isDraft,headRefName',
     ])
   } catch (error) {
+    if (noGitHubRemote(error)) return { ok: true, pullRequests: [] }
     warn(`gh pr list failed: ${message(error)}`)
     return { ok: false, problem: 'gh could not list the open pull requests' }
   }

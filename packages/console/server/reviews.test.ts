@@ -431,6 +431,61 @@ describe('listOpenPullRequests', () => {
     )
     expect(unreadable.ok).toBe(false)
   })
+
+  it('reads no pull request, without a failure, in a repository without a GitHub remote', async () => {
+    // execFile rejects with the standard error of gh on the error.
+    const ghFails = (stderr: string) => () =>
+      Promise.reject(
+        Object.assign(new Error('Command failed: gh pr list'), { stderr })
+      )
+    for (const stderr of [
+      'none of the git remotes configured for this repository point to a known GitHub host. To tell gh about a new GitHub host, please use `gh auth login`\n',
+      'no git remotes found\n',
+    ]) {
+      const warned: string[] = []
+      expect(
+        await listOpenPullRequests('/repo', ghFails(stderr), message =>
+          warned.push(message)
+        )
+      ).toEqual({ ok: true, pullRequests: [] })
+      expect(warned).toEqual([])
+    }
+    // Another failure of gh, such as a sign-in that expired, stays one.
+    expect(
+      (
+        await listOpenPullRequests(
+          '/repo',
+          ghFails(
+            'HTTP 401: Bad credentials (https://api.github.com/graphql)\n'
+          )
+        )
+      ).ok
+    ).toBe(false)
+  })
+
+  it('leaves the branches of a repository without a GitHub remote unmarked', async () => {
+    const reports = repositoryReports(
+      [{ repository: fixture.path, ref: 'main', generatorVersion: '0.0.0' }],
+      {
+        pullRequests: repository =>
+          listOpenPullRequests(repository, () =>
+            Promise.reject(
+              Object.assign(new Error('Command failed: gh pr list'), {
+                stderr: 'no git remotes found\n',
+              })
+            )
+          ),
+      }
+    )
+    const { reviews, changes, problems } = await reports.reviews()
+    expect(problems).toEqual([])
+    const rows = [...reviews, ...changes]
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      expect(row.pullRequest).toBeNull()
+      expect(row.pullRequestUnreadable).toBeUndefined()
+    }
+  })
 })
 
 describe('the environment of gh', () => {
