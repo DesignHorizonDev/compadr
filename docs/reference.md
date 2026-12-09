@@ -177,8 +177,9 @@ The server writes only in its clone of the drafts, never in the repositories, an
 | `actions` | The actions that the pages offer as buttons: `draft:checks`, `draft:anchors`, `draft:accepts`, `draft:rules`, `draft:init`, `draft:publish`, `assist:plain`, `assist:draft`, `assist:recommend` |
 | `commands` | The kinds of commands of the command line that the pages show: `draft`, `anchor`, `mark-checked`, `assist`, `pull-request`, `drift` |
 | `maxCost` | The highest cost of a call of each kind of assist request, when the server gives one; empty otherwise |
+| `optionalViews` | Optional. The optional views that the server serves, such as `documents`. Without the field, the server serves every view |
 
-`compadr-console` answers `mode: "local"` and `role: null`. Its `actions` hold the `draft:*` corrections, `draft:init` included, when it keeps drafts (never `draft:publish`: the draft is published by a command), `assist:plain` and `assist:draft` when it asks the assist service. Its `commands` hold every kind, and `maxCost` is empty. A page hides a command whose kind is absent, with the text that introduces it. A server without the route keeps every command.
+`compadr-console` answers `mode: "local"` and `role: null`. Its `actions` hold the `draft:*` corrections, `draft:init` included, when it keeps drafts (never `draft:publish`: the draft is published by a command), `assist:plain` and `assist:draft` when it asks the assist service. Its `commands` hold every kind, and `maxCost` is empty. A page hides a command whose kind is absent, with the text that introduces it. A server without the route keeps every command. A page that `optionalViews` does not name stays out of the sidebar, its address shows "Page not found", and the Overview leaves out the step that opens it. `compadr-console` does not send the field.
 
 The console reads its reports on `GET /api/reports` (the list) and `GET /api/reports/<id>`. For development, the Vite server serves the same routes from a folder of saved reports:
 
