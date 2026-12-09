@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   makeAnchoredReport,
   makeDriftReport,
@@ -14,15 +14,19 @@ function renderView(report = makeDriftReport()) {
   return { user: userEvent.setup(), ...render(<DriftView report={report} />) }
 }
 
-const tab = (name: RegExp) => screen.getByRole('tab', { name })
+const tab = (name: RegExp) =>
+  within(screen.getByRole('group', { name: 'Signal levels' })).getByRole(
+    'button',
+    { name }
+  )
 
 describe('DriftView', () => {
-  it('opens on the broken signals, or on the tab that a step names', () => {
+  it('opens on the broken signals, or on the level that a step names', () => {
     const { unmount } = renderView()
-    expect(tab(/^Broken/).getAttribute('aria-selected')).toBe('true')
+    expect(tab(/^Broken/).getAttribute('aria-pressed')).toBe('true')
     unmount()
     render(<DriftView report={makeDriftReport()} initialLevel="review" />)
-    expect(tab(/^To review/).getAttribute('aria-selected')).toBe('true')
+    expect(tab(/^To review/).getAttribute('aria-pressed')).toBe('true')
   })
 
   it('states the scan and the size of the report', () => {
@@ -34,27 +38,30 @@ describe('DriftView', () => {
     ).toBeTruthy()
   })
 
-  it('shows one indicator per level and the anchoring', () => {
+  it('shows one card per level and the anchoring', () => {
     renderView()
-    const indicators = within(
-      screen.getByRole('region', { name: 'Indicators' })
+    expect(tab(/^Broken/).textContent).toBe(
+      '✗ Broken 5 1 line out of file · 1 index mismatch · 1 missing path · 1 superseded citation · 1 unknown decision'
     )
-    expect(indicators.getByText('5')).toBeTruthy()
-    expect(
-      indicators.getByText(
-        '1 line out of file · 1 index mismatch · 1 missing path · 1 superseded citation · 1 unknown decision'
-      )
-    ).toBeTruthy()
-    expect(indicators.getByText('0 %')).toBeTruthy()
-    expect(
-      indicators.getByText(/0 of 4 path links\. The others rely on a path/)
-    ).toBeTruthy()
+    expect(tab(/^All signals/).textContent).toBe(
+      'All signals 8 0 of 4 path links anchored on symbols (0 %)'
+    )
+  })
+
+  it('opens the decision of a signal', async () => {
+    const user = userEvent.setup()
+    const onOpen = vi.fn()
+    render(<DriftView report={makeDriftReport()} onOpenDecision={onOpen} />)
+    await user.click(tab(/^Review order/))
+    await user.click(
+      screen.getAllByRole('button', { name: 'Open the decision ADR-0037' })[0]!
+    )
+    expect(onOpen).toHaveBeenCalledWith(37)
   })
 
   it('opens on the broken signals and switches level', async () => {
     const { user } = renderView()
-    expect(tab(/^Broken/).getAttribute('aria-selected')).toBe('true')
-    expect(tab(/^All/).textContent).toBe('All 8')
+    expect(tab(/^Broken/).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getAllByRole('row')).toHaveLength(1 + 5)
 
     await user.click(tab(/^Review order/))
@@ -67,12 +74,23 @@ describe('DriftView', () => {
     expect(screen.getAllByRole('row')).toHaveLength(1 + 8)
   })
 
-  it('says when a level has no signal', async () => {
-    const { user } = renderView(makeReport())
-    expect(screen.getByText('No signal at this level.')).toBeTruthy()
-    await user.click(tab(/^All/))
-    expect(screen.getByText('No signal at this level.')).toBeTruthy()
-    expect(screen.getByText('–')).toBeTruthy()
+  it('says when a level has no signal, and when the report has none', async () => {
+    const { user, unmount } = renderView()
+    await user.type(
+      screen.getByRole('searchbox', {
+        name: 'Search a signal, a path or a decision',
+      }),
+      'nothing like this'
+    )
+    expect(screen.getByText('No signal matches the search.')).toBeTruthy()
+    unmount()
+    renderView(makeReport())
+    expect(
+      screen.getByText('No signal: the cited code still matches the decisions.')
+    ).toBeTruthy()
+    expect(tab(/^All signals/).textContent).toBe(
+      'All signals 0 0 of 0 path links anchored on symbols (–)'
+    )
   })
 
   it('shows the detail of the selected signal and closes it', async () => {
@@ -95,7 +113,8 @@ describe('DriftView', () => {
     expect(
       screen
         .getByRole('button', { name: 'Cited file changed since the citation' })
-        .getAttribute('aria-pressed')
+        .closest('tr')
+        ?.getAttribute('aria-current')
     ).toBe('true')
 
     await user.click(detail.getByRole('button', { name: 'Close' }))
@@ -129,7 +148,7 @@ describe('DriftView', () => {
 
   it('details the signals that carry their own facts', async () => {
     const { user } = renderView()
-    await user.click(tab(/^All/))
+    await user.click(tab(/^All signals/))
     const detail = () =>
       within(screen.getByRole('complementary', { name: 'Signal detail' }))
 

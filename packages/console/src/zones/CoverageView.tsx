@@ -1,7 +1,14 @@
-import { useId, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { DriftReport, Zone, ZoneCoverage } from '@compadr/format'
 import { decisionLabel } from '../drift/signals.ts'
 import { count, shortCommit } from '../format.ts'
+import {
+  Card,
+  DataTable,
+  Tallies,
+  useReveal,
+  type DataColumn,
+} from '../ui/index.ts'
 import {
   COVERAGE_HINTS,
   COVERAGE_LABELS,
@@ -12,11 +19,22 @@ import {
   type CoverageTab,
 } from './zones.ts'
 
-const TABS: { tab: CoverageTab; label: string }[] = [
-  { tab: 'covered', label: 'Under decisions' },
-  { tab: 'uncovered', label: 'Without decision' },
-  { tab: 'all', label: 'All zones' },
+const TABS: { tab: CoverageTab; label: string; detail: string }[] = [
+  {
+    tab: 'covered',
+    label: 'Under decisions',
+    detail: 'A decision in force names some of their files',
+  },
+  {
+    tab: 'uncovered',
+    label: 'Without decision',
+    detail: 'Where the decisions say nothing yet',
+  },
+  { tab: 'all', label: 'All zones', detail: 'Every folder of code' },
 ]
+
+/** Zones on one page of the table. */
+const PAGE_SIZE = 50
 
 /** Decisions named on the row of a zone; the others are counted. */
 const SHOWN_DECISIONS = 4
@@ -44,9 +62,9 @@ export function CoverageView({
     zonesOf(report, 'covered').length === 0 ? 'uncovered' : 'covered'
   )
   const [selectedKey, setSelectedKey] = useState<string>()
-  const panelId = useId()
   const zones = report.zones
   const visible = useMemo(() => zonesOf(report, tab), [report, tab])
+  const columns = useMemo(() => zoneColumns(setSelectedKey), [])
   const selected = zones?.find(zone => zoneKey(zone) === selectedKey)
 
   if (zones === undefined) {
@@ -70,52 +88,31 @@ export function CoverageView({
           {count(zones.length, 'zone')} · {linked} of{' '}
           {count(files, 'code file')} linked to a decision in force
         </p>
-        <p className="hint">
-          A zone without decision is not a problem: it shows where the decisions
-          say nothing yet.
-        </p>
-        <div className="tabs" role="tablist" aria-label="Zones">
-          {TABS.map(({ tab: candidate, label }) => (
-            <button
-              key={candidate}
-              type="button"
-              role="tab"
-              className="tab"
-              aria-selected={candidate === tab}
-              aria-controls={panelId}
-              onClick={() => setTab(candidate)}
-            >
-              {label} <span className="tab-count">{tally(candidate)}</span>
-            </button>
-          ))}
-        </div>
-        <div id={panelId} role="tabpanel" className="table-wrap">
-          {visible.length === 0 ? (
-            <p className="empty">No zone in this list.</p>
-          ) : (
-            <table className="signals">
-              <thead>
-                <tr>
-                  <th scope="col">Coverage</th>
-                  <th scope="col">Zone</th>
-                  <th scope="col">Linked files</th>
-                  <th scope="col">Both ways</th>
-                  <th scope="col">Decisions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map(zone => (
-                  <ZoneLine
-                    key={zoneKey(zone)}
-                    zone={zone}
-                    selected={zoneKey(zone) === selectedKey}
-                    onSelect={() => setSelectedKey(zoneKey(zone))}
-                  />
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        <Tallies
+          label="Zones"
+          tallies={TABS.map(({ tab: candidate, label, detail }) => ({
+            id: candidate,
+            label,
+            value: tally(candidate),
+            detail,
+          }))}
+          value={tab}
+          onChange={setTab}
+        />
+        <Card flush>
+          <DataTable
+            label="Zones of the code"
+            rows={visible}
+            columns={columns}
+            rowId={zoneKey}
+            current={selected === undefined ? undefined : zoneKey(selected)}
+            search="Search a folder or a decision"
+            pageSize={PAGE_SIZE}
+            stack
+            empty="No zone in this list."
+            foot="A zone without decision is not a problem: it shows where the decisions say nothing yet. Open a zone to see its decisions and its files."
+          />
+        </Card>
       </div>
       {selected && (
         <ZoneDetail
@@ -130,40 +127,81 @@ export function CoverageView({
   )
 }
 
-function ZoneLine({
-  zone,
-  selected,
-  onSelect,
-}: {
-  zone: Zone
-  selected: boolean
-  onSelect: () => void
-}) {
+const COVERAGE_RANK: Record<ZoneCoverage, number> = {
+  strong: 0,
+  partial: 1,
+  thin: 2,
+  'folder-only': 3,
+  none: 4,
+}
+
+/** The decisions of a zone, as its row names them. */
+function zoneDecisions(zone: Zone): string {
   const shown = zone.decisions.slice(0, SHOWN_DECISIONS)
   const more = zone.decisions.length - shown.length
+  if (zone.decisions.length === 0) {
+    return zone.folderCited.length > 0
+      ? `Folder cited by ${zone.folderCited.map(decisionLabel).join(' ')}`
+      : ''
+  }
   return (
-    <tr className={selected ? 'selected' : undefined}>
-      <td>
-        <CoverageBadge coverage={zone.coverage} />
-      </td>
-      <td>
-        <button type="button" className="signal-title" onClick={onSelect}>
+    shown.map(d => decisionLabel(d.number)).join(' ') +
+    (more > 0 ? ` +${more}` : '')
+  )
+}
+
+function zoneColumns(onSelect: (key: string) => void): DataColumn<Zone>[] {
+  return [
+    {
+      id: 'zone',
+      header: 'Zone',
+      value: zoneName,
+      cell: zone => (
+        <button
+          type="button"
+          className="signal-title"
+          onClick={() => onSelect(zoneKey(zone))}
+        >
           <code>{zoneName(zone)}</code>
         </button>
-      </td>
-      <td className="numeric">
-        {zone.linkedFiles} of {zone.files}
-      </td>
-      <td className="numeric">{zone.crossChecked}</td>
-      <td>
-        {shown.map(d => decisionLabel(d.number)).join(' ')}
-        {more > 0 ? ` +${more}` : ''}
-        {zone.decisions.length === 0 && zone.folderCited.length > 0
-          ? `Folder cited by ${zone.folderCited.map(decisionLabel).join(' ')}`
-          : ''}
-      </td>
-    </tr>
-  )
+      ),
+      hideable: false,
+      width: 300,
+    },
+    {
+      id: 'coverage',
+      header: 'Coverage',
+      // Sorted from the strongest coverage, as the list comes.
+      value: zone => COVERAGE_RANK[zone.coverage],
+      cell: zone => <CoverageBadge coverage={zone.coverage} />,
+      width: 130,
+    },
+    {
+      id: 'linked',
+      header: 'Linked files',
+      value: zone => zone.linkedFiles,
+      cell: zone => (
+        <span className="numeric">
+          {zone.linkedFiles} of {zone.files}
+        </span>
+      ),
+      align: 'end',
+      width: 110,
+    },
+    {
+      id: 'both',
+      header: 'Both ways',
+      value: zone => zone.crossChecked,
+      align: 'end',
+      width: 100,
+    },
+    {
+      id: 'decisions',
+      header: 'Decisions',
+      value: zoneDecisions,
+      cell: zone => zoneDecisions(zone) || <span className="muted">–</span>,
+    },
+  ]
 }
 
 function ZoneDetail({
@@ -181,8 +219,9 @@ function ZoneDetail({
 }) {
   const titles = new Map(report.decisions.map(d => [d.number, d.title]))
   const files = useMemo(() => zoneFiles(report, zone), [report, zone])
+  const ref = useReveal<HTMLElement>(zoneKey(zone))
   return (
-    <aside className="detail" aria-label="Zone">
+    <aside ref={ref} className="detail" aria-label="Zone">
       <div className="detail-head">
         <p className="detail-kicker">Zone</p>
         <button type="button" className="close" onClick={onClose}>

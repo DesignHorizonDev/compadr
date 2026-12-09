@@ -234,4 +234,30 @@ describe('DataTable', () => {
     expect(acted).toEqual([['2', '10']])
     expect(screen.queryByRole('button', { name: 'Mark as checked' })).toBeNull()
   })
+
+  it('names the cells of a stacked row, and marks the current row', () => {
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+        current="10"
+        stack
+      />
+    )
+    const table = screen.getByRole('table', { name: 'Decisions' })
+    expect(table.className).toBe('ui-table-grid ui-table-stack')
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(
+      within(rows[1]!)
+        .getAllByRole('cell')
+        .map(cell => cell.getAttribute('data-label'))
+    ).toEqual([null, 'Title', 'Status'])
+    expect(rows.map(row => row.getAttribute('aria-current'))).toEqual([
+      null,
+      'true',
+      null,
+    ])
+  })
 })

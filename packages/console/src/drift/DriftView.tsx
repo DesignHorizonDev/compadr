@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { DriftReport } from '@compadr/format'
 import type { ReportSource } from '../reports.ts'
 import {
@@ -14,19 +14,25 @@ import {
   type DriftLevel,
   type SignalRow,
 } from './signals.ts'
-import { shortCommit } from '../format.ts'
+import { count as count_, shortCommit } from '../format.ts'
+import { Card, DataTable, Tallies, type DataColumn } from '../ui/index.ts'
 import { FindingsSection } from './FindingsSection.tsx'
 import { SignalDetail } from './SignalDetail.tsx'
 import './drift.css'
 
 type Tab = DriftLevel | 'all'
 
-const TABS: { tab: Tab; label: string }[] = [
-  { tab: 'all', label: 'All' },
-  { tab: 'broken', label: LEVELS.broken.label },
-  { tab: 'review', label: LEVELS.review.label },
-  { tab: 'order', label: LEVELS.order.label },
-]
+const TAB_LABELS: Record<Tab, string> = {
+  all: 'All signals',
+  broken: LEVELS.broken.label,
+  review: LEVELS.review.label,
+  order: LEVELS.order.label,
+}
+
+const TABS: Tab[] = ['all', 'broken', 'review', 'order']
+
+/** Signals on one page of the table. */
+const PAGE_SIZE = 50
 
 const numbers = new Intl.NumberFormat('en-US')
 
@@ -40,19 +46,23 @@ export function LevelBadge({ level }: { level: DriftLevel }) {
 }
 
 /**
- * Drift of one report: indicators, signals by level, and their detail, then
- * the findings of a semantic check when the server keeps some.
+ * Drift of one report: a card of numbers per level, which filters the
+ * signals, their detail, then the findings of a semantic check when the
+ * server keeps some.
  */
 export function DriftView({
   report,
   findingsOf,
   initialLevel,
+  onOpenDecision,
 }: {
   report: DriftReport
-  /** The tab that the view opens on, broken by default. */
+  /** The level that the view opens on, broken by default. */
   initialLevel?: DriftLevel
   /** Where to read the findings of the report; absent when the source has none. */
   findingsOf?: { source: ReportSource; id: string }
+  /** Opens the page of a decision, where a person checks its links. */
+  onOpenDecision?: (number: number) => void
 }) {
   const index = useMemo(() => indexReport(report), [report])
   const rows = useMemo(() => driftRows(index), [index])
@@ -60,19 +70,33 @@ export function DriftView({
   const links = anchoring(report)
   const citationsInCode = report.citations.filter(c => c.inCode).length
   // Only certain drift alerts, so the view opens on it, unless a step of
-  // the Overview names another tab.
+  // the Overview names another level.
   const [tab, setTab] = useState<Tab>(initialLevel ?? 'broken')
   const [selectedId, setSelectedId] = useState<string>()
-  const panelId = useId()
+  const columns = useMemo(
+    () => signalColumns(setSelectedId, onOpenDecision),
+    [onOpenDecision, setSelectedId]
+  )
 
-  const visible =
-    tab === 'all' ? rows : rows.filter(row => row.signal.level === tab)
-  // A signal outside the open tab has no detail: the table does not show it.
+  const visible = useMemo(
+    () => (tab === 'all' ? rows : rows.filter(row => row.signal.level === tab)),
+    [rows, tab]
+  )
+  // A signal outside the level shown has no detail: the table does not show it.
   const selected = visible.find(row => row.signal.id === selectedId)
   const count = (tab: Tab) =>
     tab === 'all'
       ? rows.length
       : (levels.find(summary => summary.level === tab)?.count ?? 0)
+  const detail = (tab: Tab) => {
+    if (tab === 'all') {
+      return `${numbers.format(links.anchored)} of ${count_(links.paths, 'path link')} anchored on symbols (${anchoredShare(links)})`
+    }
+    const types = levels.find(summary => summary.level === tab)?.types ?? []
+    return types.length > 0
+      ? types.map(({ type, count }) => countSignals(type, count)).join(' · ')
+      : 'Nothing at this level'
+  }
 
   return (
     <div className="drift">
@@ -86,76 +110,47 @@ export function DriftView({
           {numbers.format(citationsInCode)} citations in code
         </p>
 
-        <section className="kpis" aria-label="Indicators">
-          {levels.map(summary => (
-            <div key={summary.level} className="kpi">
-              <p className="kpi-label">
-                <LevelBadge level={summary.level} />
-              </p>
-              <p className="kpi-value">{numbers.format(summary.count)}</p>
-              <p className="kpi-detail">
-                {summary.types.length > 0
-                  ? summary.types
-                      .map(({ type, count }) => countSignals(type, count))
-                      .join(' · ')
-                  : 'Nothing at this level'}
-              </p>
-            </div>
-          ))}
-          <div className="kpi">
-            <p className="kpi-label">Anchored on symbols</p>
-            <p className="kpi-value">{anchoredShare(links)}</p>
-            <p className="kpi-detail">
-              {numbers.format(links.anchored)} of {numbers.format(links.paths)}{' '}
-              path links. The others rely on a path or a line number.
-            </p>
-          </div>
-        </section>
+        <Tallies
+          label="Signal levels"
+          tallies={TABS.map(candidate => ({
+            id: candidate,
+            label:
+              candidate === 'all' ? (
+                TAB_LABELS.all
+              ) : (
+                <LevelBadge level={candidate} />
+              ),
+            value: numbers.format(count(candidate)),
+            detail: detail(candidate),
+          }))}
+          value={tab}
+          onChange={setTab}
+        />
 
-        <div className="tabs" role="tablist" aria-label="Signal levels">
-          {TABS.map(({ tab: candidate, label }) => (
-            <button
-              key={candidate}
-              type="button"
-              role="tab"
-              className="tab"
-              aria-selected={candidate === tab}
-              aria-controls={panelId}
-              onClick={() => setTab(candidate)}
-            >
-              {label} <span className="tab-count">{count(candidate)}</span>
-            </button>
-          ))}
-        </div>
-        {tab !== 'all' && <p className="tab-hint">{LEVELS[tab].hint}</p>}
-
-        <div id={panelId} role="tabpanel" className="table-wrap">
-          {visible.length === 0 ? (
-            <p className="empty">No signal at this level.</p>
-          ) : (
-            <table className="signals">
-              <thead>
-                <tr>
-                  <th scope="col">State</th>
-                  <th scope="col">Signal</th>
-                  <th scope="col">Area</th>
-                  <th scope="col">Decision</th>
-                  <th scope="col">Cited</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map(row => (
-                  <SignalLine
-                    key={row.signal.id}
-                    row={row}
-                    selected={row.signal.id === selectedId}
-                    onSelect={() => setSelectedId(row.signal.id)}
-                  />
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        <Card flush>
+          <DataTable
+            label="Drift signals"
+            rows={visible}
+            columns={columns}
+            rowId={row => row.signal.id}
+            current={selected?.signal.id}
+            search="Search a signal, a path or a decision"
+            pageSize={PAGE_SIZE}
+            stack
+            empty={
+              rows.length === 0
+                ? 'No signal: the cited code still matches the decisions.'
+                : visible.length === 0
+                  ? 'No signal at this level.'
+                  : 'No signal matches the search.'
+            }
+            foot={
+              tab === 'all'
+                ? 'Broken comes first, then To review, then Review order.'
+                : LEVELS[tab].hint
+            }
+          />
+        </Card>
         {findingsOf && (
           <FindingsSection
             report={report}
@@ -175,39 +170,84 @@ export function DriftView({
   )
 }
 
-function SignalLine({
-  row,
-  selected,
-  onSelect,
-}: {
-  row: SignalRow
-  selected: boolean
-  onSelect: () => void
-}) {
-  return (
-    <tr className={selected ? 'selected' : undefined}>
-      <td>
-        <LevelBadge level={row.signal.level} />
-      </td>
-      <td>
-        <button
-          type="button"
-          className="signal-title"
-          aria-pressed={selected}
-          onClick={onSelect}
-        >
-          {row.title}
-        </button>
-        <p className="signal-target">
-          <code>{row.target}</code>
-          {row.note && <span className="muted"> · {row.note}</span>}
-        </p>
-      </td>
-      <td className="area">{row.area ?? '–'}</td>
-      <td>
-        <code>{decisionLabel(row.signal.decision)}</code>
-      </td>
-      <td className="muted">{row.citedAt ? formatDate(row.citedAt) : '–'}</td>
-    </tr>
-  )
+const LEVEL_RANK: Record<DriftLevel, number> = {
+  broken: 0,
+  review: 1,
+  order: 2,
+}
+
+function signalColumns(
+  onSelect: (id: string) => void,
+  onOpenDecision: ((number: number) => void) | undefined
+): DataColumn<SignalRow>[] {
+  return [
+    {
+      id: 'signal',
+      header: 'Signal',
+      value: row => `${row.title} ${row.target} ${row.note ?? ''}`,
+      cell: row => (
+        <>
+          <button
+            type="button"
+            className="signal-title"
+            onClick={() => onSelect(row.signal.id)}
+          >
+            {row.title}
+          </button>
+          <p className="signal-target">
+            <code>{row.target}</code>
+            {row.note && <span className="muted"> · {row.note}</span>}
+          </p>
+        </>
+      ),
+      hideable: false,
+      width: 360,
+    },
+    {
+      id: 'state',
+      header: 'State',
+      // Sorted by severity, as the list comes.
+      value: row => LEVEL_RANK[row.signal.level],
+      cell: row => <LevelBadge level={row.signal.level} />,
+      width: 130,
+    },
+    {
+      id: 'area',
+      header: 'Area',
+      value: row => row.area ?? '',
+      cell: row => <span className="area">{row.area ?? '–'}</span>,
+      filter: true,
+    },
+    {
+      id: 'decision',
+      header: 'Decision',
+      value: row => decisionLabel(row.signal.decision),
+      cell: row =>
+        onOpenDecision === undefined || row.decision === undefined ? (
+          <code>{decisionLabel(row.signal.decision)}</code>
+        ) : (
+          <button
+            type="button"
+            className="link-button"
+            aria-label={`Open the decision ${decisionLabel(row.signal.decision)}`}
+            onClick={() => onOpenDecision(row.signal.decision)}
+          >
+            <code>{decisionLabel(row.signal.decision)}</code>
+          </button>
+        ),
+      filter: true,
+      width: 110,
+    },
+    {
+      id: 'cited',
+      header: 'Cited',
+      value: row => row.citedAt ?? '',
+      cell: row => (
+        <span className="muted">
+          {row.citedAt ? formatDate(row.citedAt) : '–'}
+        </span>
+      ),
+      width: 120,
+    },
+  ]
 }

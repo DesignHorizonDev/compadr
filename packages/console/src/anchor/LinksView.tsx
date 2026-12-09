@@ -2,16 +2,76 @@ import { useMemo, useState } from 'react'
 import type { DriftReport } from '@compadr/format'
 import { decisionLabel } from '../drift/signals.ts'
 import { count, shortCommit } from '../format.ts'
+import { Card, DataTable, useReveal, type DataColumn } from '../ui/index.ts'
 import { AnchorProposal } from './AnchorProposal.tsx'
 import { linksToRepair, symbolLength } from './proposals.ts'
 
 const numbers = new Intl.NumberFormat('en-US')
 
+/** Links on one page of the table. */
+const PAGE_SIZE = 50
+
+type LinkRow = ReturnType<typeof linksToRepair>[number]
+
+function linkColumns(onSelect: (id: string) => void): DataColumn<LinkRow>[] {
+  return [
+    {
+      id: 'cited',
+      header: 'Cited',
+      value: row => row.reference.text,
+      cell: row => (
+        <button
+          type="button"
+          className="signal-title"
+          onClick={() => onSelect(row.reference.id)}
+        >
+          <code>{row.reference.text}</code>
+        </button>
+      ),
+      hideable: false,
+      width: 300,
+    },
+    {
+      id: 'anchor',
+      header: 'Proposed anchor',
+      value: row => row.proposal?.symbol ?? '',
+      cell: row =>
+        row.proposal ? (
+          <code>{row.proposal.symbol}</code>
+        ) : (
+          <span className="muted">No proposal</span>
+        ),
+    },
+    {
+      id: 'symbol',
+      header: 'Symbol',
+      value: row => (row.proposal ? symbolLength(row.proposal) : null),
+      cell: row => (
+        <span className="muted">
+          {row.proposal ? count(symbolLength(row.proposal), 'line') : '–'}
+        </span>
+      ),
+      align: 'end',
+      width: 90,
+    },
+    {
+      id: 'decision',
+      header: 'Decision',
+      value: row => decisionLabel(row.reference.decision),
+      cell: row => <code>{decisionLabel(row.reference.decision)}</code>,
+      filter: true,
+      width: 110,
+    },
+  ]
+}
+
 /** The links that still rely on a line number, and their proposed anchors. */
 export function LinksView({ report }: { report: DriftReport }) {
   const rows = useMemo(() => linksToRepair(report), [report])
   const [selectedId, setSelectedId] = useState<string>()
+  const columns = useMemo(() => linkColumns(setSelectedId), [])
   const selected = rows.find(row => row.reference.id === selectedId)
+  const detail = useReveal<HTMLElement>(selected?.reference.id)
   const proposed = rows.filter(row => row.proposal !== null).length
   const titles = useMemo(
     () => new Map(report.decisions.map(d => [d.number, d.title])),
@@ -28,59 +88,27 @@ export function LinksView({ report }: { report: DriftReport }) {
           {rows.length === 1 ? 'link cites' : 'links cite'} a line number ·{' '}
           {numbers.format(proposed)} can be anchored on a symbol
         </p>
-        <div className="table-wrap">
-          {rows.length === 0 ? (
-            <p className="empty">No link relies on a line number.</p>
-          ) : (
-            <table className="signals links">
-              <thead>
-                <tr>
-                  <th scope="col">Cited</th>
-                  <th scope="col">Proposed anchor</th>
-                  <th scope="col">Symbol</th>
-                  <th scope="col">Decision</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map(({ reference, proposal }) => (
-                  <tr
-                    key={reference.id}
-                    className={
-                      reference.id === selectedId ? 'selected' : undefined
-                    }
-                  >
-                    <td>
-                      <button
-                        type="button"
-                        className="signal-title"
-                        aria-pressed={reference.id === selectedId}
-                        onClick={() => setSelectedId(reference.id)}
-                      >
-                        <code>{reference.text}</code>
-                      </button>
-                    </td>
-                    <td>
-                      {proposal ? (
-                        <code>{proposal.symbol}</code>
-                      ) : (
-                        <span className="muted">No proposal</span>
-                      )}
-                    </td>
-                    <td className="muted">
-                      {proposal ? count(symbolLength(proposal), 'line') : '–'}
-                    </td>
-                    <td>
-                      <code>{decisionLabel(reference.decision)}</code>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+        <Card flush>
+          <DataTable
+            label="Links to repair"
+            rows={rows}
+            columns={columns}
+            rowId={row => row.reference.id}
+            current={selected?.reference.id}
+            search="Search a path, a symbol or a decision"
+            pageSize={PAGE_SIZE}
+            stack
+            empty={
+              rows.length === 0
+                ? 'No link relies on a line number.'
+                : 'No link matches the search.'
+            }
+            foot="Open a link to see its proposed anchor, then add the anchor to the draft or copy its command."
+          />
+        </Card>
       </div>
       {selected && (
-        <aside className="detail" aria-label="Link detail">
+        <aside ref={detail} className="detail" aria-label="Link detail">
           <div className="detail-head">
             <p className="detail-kicker">Link to repair</p>
             <button

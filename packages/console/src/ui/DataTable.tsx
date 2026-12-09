@@ -75,6 +75,13 @@ export interface DataTableProps<Row> {
   rowLabel?: (row: Row) => string
   /** Which rows the person can select; every row by default. */
   canSelect?: (row: Row) => boolean
+  /** The row whose detail the page shows, marked as current. */
+  current?: string
+  /**
+   * On a narrow screen, shows each row as a block, its cells one under the
+   * other, so that the table never scrolls sideways.
+   */
+  stack?: boolean
   /** What the table shows without any row. */
   empty?: ReactNode
   /** What the toolbar shows first, such as filters as chips. */
@@ -145,6 +152,8 @@ export function DataTable<Row extends RowData>({
   selectionActions,
   canSelect,
   rowLabel,
+  current,
+  stack = false,
   empty,
   before,
   foot,
@@ -275,7 +284,10 @@ export function DataTable<Row extends RowData>({
         )}
       </div>
       <div className="table-wrap">
-        <table className="ui-table-grid" aria-label={label}>
+        <table
+          className={stack ? 'ui-table-grid ui-table-stack' : 'ui-table-grid'}
+          aria-label={label}
+        >
           <thead>
             {table.getHeaderGroups().map(group => (
               <tr key={group.id}>
@@ -337,6 +349,7 @@ export function DataTable<Row extends RowData>({
             {table.getRowModel().rows.map(row => (
               <tr
                 key={row.id}
+                aria-current={row.id === current ? 'true' : undefined}
                 aria-selected={
                   selectionActions === undefined
                     ? undefined
@@ -355,10 +368,17 @@ export function DataTable<Row extends RowData>({
                     )}
                   </td>
                 )}
-                {row.getVisibleCells().map(cell => (
+                {row.getVisibleCells().map((cell, index) => (
                   <td
                     key={cell.id}
                     className={`ui-table-${align.get(cell.column.id)}`}
+                    // A stacked row names each cell but the first, which
+                    // reads as the title of the row.
+                    data-label={
+                      stack && index > 0
+                        ? String(cell.column.columnDef.header)
+                        : undefined
+                    }
                   >
                     <table.FlexRender cell={cell} />
                   </td>
