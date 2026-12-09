@@ -8,7 +8,12 @@ import type {
   KeptDraft,
 } from '../assist.ts'
 import type { ReportSource } from '../reports.ts'
-import type { BranchChange, ReviewSource, ReviewSummary } from '../reviews.ts'
+import type {
+  BranchChange,
+  ReviewBase,
+  ReviewSource,
+  ReviewSummary,
+} from '../reviews.ts'
 import { makeDecision, makeReport } from '../testing/report.ts'
 import { reviewCommands, shellQuote } from './commands.ts'
 import { reviewPage } from './overlaps.ts'
@@ -254,6 +259,78 @@ describe('ReviewsView', () => {
       'ADR-0058 Queue of outgoing mailsNew record on 1 branch',
       'ADR-0058 Reply address of team mailsNew record on 1 branch',
     ])
+  })
+
+  it('says when the reference that the console reads is behind its remote branch', async () => {
+    const withBase = (bases: ReviewBase[] | undefined): ReviewSource => ({
+      list: () => Promise.resolve({ reviews: [review], changes: [], bases }),
+    })
+    const { unmount } = render(
+      <ReviewsView
+        reviews={withBase([
+          {
+            baseReportId: 'app',
+            ref: 'develop',
+            upstream: 'origin/develop',
+            behind: 134,
+          },
+          {
+            baseReportId: 'other',
+            ref: 'main',
+            upstream: 'origin/main',
+            behind: 9,
+          },
+        ])}
+        reports={reports}
+        baseReportId="app"
+      />
+    )
+    expect(
+      (await screen.findByText(/that the console does not read/)).textContent
+    ).toBe(
+      'origin/develop has 134 commits that the console does not read: the console reads develop, which is behind it. The branches below are compared with develop, so they can show changes that origin/develop already holds. Once develop holds these commits, the list compares the branches with its new commit.'
+    )
+    unmount()
+    for (const bases of [
+      undefined,
+      [
+        {
+          baseReportId: 'app',
+          ref: 'develop',
+          upstream: 'origin/develop',
+          behind: 0,
+        },
+      ],
+    ]) {
+      const view = render(
+        <ReviewsView
+          reviews={withBase(bases)}
+          reports={reports}
+          baseReportId="app"
+        />
+      )
+      await screen.findByRole('table', { name: 'Proposed decisions' })
+      expect(screen.queryByText(/that the console does not read/)).toBeNull()
+      view.unmount()
+    }
+    render(
+      <ReviewsView
+        reviews={withBase([
+          {
+            baseReportId: 'app',
+            ref: 'develop',
+            upstream: 'origin/develop',
+            behind: 1000,
+            limited: true,
+          },
+        ])}
+        reports={reports}
+        baseReportId="app"
+      />
+    )
+    expect(
+      await screen.findByText(/more than 1,000 commits that the console/)
+    ).toBeTruthy()
   })
 
   it('hides the commands of the pull request when the server leaves out their kind', async () => {

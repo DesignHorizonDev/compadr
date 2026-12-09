@@ -8,8 +8,9 @@ import {
   listOpenPullRequests,
   openPullRequests,
 } from './pull-requests.ts'
+import { ReportCache } from '@compadr/mcp'
 import { repositoryReports } from './repository-reports.ts'
-import { branchesOf, changesCode, findReviews } from './reviews.ts'
+import { baseBehind, branchesOf, changesCode, findReviews } from './reviews.ts'
 
 // Each test reads branches of a repository with git.
 vi.setConfig({ testTimeout: 20_000 })
@@ -409,5 +410,111 @@ describe('the reviews of records outside docs/adr', () => {
       semantic: true,
       exclude: ['src/secrets'],
     })
+  })
+})
+
+describe('a reference behind its remote branch', () => {
+  let behind: FixtureRepo
+  let base: string
+
+  beforeAll(() => {
+    behind = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/adr/0001-mail.md': record(1, 'Mail sender', 'Accepted'),
+        },
+      },
+      { date: '2026-01-11T09:00:00Z', files: { 'src/a.ts': 'export {}\n' } },
+      { date: '2026-01-12T09:00:00Z', files: { 'src/b.ts': 'export {}\n' } },
+    ])
+    // The remote branch holds the two last commits; main does not.
+    behind.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    behind.git('reset', '-q', '--hard', 'HEAD~2')
+    // A remote that no test contacts: git needs its fetch refspec to map
+    // the upstream branch to origin/main.
+    behind.git('remote', 'add', 'origin', 'https://example.invalid/r.git')
+    behind.git('config', 'branch.main.remote', 'origin')
+    behind.git('config', 'branch.main.merge', 'refs/heads/main')
+    behind.git('branch', 'alone', 'HEAD')
+    base = behind.git('rev-parse', 'HEAD').trim()
+  })
+
+  afterAll(() => behind.remove())
+
+  it('counts the commits of the remote branch that the base lacks, up to a limit', async () => {
+    expect(await baseBehind(behind.path, 'main', base)).toEqual({
+      ref: 'main',
+      upstream: 'origin/main',
+      behind: 2,
+    })
+    expect(await baseBehind(behind.path, 'main', base, 1)).toEqual({
+      ref: 'main',
+      upstream: 'origin/main',
+      behind: 1,
+      limited: true,
+    })
+  })
+
+  it('gives nothing for a reference without a remote branch, without an error', async () => {
+    expect(await baseBehind(behind.path, 'alone', base)).toBeUndefined()
+    expect(await baseBehind(behind.path, 'v9', base)).toBeUndefined()
+    expect(await baseBehind(behind.path, '--output=x', base)).toBeUndefined()
+  })
+
+  it('gives the count in the list of reviews of the console server', async () => {
+    const reports = repositoryReports([
+      { repository: behind.path, ref: 'main', generatorVersion: '0.0.0' },
+    ])
+    const { bases } = await reports.reviews()
+    expect(bases).toEqual([
+      expect.objectContaining({
+        ref: 'main',
+        upstream: 'origin/main',
+        behind: 2,
+      }),
+    ])
+    // The console follows HEAD without --ref: the count names the branch
+    // that HEAD points to.
+    const head = repositoryReports([
+      { repository: behind.path, ref: 'HEAD', generatorVersion: '0.0.0' },
+    ])
+    expect((await head.reviews()).bases).toEqual([
+      expect.objectContaining({
+        ref: 'main',
+        upstream: 'origin/main',
+        behind: 2,
+      }),
+    ])
+    const alone = repositoryReports([
+      { repository: behind.path, ref: 'alone', generatorVersion: '0.0.0' },
+    ])
+    expect((await alone.reviews()).bases).toEqual([])
+  })
+})
+
+describe('the reviews when the report of the reference fails', () => {
+  it('still lists the branches and the count, without the report', async () => {
+    const failing = vi
+      .spyOn(ReportCache.prototype, 'get')
+      .mockRejectedValue(new Error('the report failed'))
+    try {
+      const reports = repositoryReports([
+        {
+          repository: fixture.path,
+          ref: 'main',
+          adrDir: 'docs/adr',
+          generatorVersion: '0.0.0',
+        },
+      ])
+      const { reviews, problems, bases } = await reports.reviews()
+      expect(problems).toEqual([])
+      expect(reviews.map(r => r.branch)).toContain('feat/reply-to')
+      // The fixture follows no remote branch.
+      expect(bases).toEqual([])
+      expect(failing).not.toHaveBeenCalled()
+    } finally {
+      failing.mockRestore()
+    }
   })
 })

@@ -21,10 +21,12 @@ async function serveReviews(
     return
   }
   try {
-    const { reviews, changes, problems } = await reports.reviews()
+    const { reviews, changes, bases, problems } = await reports.reviews()
     for (const problem of problems) warn(problem)
     response.statusCode = 200
-    response.end(JSON.stringify({ reviews, changes } satisfies ReviewList))
+    response.end(
+      JSON.stringify({ reviews, changes, bases } satisfies ReviewList)
+    )
   } catch (error) {
     warn((error as Error).message)
     response.statusCode = 500

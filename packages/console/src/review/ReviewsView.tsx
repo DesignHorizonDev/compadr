@@ -8,7 +8,8 @@ import type { DraftDecisionSource, KeptDraft } from '../assist.ts'
 import type {
   BranchChange,
   ProposedRecord,
-  ReviewList,
+  ReviewBase,
+  ReviewLists,
   ReviewSource,
   ReviewSummary,
 } from '../reviews.ts'
@@ -47,7 +48,7 @@ export function ReviewsView({
   /** The drafting of records, when the server offers it. */
   drafting?: DraftDecisionSource
 }) {
-  const [list, setList] = useState<Loadable<Required<ReviewList> | null>>({
+  const [list, setList] = useState<Loadable<ReviewLists | null>>({
     state: 'loading',
   })
   const [open, setOpen] = useState<{ review: ReviewSummary; number: number }>()
@@ -108,8 +109,14 @@ export function ReviewsView({
         baseReportId={baseReportId}
       />
     )
+  const behind = list.value.bases?.find(
+    base => base.baseReportId === baseReportId && base.behind > 0
+  )
   const onReference = (
-    <ProposedOnReference reports={reports} baseReportId={baseReportId} />
+    <>
+      {behind && <BehindNote base={behind} />}
+      <ProposedOnReference reports={reports} baseReportId={baseReportId} />
+    </>
   )
   if (mine.length === 0) {
     return (
@@ -155,6 +162,28 @@ export function ReviewsView({
       )}
       {others}
     </>
+  )
+}
+
+/**
+ * Says that the reference that the console reads is behind its remote
+ * branch, as the repository holds it. The console runs nothing.
+ */
+function BehindNote({ base }: { base: ReviewBase }) {
+  const commits = base.limited
+    ? `more than ${base.behind.toLocaleString('en-US')} commits`
+    : base.behind === 1
+      ? '1 commit'
+      : `${base.behind.toLocaleString('en-US')} commits`
+  return (
+    <p className="content-note review-behind" role="status">
+      <code>{base.upstream}</code> has {commits} that the console does not read:
+      the console reads <code>{base.ref}</code>, which is behind it. The
+      branches below are compared with <code>{base.ref}</code>, so they can show
+      changes that <code>{base.upstream}</code> already holds. Once{' '}
+      <code>{base.ref}</code> holds these commits, the list compares the
+      branches with its new commit.
+    </p>
   )
 }
 
