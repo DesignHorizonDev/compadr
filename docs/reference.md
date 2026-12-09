@@ -33,7 +33,8 @@ node packages/cli/dist/cli.js next ../my-repo --json
 
 | Step | When |
 |---|---|
-| `write-first-decision` | The folder holds no record. This step is then the only one |
+| `candidate-documents` | The folder holds no record, and the inventory finds documents that look like decisions. This step then comes first |
+| `write-first-decision` | The folder holds no record. This step is then the last one |
 | `accept-decision` | Decisions are proposed, and none is accepted. The coverage stays at zero until then |
 | `fix-broken` | Signals say that decisions no longer match the code |
 | `review-signals` | Signals ask a person for a review |
@@ -48,6 +49,8 @@ The values of a step (`data`) are strings, numbers or booleans. A reader ignores
 
 | Step | Value | Meaning |
 |---|---|---|
+| `candidate-documents` | `probableDecisions`, `drafts` | Number of probable decisions and of drafts in the inventory |
+| `candidate-documents` | `citations`, `citingFiles` | Citations of these documents in the code, and code files that cite them |
 | `write-first-decision` | `decisionsDir`, `decisionsDirSource`, `ignoredFiles` | Folder where Compadr looked for the records, where that folder comes from (`option`, `config`, `detected` or `default`), and number of its files not named like a record. The last two are optional |
 | `accept-decision`, `accept-proposed` | `proposed` | Number of proposed decisions |
 | `accept-decision`, `accept-proposed` | `proposedDecisions` | Numbers of all the proposed decisions in ascending order, separated by a comma without a space (`"35,41,43"`). The list is complete, however long: a reader shortens it for display |
