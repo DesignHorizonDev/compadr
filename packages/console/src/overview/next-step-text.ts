@@ -120,8 +120,8 @@ export function nextStepText(
   const count = (key: string) => Number(step.data[key] ?? 0)
   const listed = proposedNumbers(step.data.proposedDecisions)
   // The proposed decisions that the draft of the repository accepts already.
-  // The step then counts and opens the others. A step whose decisions the
-  // draft all accepts keeps its text.
+  // The step then counts and opens the others. When the draft accepts them
+  // all, the step asks for the review and the publication of the draft.
   const inDraft = listed?.filter(n => draft?.decisions.has(n)) ?? []
   const waiting =
     listed !== undefined && inDraft.length > 0 && inDraft.length < listed.length
@@ -139,6 +139,27 @@ export function nextStepText(
     decision,
   }
   const proposedPill = { tone: 'order' as const, label: 'Proposed' }
+  const allInDraft =
+    draft !== undefined &&
+    listed !== undefined &&
+    listed.length > 0 &&
+    inDraft.length === listed.length
+  const inDraftStep: StepText | undefined = allInDraft
+    ? {
+        text:
+          listed.length === 1
+            ? `The draft ${draft.name} accepts the proposed decision.`
+            : `The draft ${draft.name} accepts the ${listed.length} proposed decisions.`,
+        context:
+          listed.length === 1
+            ? `${decisionName(listed[0]!)}\u00a0· a person reviews the draft, then publishes it to accept this decision`
+            : `${decisionNames(listed)}\u00a0· a person reviews the draft, then publishes it to accept these decisions`,
+        action: { view: 'draft', label: 'Open the draft' },
+        blocking: false,
+        pill: { tone: 'info', label: 'In the draft' },
+        rank: 3,
+      }
+    : undefined
   // The decisions that a step on proposed decisions names under its text.
   const proposedContext =
     waiting !== undefined
@@ -199,6 +220,7 @@ export function nextStepText(
       }
     }
     case NEXT_STEP_KINDS.acceptDecision:
+      if (inDraftStep) return inDraftStep
       return {
         text:
           waiting !== undefined
@@ -229,6 +251,7 @@ export function nextStepText(
         rank: 2,
       }
     case NEXT_STEP_KINDS.acceptProposed:
+      if (inDraftStep) return inDraftStep
       return {
         text: `${plural(proposed, 'proposed decision')} ${proposed === 1 ? 'waits' : 'wait'} for acceptance.`,
         ...(proposedContext === undefined ? {} : { context: proposedContext }),

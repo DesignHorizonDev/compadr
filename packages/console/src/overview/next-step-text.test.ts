@@ -246,20 +246,49 @@ describe('a proposed decision that the draft accepts', () => {
     )
   })
 
-  it('keeps the step as the server gives it when the draft accepts none, or all of them', () => {
-    for (const decisions of ['43', '35']) {
-      const accept = step(
-        'accept-proposed',
-        { proposed: 1, proposedDecisions: decisions },
-        { kind: 'decision', number: Number(decisions) }
-      )
-      expect(nextStepText(accept, list(accept), draft)?.text).toBe(
-        '1 proposed decision waits for acceptance.'
-      )
-    }
+  it('keeps the step as the server gives it when the draft accepts none of them', () => {
+    const accept = step(
+      'accept-proposed',
+      { proposed: 1, proposedDecisions: '43' },
+      { kind: 'decision', number: 43 }
+    )
+    expect(nextStepText(accept, list(accept), draft)?.text).toBe(
+      '1 proposed decision waits for acceptance.'
+    )
     // Without the list of the proposed decisions, the draft changes nothing.
     const bare = step('accept-proposed', { proposed: 2 }, target)
     expect(nextStepText(bare, list(bare), draft)?.action?.decision).toBe(35)
+  })
+
+  it('asks for the review and the publication of a draft that accepts them all', () => {
+    const one = step(
+      'accept-proposed',
+      { proposed: 1, proposedDecisions: '35' },
+      target
+    )
+    expect(nextStepText(one, list(one), draft)).toEqual({
+      text: 'The draft console accepts the proposed decision.',
+      context:
+        'ADR-0035\u00a0· a person reviews the draft, then publishes it to accept this decision',
+      action: { view: 'draft', label: 'Open the draft' },
+      blocking: false,
+      pill: { tone: 'info', label: 'In the draft' },
+      rank: 3,
+    })
+    const both = { name: 'console', decisions: new Set([35, 43]) }
+    const two = step(
+      'accept-decision',
+      { proposed: 2, proposedDecisions: '35,43' },
+      target
+    )
+    const text = nextStepText(two, list(two), both)!
+    expect(text.text).toBe(
+      'The draft console accepts the 2 proposed decisions.'
+    )
+    expect(text.context).toBe(
+      'ADR-0035, ADR-0043\u00a0· a person reviews the draft, then publishes it to accept these decisions'
+    )
+    expect(text.action).toEqual({ view: 'draft', label: 'Open the draft' })
   })
 })
 
