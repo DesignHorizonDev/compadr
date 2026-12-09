@@ -22,7 +22,10 @@ export const NEXT_STEP_KINDS = {
   reportFailed: 'report-failed',
   /** The server does not read the repository, for the reason in `data.reason`. */
   repositoryUnserved: 'repository-unserved',
-  /** Reserved: documents of the repository look like decision records. */
+  /**
+   * The folder of the records holds no record, and documents of the
+   * repository look like they hold decisions, as the inventory finds them.
+   */
   candidateDocuments: 'candidate-documents',
   /** The folder of the decision records holds no record. */
   writeFirstDecision: 'write-first-decision',

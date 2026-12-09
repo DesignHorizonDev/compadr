@@ -418,9 +418,22 @@ describe('compadr next on documents that hold decisions', () => {
   afterAll(() => documented.remove())
 
   it('counts the documents that look like decisions, and names the command that lists them', async () => {
-    const { code, err } = await run('next', documented.path)
+    const { code, out, err } = await run('next', documented.path)
     expect(code).toBe(0)
-    expect(err[1]).toBe(
+    const lines = out.split('\n')
+    expect(lines).toContain(
+      '1. 1 document of the repository looks like it holds decisions, and 2 code files cite it 3 times. compadr inventory lists it.'
+    )
+    expect(lines.findIndex(line => line.startsWith('2. '))).toBeGreaterThan(
+      lines.findIndex(line => line.startsWith('1. '))
+    )
+    // The step says it: the lines after "no decision record" do not repeat it.
+    expect(err.join('\n')).not.toContain('compadr inventory')
+  })
+
+  it('counts the documents in the lines of the other commands', async () => {
+    const { err } = await run('coverage', documented.path)
+    expect(err).toContain(
       `◇ 1 document of the repository looks like it holds decisions, and 2 code files cite it 3 times. To list it, run: compadr inventory ${documented.path}`
     )
   })

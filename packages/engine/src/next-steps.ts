@@ -51,7 +51,32 @@ const isCovered = (coverage: string) =>
 export function nextSteps(report: DriftReport): NextStep[] {
   const decisions = report.decisions
   if (decisions.length === 0) {
+    // The documents that look like decisions come first: a person reads
+    // them before writing the first record.
+    const inventory = report.inventory
+    const candidates =
+      inventory === undefined
+        ? 0
+        : inventory.probableDecisions + inventory.drafts
+    const documents: NextStep[] =
+      inventory === undefined || candidates === 0
+        ? []
+        : [
+            {
+              kind: NEXT_STEP_KINDS.candidateDocuments,
+              target: repository,
+              method: 'automatic',
+              verification: 'has-decision',
+              data: {
+                probableDecisions: inventory.probableDecisions,
+                drafts: inventory.drafts,
+                citations: inventory.citations,
+                citingFiles: inventory.citingFiles,
+              },
+            },
+          ]
     return [
+      ...documents,
       {
         kind: NEXT_STEP_KINDS.writeFirstDecision,
         target: repository,
