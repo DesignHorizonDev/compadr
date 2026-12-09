@@ -5,7 +5,7 @@ import {
   type Inventory,
   type InventoryDocument,
 } from '@compadr/format'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DraftState } from '../drafts.ts'
 import { DraftContext } from '../drafts/draft-context.tsx'
 import { makeDecision, makeReport } from '../testing/report.ts'
@@ -160,6 +160,44 @@ describe('DocumentsView', () => {
     )
     expect(broken.getByText('src/store.ts:8')).toBeTruthy()
     expect(broken.getByText('Appendix H §12')).toBeTruthy()
+  })
+
+  it('lists twice a line that cites the same missing document twice', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const twice = {
+        file: 'src/a.ts',
+        line: 3,
+        cited: 'docs/x.md',
+        document: 'docs/x.md',
+        reason: 'missing-document' as const,
+      }
+      const user = userEvent.setup()
+      render(
+        <DocumentsView
+          report={noDecisions}
+          reportId="shop"
+          load={() =>
+            Promise.resolve({ ...inventory, brokenCitations: [twice, twice] })
+          }
+          onOpenDecisions={() => {}}
+          onOpenDraft={() => {}}
+        />
+      )
+      await screen.findByRole('table', { name: 'Documents' })
+      await user.click(
+        screen.getByRole('button', { name: /^Broken citations/ })
+      )
+      const broken = within(
+        screen.getByRole('table', { name: 'Broken citations' })
+      )
+      expect(broken.getAllByText('src/a.ts:3')).toHaveLength(2)
+      expect(
+        error.mock.calls.some(call => String(call[0]).includes('same key'))
+      ).toBe(false)
+    } finally {
+      error.mockRestore()
+    }
   })
 
   it('opens the detail of a document', async () => {

@@ -10,7 +10,11 @@ import {
 import { decisionLabel } from './drift/signals.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
 import { localView, portalView } from './views.ts'
-import { ServedViewsContext, servedView } from './served-views.ts'
+import {
+  OPTIONAL_VIEWS,
+  ServedViewsContext,
+  servedView,
+} from './served-views.ts'
 import {
   draftingCalling,
   plainCalling,
@@ -111,18 +115,25 @@ export function App({
   )
   const [acceptedActions, setAcceptedActions] =
     useState<ReadonlySet<DraftActionName>>()
-  // Every optional view shows until the server names those that it serves.
+  // The optional views wait for the first answer of the capabilities, which
+  // names those that the server serves. Without a source of capabilities, or
+  // when the server does not answer, every optional view shows.
   const [optionalViews, setOptionalViews] = useState<readonly string[]>()
+  const [viewsRead, setViewsRead] = useState(capabilities === undefined)
   useEffect(() => {
     let active = true
     capabilities?.read().then(
       read => {
-        if (!active || read === null) return
+        if (!active) return
+        setViewsRead(true)
+        if (read === null) return
         setCommands(new Set(read.commands))
         setAcceptedActions(draftActionsOf(read))
         setOptionalViews(read.optionalViews)
       },
-      () => {}
+      () => {
+        if (active) setViewsRead(true)
+      }
     )
     return () => {
       active = false
@@ -485,10 +496,14 @@ export function App({
   // A portal refuses the address of a view of the local console as it
   // refuses an address that names no page, and offers its overview. A
   // server refuses the address of a view that it does not serve the same way.
-  const served = (id: ViewId) => servedView(id, optionalViews)
+  // Until the capabilities answer, the optional views stay out, and the
+  // address of one waits rather than shows "Page not found".
+  const shownViews = viewsRead ? optionalViews : []
+  const served = (id: ViewId) => servedView(id, shownViews)
+  const waiting = !viewsRead && OPTIONAL_VIEWS.includes(view)
   const refused =
     unknown ??
-    ((hosting === 'portal' && localView(view)) || !served(view)
+    ((hosting === 'portal' && localView(view)) || (viewsRead && !served(view))
       ? `/${view}`
       : undefined)
   const fallback: ViewId = unknown === undefined ? 'overview' : view
@@ -701,6 +716,10 @@ export function App({
                     </button>
                   </p>
                 </div>
+              ) : waiting ? (
+                <p className="content-note" role="status">
+                  Reading the console…
+                </p>
               ) : portalView(view) && hosting !== 'portal' ? (
                 hosting === 'local' ? (
                   <LocalAndHostedView portalPage />
@@ -710,7 +729,7 @@ export function App({
                   </p>
                 )
               ) : (
-                <ServedViewsContext.Provider value={optionalViews}>
+                <ServedViewsContext.Provider value={shownViews}>
                   {viewContent(view, context) ?? (
                     <Status list={list} report={report} />
                   )}

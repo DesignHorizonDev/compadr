@@ -490,9 +490,11 @@ export function DocumentsView({
   )
   const broken = useMemo(
     () =>
-      (inventory?.brokenCitations ?? []).map(b => ({
+      // One line may cite the same missing document twice: the index of the
+      // citation keeps the identifier of each row unique.
+      (inventory?.brokenCitations ?? []).map((b, index) => ({
         ...b,
-        id: `${b.file}:${b.line}:${b.cited}`,
+        id: `${index}:${b.file}:${b.line}:${b.cited}`,
       })),
     [inventory]
   )
