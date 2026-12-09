@@ -176,27 +176,30 @@ function BehindNote({ base }: { base: ReviewBase }) {
       ? '1 commit'
       : `${base.behind.toLocaleString('en-US')} commits`
   return (
-    <ActionBanner
-      tone="review"
-      title={
-        <>
-          <code>{base.ref}</code> is {commits} behind{' '}
-          <code>{base.upstream}</code>
-        </>
-      }
-      fine={
-        <>
-          The console reads <code>{base.ref}</code> and runs no git command. The
-          list compares the branches again once <code>{base.ref}</code> holds
-          these commits.
-        </>
-      }
-    >
-      <p>
-        The branches below are compared with <code>{base.ref}</code>. They can
-        show changes that <code>{base.upstream}</code> already holds.
-      </p>
-    </ActionBanner>
+    // A screen reader hears the banner when it appears after the list.
+    <div role="status">
+      <ActionBanner
+        tone="review"
+        title={
+          <>
+            <code>{base.ref}</code> is {commits} behind{' '}
+            <code>{base.upstream}</code>
+          </>
+        }
+        fine={
+          <>
+            The console reads <code>{base.ref}</code> and runs no git command.
+            The list compares the branches again once <code>{base.ref}</code>{' '}
+            holds these commits.
+          </>
+        }
+      >
+        <p>
+          The branches below are compared with <code>{base.ref}</code>. They can
+          show changes that <code>{base.upstream}</code> already holds.
+        </p>
+      </ActionBanner>
+    </div>
   )
 }
 

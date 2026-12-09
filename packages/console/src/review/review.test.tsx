@@ -288,6 +288,7 @@ describe('ReviewsView', () => {
     const banner = await screen.findByRole('region', {
       name: 'develop is 134 commits behind origin/develop',
     })
+    expect(banner.parentElement?.getAttribute('role')).toBe('status')
     expect(banner.textContent).toContain(
       'The branches below are compared with develop. They can show changes that origin/develop already holds.'
     )
