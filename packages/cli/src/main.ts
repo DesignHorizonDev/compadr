@@ -28,6 +28,7 @@ import {
   type DriftReport,
 } from '@compadr/format'
 import { formatCoverage } from './coverage-command.ts'
+import { formatInventory } from './inventory-command.ts'
 import { nextStepLines, noDecisionLines, shellArgument } from './first-steps.ts'
 import {
   buildInitCorrection,
@@ -51,6 +52,7 @@ import {
   checkReport,
   changeBetween,
   createDriftReport,
+  createInventory,
   nextStepList,
   AgentsExcerptError,
   generatedFilePaths,
@@ -233,6 +235,9 @@ Commands:
                        List the decisions that apply to a file
   coverage <repository>
                        Show the zones of the code that the decisions reach
+  inventory <repository>
+                       List the documents outside the decision records, by
+                       class, with their citations in the code
   mcp <repository>     Serve the decisions to coding agents over MCP (stdio)
   console <repository>...
                        Serve the console on the decisions of repositories
@@ -714,6 +719,27 @@ Options:
   --json             Write the zones as JSON
   -h, --help         Show this help`
 
+const INVENTORY_USAGE = `Usage: compadr inventory <repository> [options]
+
+Lists the documents of a repository outside its decision records, without
+AI and without writing to the repository. Each document gets one class:
+"probable decision", "draft", "guide" or "working rules". The command reads
+the status written in the head of each document, and counts the citations of
+each document in the code: by a short name of its title, its file name, its
+path or a rule that it defines. A citation is broken when its path names no
+file, or when its section names no numbered heading of the document. The
+command always exits with 0.
+
+Options:
+  --ref <ref>        Git reference to analyse (default: HEAD)
+  --adr-dir <dir>    Folder of the decision records (default: decisions.dir
+                     of compadr.yml, else the first usual folder that
+                     holds a record, else docs/adr)
+  --all              List the guides and the working rules too
+  --json             Write the inventory as JSON, as the schema
+                     @compadr/format/inventory.schema.json describes it
+  -h, --help         Show this help`
+
 const ASSIST_USAGE = `Usage: compadr assist <kind> <repository> [options]
 
 Kinds:
@@ -878,6 +904,7 @@ const USAGES: Record<string, string> = {
   update: UPDATE_USAGE,
   assist: ASSIST_USAGE,
   coverage: COVERAGE_USAGE,
+  inventory: INVENTORY_USAGE,
   mcp: MCP_USAGE,
   decisions: DECISIONS_USAGE,
   drift: DRIFT_USAGE,
@@ -1600,6 +1627,45 @@ const PUBLISH_OPTIONS = {
   'cache-dir': { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 } as const
+
+/** `compadr inventory`: the documents outside the decision records. */
+async function inventory(
+  args: readonly string[],
+  output: Output
+): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    strict: true,
+    options: {
+      ref: { type: 'string' },
+      'adr-dir': { type: 'string' },
+      all: { type: 'boolean' },
+      json: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  })
+  if (values.help) {
+    output.out(INVENTORY_USAGE)
+    return 0
+  }
+  if (positionals.length !== 1) {
+    throw new UsageError('inventory needs exactly one repository')
+  }
+  const result = await createInventory(resolve(positionals[0]!), {
+    ref: values.ref,
+    adrDir: values['adr-dir'],
+    generatorVersion: packageJson.version,
+  })
+  if (values.json) {
+    output.out(JSON.stringify(result, null, 2))
+    return 0
+  }
+  for (const line of formatInventory(result, { all: values.all })) {
+    output.out(line)
+  }
+  return 0
+}
 
 /** `compadr next`: the next steps of a repository. */
 async function next(
@@ -2408,6 +2474,7 @@ export async function main(
     if (first === 'rules') return await rules(rest, output, options)
     if (first === 'decisions') return await decisions(rest, output, options)
     if (first === 'coverage') return await coverage(rest, output, options)
+    if (first === 'inventory') return await inventory(rest, output)
     if (first === 'mcp') return await mcp(rest, output, options)
     if (first === 'console') return await consoleCommand(rest, output, options)
     if (first === 'draft') return await draftCommand(rest, output, options)
