@@ -1,18 +1,19 @@
-import { useEffect, useId, useState } from 'react'
-import { LevelBadge } from '../drift/DriftView.tsx'
+import { useEffect, useState } from 'react'
 import { useDraft } from '../drafts/draft-context.tsx'
 import { LicenseNote } from '../license/LicenseNote.tsx'
 import { UnservedNote } from './UnservedNote.tsx'
 import type { NextStepList } from '@compadr/format'
 import { Introduction } from './Introduction.tsx'
-import type { StepAction } from './next-step-text.ts'
-import { NextStepsSection } from './NextStepsSection.tsx'
+import { DriftByDecision } from './DriftByDecision.tsx'
+import type { StepAction, StepText } from './next-step-text.ts'
 import {
-  decisionLabel,
-  formatDate,
-  LEVELS,
-  type DriftLevel,
-} from '../drift/signals.ts'
+  firstStep,
+  NextStepsSection,
+  useRepositorySteps,
+} from './NextStepsSection.tsx'
+import { Button, Card } from '../ui/index.ts'
+import { formatDate } from '../drift/signals.ts'
+import './overview.css'
 import { shortCommit } from '../format.ts'
 import type {
   PortalOverview,
@@ -25,15 +26,6 @@ type Loadable<T> =
   | { state: 'loading' }
   | { state: 'ready'; value: T }
   | { state: 'error'; message: string }
-
-type Tab = DriftLevel | 'all'
-
-const TABS: { tab: Tab; label: string }[] = [
-  { tab: 'all', label: 'All' },
-  { tab: 'broken', label: LEVELS.broken.label },
-  { tab: 'review', label: LEVELS.review.label },
-  { tab: 'order', label: LEVELS.order.label },
-]
 
 const numbers = new Intl.NumberFormat('en-US')
 
@@ -57,7 +49,10 @@ export interface OverviewViewProps {
   loadSteps?: (reportId: string) => Promise<NextStepList | null>
 }
 
-/** The repositories of the portal, then the drift queue of all of them. */
+/**
+ * The next steps of every repository, a card for each repository, then the
+ * drift of all of them by decision.
+ */
 export function OverviewView({
   overview,
   portal,
@@ -76,10 +71,13 @@ export function OverviewView({
   const [queue, setQueue] = useState<Loadable<QueueRow[]>>({
     state: 'loading',
   })
-  const [tab, setTab] = useState<Tab>('broken')
-  const [repository, setRepository] = useState('')
-  const repositoryLabel = useId()
-  const panelId = useId()
+  const steps = useRepositorySteps(overview, loadSteps)
+  const openStep = (reportId: string, action: StepAction) => {
+    if (onOpenStep) onOpenStep(reportId, action)
+    else if (action.decision !== undefined) {
+      onOpenDecision(reportId, action.decision)
+    } else onOpenRepository(reportId)
+  }
 
   // A new overview, after a change of the draft, loads the queue again.
   useEffect(() => {
@@ -94,212 +92,146 @@ export function OverviewView({
     }
   }, [portal, overview])
 
-  const rows = queue.state === 'ready' ? queue.value : []
-  const ofRepository = rows.filter(
-    row => repository === '' || row.reportId === repository
-  )
-  const visible =
-    tab === 'all' ? ofRepository : ofRepository.filter(row => row.level === tab)
-  const count = (candidate: Tab) =>
-    candidate === 'all'
-      ? ofRepository.length
-      : ofRepository.filter(row => row.level === candidate).length
-
   return (
     <div className="overview">
       <LicenseNote portal={portal} />
       <Introduction />
       <UnservedNote repositories={overview.unserved ?? []} />
-      <p className="content-note">
-        {overview.refreshIntervalSeconds === 0
-          ? 'The reports are computed when a page asks for them.'
-          : `The portal checks each reference every ${refreshPeriod(overview.refreshIntervalSeconds)}, and computes a new report when its commit changed.`}
+      <p className="content-note overview-meta">
+        <span>
+          {overview.repositories.length === 1
+            ? '1 repository'
+            : `${numbers.format(overview.repositories.length)} repositories`}
+        </span>
+        <span>
+          {overview.refreshIntervalSeconds === 0
+            ? 'The reports are computed when a page asks for them.'
+            : `The portal checks each reference every ${refreshPeriod(overview.refreshIntervalSeconds)}, and computes a new report when its commit changed.`}
+        </span>
       </p>
-      <div className="table-wrap">
-        <table className="signals repositories">
-          <thead>
-            <tr>
-              <th scope="col">Repository</th>
-              <th scope="col">Reference</th>
-              <th scope="col">Decisions</th>
-              <th scope="col">{LEVELS.broken.label}</th>
-              <th scope="col">{LEVELS.review.label}</th>
-              <th scope="col">{LEVELS.order.label}</th>
-              <th scope="col">Covered zones</th>
-              <th scope="col">Checked</th>
-            </tr>
-          </thead>
-          <tbody>
-            {overview.repositories.map(r => (
-              <RepositoryLine
-                key={r.reportId}
-                repository={r}
-                onOpen={() => onOpenRepository(r.reportId)}
-              />
-            ))}
-            {overview.problems.map(p => (
-              <tr key={p.reportId}>
-                <td>{p.reportId}</td>
-                <td colSpan={7} role="alert">
-                  The report cannot be read: {p.message}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
 
       <NextStepsSection
         overview={overview}
-        loadSteps={loadSteps}
+        steps={steps}
         firstRecord={firstRecord}
-        onAction={(reportId, action) => {
-          if (onOpenStep) onOpenStep(reportId, action)
-          else if (action.decision !== undefined) {
-            onOpenDecision(reportId, action.decision)
-          } else onOpenRepository(reportId)
-        }}
+        onAction={openStep}
       />
 
-      <h2 className="section-title">Drift queue</h2>
-      <p className="tab-hint">
-        The signals of every repository, the most severe first, then the oldest
-        citation first.
-      </p>
-      <div className="queue-filters">
-        <label htmlFor={repositoryLabel}>Repository</label>
-        <select
-          id={repositoryLabel}
-          className="select"
-          value={repository}
-          onChange={event => setRepository(event.target.value)}
-        >
-          <option value="">All repositories</option>
-          {overview.repositories.map(r => (
-            <option key={r.reportId} value={r.reportId}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="tabs" role="tablist" aria-label="Signal levels">
-        {TABS.map(({ tab: candidate, label }) => (
-          <button
-            key={candidate}
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={candidate === tab}
-            aria-controls={panelId}
-            onClick={() => setTab(candidate)}
-          >
-            {label} <span className="tab-count">{count(candidate)}</span>
-          </button>
+      <div className="repository-cards">
+        {overview.repositories.map(r => (
+          <RepositoryCard
+            key={r.reportId}
+            repository={r}
+            next={firstStep(steps[r.reportId])}
+            onOpen={() => onOpenRepository(r.reportId)}
+            onStep={action => openStep(r.reportId, action)}
+          />
         ))}
       </div>
-      <div id={panelId} role="tabpanel" className="table-wrap">
-        {queue.state === 'loading' ? (
-          <p className="empty">Loading the queue…</p>
-        ) : queue.state === 'error' ? (
-          <p className="empty" role="alert">
-            The queue cannot be loaded: {queue.message}
-          </p>
-        ) : visible.length === 0 ? (
-          <p className="empty">No signal at this level.</p>
-        ) : (
-          <table className="signals">
-            <thead>
-              <tr>
-                <th scope="col">State</th>
-                <th scope="col">Signal</th>
-                <th scope="col">Repository</th>
-                <th scope="col">Decision</th>
-                <th scope="col">Cited</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map(row => (
-                <tr key={`${row.reportId}:${row.signalId}`}>
-                  <td>
-                    <LevelBadge level={row.level} />
-                  </td>
-                  <td>
-                    <span className="signal-title">{row.title}</span>
-                    <p className="signal-target">
-                      <code>{row.target}</code>
-                      {row.note && <span className="muted"> · {row.note}</span>}
-                    </p>
-                  </td>
-                  <td className="area">{row.repository}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="signal-title"
-                      title={row.decisionTitle ?? undefined}
-                      onClick={() => onOpenDecision(row.reportId, row.decision)}
-                    >
-                      <code>{decisionLabel(row.decision)}</code>
-                    </button>
-                  </td>
-                  <td className="muted">
-                    {row.citedAt ? formatDate(row.citedAt) : '–'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+
+      {queue.state === 'loading' ? (
+        <p className="empty">Loading the drift…</p>
+      ) : queue.state === 'error' ? (
+        <p className="empty" role="alert">
+          The drift cannot be loaded: {queue.message}
+        </p>
+      ) : (
+        <DriftByDecision
+          rows={queue.value}
+          repositories={overview.repositories}
+          onOpenDecision={onOpenDecision}
+        />
+      )}
     </div>
   )
 }
 
-function RepositoryLine({
+/** The share of each level of drift among the signals of a repository. */
+function SignalBar({ signals }: { signals: RepositoryOverview['signals'] }) {
+  const total = signals.broken + signals.review + signals.order
+  return (
+    <div className="link-bar repository-bar" aria-hidden="true">
+      {total > 0 &&
+        (['broken', 'review', 'order'] as const).map(level =>
+          signals[level] > 0 ? (
+            <span
+              key={level}
+              className={`link-bar-${level}`}
+              style={{ flexGrow: signals[level] }}
+            />
+          ) : null
+        )}
+    </div>
+  )
+}
+
+function RepositoryCard({
   repository: r,
+  next,
   onOpen,
+  onStep,
 }: {
   repository: RepositoryOverview
+  next: StepText | undefined
   onOpen: () => void
+  onStep: (action: StepAction) => void
 }) {
+  const { broken, review, order } = r.signals
   return (
-    <tr>
-      <td>
+    <Card
+      title={
         <button type="button" className="signal-title" onClick={onOpen}>
           {r.name}
         </button>
-        {r.refreshError && (
-          <p className="muted" role="alert">
-            Last computation failed: {r.refreshError}
-          </p>
-        )}
-      </td>
-      <td>
+      }
+      description={
         <code>
           {r.ref} · {shortCommit(r.commit)}
         </code>
-      </td>
-      <td>
-        {numbers.format(inForce(r))} in force
-        {r.decisions.proposed > 0 && (
-          <span className="muted">
-            {' '}
-            · {numbers.format(r.decisions.proposed)} proposed
-          </span>
-        )}
-      </td>
-      <td>{numbers.format(r.signals.broken)}</td>
-      <td>{numbers.format(r.signals.review)}</td>
-      <td>{numbers.format(r.signals.order)}</td>
-      <td>
-        {r.zones === null
-          ? '–'
-          : `${numbers.format(r.zones.covered)} of ${numbers.format(r.zones.total)}`}
-      </td>
-      <td className="muted">
-        {formatMoment(r.refreshedAt ?? r.generatedAt)}
-        <p className="signal-target">report of {formatDate(r.generatedAt)}</p>
-      </td>
-    </tr>
+      }
+    >
+      {r.refreshError && (
+        <p className="muted" role="alert">
+          Last computation failed: {r.refreshError}
+        </p>
+      )}
+      <SignalBar signals={r.signals} />
+      <p className="repository-signals muted">
+        {broken + review + order === 0
+          ? 'No signal'
+          : `${numbers.format(broken)} broken\u00a0· ${numbers.format(review)} to review\u00a0· ${numbers.format(order)} review order`}
+      </p>
+      <div className="repository-numbers">
+        <div>
+          <b>{numbers.format(inForce(r))}</b>
+          {inForce(r) === 1 ? 'decision in force' : 'decisions in force'}
+        </div>
+        <div>
+          <b>{numbers.format(r.decisions.proposed)}</b>proposed
+        </div>
+        <div>
+          <b>
+            {r.zones === null
+              ? '–'
+              : `${numbers.format(r.zones.covered)} of ${numbers.format(r.zones.total)}`}
+          </b>
+          zones covered
+        </div>
+      </div>
+      {next?.action && (
+        <div className="repository-next">
+          <span>Next: {next.text}</span>
+          <Button size="small" onClick={() => onStep(next.action!)}>
+            {next.action.label}
+          </Button>
+        </div>
+      )}
+      <p className="repository-checked muted">
+        {r.refreshedAt
+          ? `Checked ${formatMoment(r.refreshedAt)}\u00a0· report of ${formatDate(r.generatedAt)}`
+          : `Report of ${formatMoment(r.generatedAt)}`}
+      </p>
+    </Card>
   )
 }
 

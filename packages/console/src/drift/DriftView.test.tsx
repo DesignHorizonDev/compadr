@@ -17,6 +17,14 @@ function renderView(report = makeDriftReport()) {
 const tab = (name: RegExp) => screen.getByRole('tab', { name })
 
 describe('DriftView', () => {
+  it('opens on the broken signals, or on the tab that a step names', () => {
+    const { unmount } = renderView()
+    expect(tab(/^Broken/).getAttribute('aria-selected')).toBe('true')
+    unmount()
+    render(<DriftView report={makeDriftReport()} initialLevel="review" />)
+    expect(tab(/^To review/).getAttribute('aria-selected')).toBe('true')
+  })
+
   it('states the scan and the size of the report', () => {
     renderView()
     expect(

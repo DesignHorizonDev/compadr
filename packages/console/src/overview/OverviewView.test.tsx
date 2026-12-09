@@ -132,34 +132,31 @@ function renderView(
 }
 
 describe('OverviewView', () => {
-  it('lists each repository with its counts', () => {
+  it('gives each repository a card with its counts and its dates', () => {
     renderView()
     expect(
       screen.getByText(
         'The portal checks each reference every 5 minutes, and computes a new report when its commit changed.'
       )
     ).toBeTruthy()
-    const line = screen
-      .getByRole('button', { name: 'billing-api' })
-      .closest('tr')!
-    expect(within(line).getByText('main · 4f1c2a9e')).toBeTruthy()
-    expect(within(line).getByText('5 of 8')).toBeTruthy()
-    expect(line.textContent).toContain('10 in force · 2 proposed')
+    const card = screen.getByRole('region', { name: 'billing-api' })
+    expect(within(card).getByText('main · 4f1c2a9e')).toBeTruthy()
+    expect(card.textContent).toContain(
+      '3 broken · 1 to review · 5 review order'
+    )
+    expect(card.textContent).toContain('10decisions in force')
+    expect(card.textContent).toContain('2proposed')
+    expect(card.textContent).toContain('5 of 8zones covered')
     // The last check comes first, then the date of the report it kept.
-    expect(line.textContent).toContain(
-      'Nov 2, 2026, 10:05 UTCreport of Nov 2, 2026'
+    expect(card.textContent).toContain(
+      'Checked Nov 2, 2026, 10:05 UTC · report of Nov 2, 2026'
     )
-    const web = screen
-      .getByRole('button', { name: 'billing-web' })
-      .closest('tr')!
+    const web = screen.getByRole('region', { name: 'billing-web' })
     // Before its first scheduled check, a repository shows its report.
-    expect(web.textContent).toContain(
-      'Nov 1, 2026, 09:00 UTCreport of Nov 1, 2026'
+    expect(web.textContent).toContain('Report of Nov 1, 2026, 09:00 UTC')
+    expect(within(web).getByRole('alert').textContent).toBe(
+      'Last computation failed: git failed'
     )
-    expect(screen.getByText('Last computation failed: git failed')).toBeTruthy()
-    expect(
-      screen.getByText('The report cannot be read: no report')
-    ).toBeTruthy()
   })
 
   it('names no repository left aside when the portal sends none', () => {
@@ -181,7 +178,9 @@ describe('OverviewView', () => {
         { github: 'acme/hidden', reason: 'unknown-size', quota: 1_000_000 },
       ],
     })
-    const note = screen.getByRole('status')
+    const note = screen
+      .getByText(/The service does not serve 3 repositories/)
+      .closest<HTMLElement>('[role="status"]')!
     expect(note.textContent).toContain(
       'The service does not serve 3 repositories of the installation:'
     )
@@ -193,36 +192,122 @@ describe('OverviewView', () => {
     ])
   })
 
-  it('opens the Drift view of a repository', async () => {
+  it('opens the Drift view of a repository from its card', async () => {
     const { user, onOpenRepository } = renderView()
     await user.click(screen.getByRole('button', { name: 'billing-web' }))
     expect(onOpenRepository).toHaveBeenCalledWith('web')
   })
 
-  it('filters the queue by level and by repository', async () => {
-    const { user } = renderView()
-    expect(await screen.findByText('src/gone.ts')).toBeTruthy()
-    expect(screen.queryByText('app/page.tsx')).toBeNull()
-    await user.click(screen.getByRole('tab', { name: /All/ }))
-    expect(screen.getByText('app/page.tsx')).toBeTruthy()
-    expect(screen.getByText('Jan 5, 2026')).toBeTruthy()
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Repository' }),
-      'web'
+  it('gives each repository its next step on its card', async () => {
+    const { user, onOpenRepository } = renderView()
+    const card = screen.getByRole('region', { name: 'billing-api' })
+    expect(
+      await within(card).findByText(
+        'Next: 3 broken signals mark decisions that no longer match the code.'
+      )
+    ).toBeTruthy()
+    await user.click(within(card).getByRole('button', { name: 'Open Drift' }))
+    expect(onOpenRepository).toHaveBeenCalledWith('api')
+  })
+})
+
+describe('OverviewView drift by decision', () => {
+  const drift = () => screen.getByRole('region', { name: 'Drift by decision' })
+  const QUEUE_BY_DECISION: QueueRow[] = [
+    row({
+      signalId: 'a',
+      target: 'src/gone.ts',
+      citedAt: '2026-03-01T00:00:00Z',
+    }),
+    row({
+      signalId: 'b',
+      target: 'src/old.ts',
+      citedAt: '2026-01-10T00:00:00Z',
+    }),
+    row({
+      signalId: 'c',
+      decision: 3,
+      decisionTitle: 'Mail',
+      title: 'Cited line is beyond the end of the file',
+      target: 'src/mail.ts:40',
+    }),
+    ...QUEUE.slice(1),
+  ]
+  const renderDrift = () =>
+    renderView(
+      fakePortal({
+        overview: () => Promise.resolve(OVERVIEW),
+        queue: () => Promise.resolve({ rows: QUEUE_BY_DECISION }),
+      })
     )
-    expect(screen.queryByText('src/gone.ts')).toBeNull()
-    expect(screen.getByRole('tab', { name: /Broken/ }).textContent).toContain(
-      '0'
-    )
+  const lines = () =>
+    within(drift())
+      .getAllByRole('button', { expanded: false })
+      .map(button => button.textContent)
+
+  it('gives one line per decision, the most signals first, with the oldest citation', async () => {
+    renderDrift()
+    await screen.findByRole('region', { name: 'Drift by decision' })
+    expect(lines()).toEqual(['▸ ADR-0007 Pool', '▸ ADR-0003 Mail'])
+    const first = within(drift()).getAllByRole('row')[1]!
+    expect(first.textContent).toContain('billing-api2Jan 10, 2026')
   })
 
-  it('opens the decision of a signal', async () => {
-    const { user, onOpenDecision } = renderView()
-    await user.click(await screen.findByRole('button', { name: 'ADR-0007' }))
+  it('opens a line on the signals of its decision, by kind', async () => {
+    const { user } = renderDrift()
+    await screen.findByRole('region', { name: 'Drift by decision' })
+    await user.click(
+      within(drift()).getByRole('button', { name: 'ADR-0007 Pool' })
+    )
+    expect(
+      within(drift())
+        .getByRole('button', { name: 'ADR-0007 Pool' })
+        .getAttribute('aria-expanded')
+    ).toBe('true')
+    expect(within(drift()).getByText('src/gone.ts')).toBeTruthy()
+    expect(within(drift()).getByText('src/old.ts')).toBeTruthy()
+    expect(within(drift()).queryByText('src/mail.ts:40')).toBeNull()
+  })
+
+  it('filters by level, by repository and by search', async () => {
+    const { user } = renderDrift()
+    await screen.findByRole('region', { name: 'Drift by decision' })
+    await user.click(within(drift()).getByRole('button', { name: 'All 4' }))
+    expect(lines()).toEqual([
+      '▸ ADR-0007 Pool',
+      '▸ ADR-0003 Mail',
+      '▸ ADR-0002 Pool',
+    ])
+    await user.selectOptions(
+      within(drift()).getByRole('combobox', { name: 'Repository' }),
+      'web'
+    )
+    expect(lines()).toEqual(['▸ ADR-0002 Pool'])
+    expect(
+      within(drift()).getByRole('button', { name: 'Broken 0' })
+    ).toBeTruthy()
+    await user.selectOptions(
+      within(drift()).getByRole('combobox', { name: 'Repository' }),
+      ''
+    )
+    await user.type(
+      within(drift()).getByRole('searchbox', {
+        name: 'Search a decision or a path',
+      }),
+      'mail.ts'
+    )
+    expect(lines()).toEqual(['▸ ADR-0003 Mail'])
+  })
+
+  it('opens the decision of a line', async () => {
+    const { user, onOpenDecision } = renderDrift()
+    await user.click(
+      await screen.findByRole('button', { name: 'Open the decision ADR-0007' })
+    )
     expect(onOpenDecision).toHaveBeenCalledWith('api', 7)
   })
 
-  it('says when the queue cannot be loaded', async () => {
+  it('says when the drift cannot be loaded', async () => {
     renderView(
       fakePortal({
         overview: () => Promise.resolve(OVERVIEW),
@@ -230,13 +315,13 @@ describe('OverviewView', () => {
       })
     )
     expect(
-      await screen.findByText('The queue cannot be loaded: down')
+      await screen.findByText('The drift cannot be loaded: down')
     ).toBeTruthy()
   })
 })
 
 describe('OverviewView reload', () => {
-  it('loads the queue again with a new overview', async () => {
+  it('loads the drift again with a new overview', async () => {
     const queue = vi.fn(() => Promise.resolve({ rows: QUEUE }))
     const portal: PortalSource = fakePortal({
       overview: () => Promise.resolve(OVERVIEW),
@@ -248,63 +333,67 @@ describe('OverviewView reload', () => {
       onOpenDecision: () => {},
     }
     const { rerender } = render(<OverviewView overview={OVERVIEW} {...props} />)
-    await screen.findByText('src/gone.ts')
+    await screen.findByRole('region', { name: 'Drift by decision' })
     rerender(<OverviewView overview={{ ...OVERVIEW }} {...props} />)
     await vi.waitFor(() => expect(queue).toHaveBeenCalledTimes(2))
   })
 })
 
 describe('OverviewView next steps', () => {
-  const section = () => screen.getByRole('region', { name: 'Next steps' })
+  const section = () => screen.getByRole('region', { name: /^Next steps/ })
+  const items = () =>
+    within(section())
+      .getAllByRole('listitem')
+      .map(item => item.textContent)
 
-  it('gives each repository its card of steps, and a card to a report that cannot be read', async () => {
+  it('lists the steps of every repository in one list, the most useful first', async () => {
     renderView()
-    const card = (name: string) =>
-      within(section()).getByRole('region', { name })
-    expect(
-      await within(card('billing-api')).findByText(
-        /billing-api has 3 broken signals\./
-      )
-    ).toBeTruthy()
-    expect(
-      within(card('billing-api'))
-        .getAllByRole('listitem')
-        .map(item => item.textContent)
-    ).toEqual([
-      'billing-api has 3 broken signals. Each one marks a decision that no longer matches the code. Open Drift',
-      'billing-api has 2 proposed decisions that wait for acceptance. Open ADR 0011',
+    await within(section()).findByText(/3 broken signals/)
+    await within(section()).findByText(/No broken signal/)
+    // A report that cannot be read comes first: it hides the steps of its
+    // repository.
+    expect(items()).toEqual([
+      '✗ Failed The report cannot be read, so Compadr cannot give its steps: no reportdocs',
+      '✗ Broken 3 broken signals mark decisions that no longer match the code.billing-apiAutomaticOpen Drift',
+      'Proposed 2 proposed decisions wait for acceptance.billing-api · ADR-0011AutomaticOpen ADR-0011',
+      '✓ In sync No broken signal and no signal to review.billing-web',
     ])
+    // The first action is the main button of the list.
     expect(
-      await within(card('billing-web')).findByText(
-        'billing-web has no broken signal and no signal to review.'
-      )
-    ).toBeTruthy()
-    expect(card('docs').textContent).toContain(
-      'The report of docs cannot be read, so Compadr cannot give its steps: no report'
-    )
+      within(section()).getByRole('button', {
+        name: 'Open Drift of billing-api',
+      }).className
+    ).toContain('ui-button-primary')
   })
 
   it('opens the decision or the view that a step names', async () => {
     const { user, onOpenDecision, onOpenRepository } = renderView()
     await user.click(
-      await within(section()).findByRole('button', { name: 'Open ADR 0011' })
+      await within(section()).findByRole('button', {
+        name: 'Open ADR-0011 of billing-api',
+      })
     )
     expect(onOpenDecision).toHaveBeenCalledWith('api', 11)
     await user.click(
-      within(section()).getByRole('button', { name: 'Open Drift' })
+      within(section()).getByRole('button', {
+        name: 'Open Drift of billing-api',
+      })
     )
     expect(onOpenRepository).toHaveBeenCalledWith('api')
   })
 
-  it('gives the view to the console when it opens any view', async () => {
+  it('gives the view and its tab to the console when it opens any view', async () => {
     const onOpenStep = vi.fn()
     const { user } = renderView(undefined, undefined, undefined, onOpenStep)
     await user.click(
-      await within(section()).findByRole('button', { name: 'Open Drift' })
+      await within(section()).findByRole('button', {
+        name: 'Open Drift of billing-api',
+      })
     )
     expect(onOpenStep).toHaveBeenCalledWith('api', {
       view: 'drift',
       label: 'Open Drift',
+      level: 'broken',
     })
   })
 
@@ -325,11 +414,14 @@ describe('OverviewView next steps', () => {
           : STEPS[id]!
       )
     )
-    const pending = await within(section()).findByRole('status')
+    const pending = await within(section()).findByText(
+      /Compadr is computing the report/
+    )
+    const status = pending.closest('[role="status"]')!
     // The live region sits inside a list item of the list of steps.
-    expect(pending.parentElement?.tagName).toBe('LI')
-    expect(pending.textContent).toBe(
-      'Computing Compadr is computing the report of billing-api. The steps appear once the report is ready.'
+    expect(status.parentElement?.tagName).toBe('LI')
+    expect(status.textContent).toBe(
+      'Computing Compadr is computing the report. The steps appear once the report is ready.billing-api'
     )
     expect(within(section()).queryByText(/broken signals/)).toBeNull()
   })
@@ -338,14 +430,12 @@ describe('OverviewView next steps', () => {
     renderView(undefined, undefined, id =>
       id === 'api' ? Promise.reject(new Error('down')) : Promise.resolve(null)
     )
+    expect((await within(section()).findByRole('alert')).textContent).toBe(
+      '✗ Failed The steps cannot be loaded: downbilling-api'
+    )
     expect(
       await within(section()).findByText(
-        'The steps of billing-api cannot be loaded: down'
-      )
-    ).toBeTruthy()
-    expect(
-      await within(section()).findByText(
-        'The server does not give the steps of billing-web.'
+        'The server does not give the steps of this repository.'
       )
     ).toBeTruthy()
   })
@@ -374,9 +464,11 @@ describe('OverviewView next steps', () => {
       },
       loadSteps
     )
-    const unserved = await within(section()).findByRole('status')
+    const unserved = (
+      await within(section()).findByText(/does not read this repository/)
+    ).closest('[role="status"]')!
     expect(unserved.textContent).toBe(
-      'Not read The server does not read billing-api, so Compadr gives no step for it.Ask an administrator.'
+      'Not read The server does not read this repository, so Compadr gives no step for it.billing-apiAsk an administrator.'
     )
     expect(loadSteps).toHaveBeenCalledTimes(1)
     expect(loadSteps).toHaveBeenCalledWith('web')
@@ -394,10 +486,8 @@ describe('OverviewView decisions in force', () => {
         },
       ],
     })
-    const line = screen
-      .getByRole('button', { name: 'billing-api' })
-      .closest('tr')!
-    expect(line.textContent).toContain('8 in force · 2 proposed')
+    const card = screen.getByRole('region', { name: 'billing-api' })
+    expect(card.textContent).toContain('8decisions in force')
   })
 })
 
@@ -460,7 +550,10 @@ describe('OverviewView first record', () => {
 
   it('offers no template without the action', async () => {
     renderWithDrafts(null)
-    expect(await screen.findByText(/has no decision record/)).toBeTruthy()
+    // The step shows in the list and on the card of the repository.
+    expect(
+      await screen.findAllByText(/This repository has no decision record/)
+    ).toHaveLength(2)
     expect(screen.queryByRole('button', { name: /first record/ })).toBeNull()
   })
 })

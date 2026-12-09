@@ -4,7 +4,11 @@ import type { NextStepList } from '@compadr/format'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DraftState } from '../drafts.ts'
 import type { PortalOverview } from '../portal.ts'
-import { NextStepsSection } from './NextStepsSection.tsx'
+import {
+  NextStepsSection,
+  useRepositorySteps,
+  type NextStepsSectionProps,
+} from './NextStepsSection.tsx'
 
 afterEach(cleanup)
 
@@ -38,17 +42,22 @@ const OVERVIEW: PortalOverview = {
 
 const noRoute = () => Promise.resolve<NextStepList | null>(null)
 
+/** The section with the steps that the overview carries. */
+function Section(props: Omit<NextStepsSectionProps, 'steps'>) {
+  const steps = useRepositorySteps(props.overview, noRoute)
+  return <NextStepsSection {...props} steps={steps} />
+}
+
 function renderSection(init?: (reportId: string) => Promise<DraftState>) {
   const onAction = vi.fn()
   render(
-    <NextStepsSection
+    <Section
       overview={OVERVIEW}
-      loadSteps={noRoute}
       onAction={onAction}
       firstRecord={init && { init }}
     />
   )
-  const card = screen.getByRole('region', { name: 'shop' })
+  const card = screen.getByRole('region', { name: /^Next steps/ })
   return { user: userEvent.setup(), onAction, card }
 }
 
@@ -56,7 +65,7 @@ describe('the button of a first record', () => {
   it('stays away when the server does not accept the action', () => {
     const { card } = renderSection()
     expect(
-      within(card).getByRole('button', { name: 'Open Decisions' })
+      within(card).getByRole('button', { name: 'See how to start' })
     ).toBeTruthy()
     expect(
       within(card).queryByRole('button', { name: /first record/ })

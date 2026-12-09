@@ -33,30 +33,32 @@ describe('nextStepText', () => {
       ignoredFiles: 2,
     })
     expect(nextStepText(first, list(first))).toEqual({
-      text: 'billing-api has no decision record in docs/decisions. Write a first record in this folder, or create one from a template. 2 other files of the folder are not named like a record (NNNN-title.md).',
-      action: { view: 'decisions', label: 'Open Decisions' },
+      text: 'This repository has no decision record in docs/decisions. Write a first record in this folder, or create one from a template. 2 other files of the folder are not named like a record (NNNN-title.md).',
+      action: { view: 'decisions', label: 'See how to start' },
       blocking: false,
       firstRecord: true,
+      pill: { tone: 'info', label: 'New' },
+      rank: 4,
     })
   })
 
-  it('opens the first proposed decision', () => {
+  it('opens the first proposed decision, and names it under the step', () => {
     const accept = step(
       'accept-decision',
       { proposed: 3 },
-      {
-        kind: 'decision',
-        number: 4,
-      }
+      { kind: 'decision', number: 4 }
     )
     expect(nextStepText(accept, list(accept))).toEqual({
-      text: 'billing-api has 3 proposed decisions and none accepted. The coverage stays at zero until a decision is accepted.',
-      action: { view: 'decisions', label: 'Open ADR 0004', decision: 4 },
+      text: '3 decisions are proposed and none is accepted. The coverage stays at zero until a decision is accepted.',
+      context: 'ADR-0004',
+      action: { view: 'decisions', label: 'Open ADR-0004', decision: 4 },
       blocking: false,
+      pill: { tone: 'order', label: 'Proposed' },
+      rank: 3,
     })
   })
 
-  it('writes each known kind, and nothing for an unknown kind', () => {
+  it('writes each known kind without the name of the repository, and nothing for an unknown kind', () => {
     const steps = [
       step('fix-broken', { broken: 1 }),
       step('review-signals', { review: 4 }),
@@ -71,45 +73,48 @@ describe('nextStepText', () => {
     expect(
       steps.map(s => {
         const text = nextStepText(s, list(...steps))
-        return text && [text.text, text.action?.view]
+        return text && [text.pill.label, text.text, text.action?.label]
       })
     ).toEqual([
       [
-        'billing-api has 1 broken signal. Each one marks a decision that no longer matches the code.',
-        'drift',
+        'Broken',
+        '1 broken signal marks a decision that no longer matches the code.',
+        'Open Drift',
       ],
       [
-        'billing-api has 4 signals to review. A person checks that the cited code still follows its decision.',
-        'drift',
+        'To review',
+        '4 signals ask for a review. A person checks that the cited code still follows its decision.',
+        'Review the signals',
       ],
       [
-        'billing-api has 1 proposed decision that waits for acceptance.',
-        'decisions',
+        'Proposed',
+        '1 proposed decision waits for acceptance.',
+        'Open ADR-0012',
       ],
-      [
-        '1 of 6 zones of billing-api are covered. The Coverage view lists the zones without a decision.',
-        'coverage',
-      ],
+      ['Coverage', '5 zones of the code have no decision.', 'Open Coverage'],
       null,
     ])
+  })
+
+  it('opens Drift on the tab that the step names', () => {
+    const broken = step('fix-broken', { broken: 2 })
+    const review = step('review-signals', { review: 2 })
+    expect(nextStepText(broken, list(broken))?.action?.level).toBe('broken')
+    expect(nextStepText(review, list(review))?.action?.level).toBe('review')
   })
 
   it('shows the sentence of the server under a failed computation, and nothing else', () => {
     const failed = step('report-failed', { message: ' git failed ' })
     expect(nextStepText(failed, list(failed))).toEqual({
-      text: 'The last computation of the report of billing-api failed.',
+      text: 'The last computation of the report failed.',
       action: null,
       blocking: true,
-      pill: { tone: 'broken', label: 'Failed' },
+      pill: { tone: 'broken', symbol: '✗', label: 'Failed' },
+      rank: 0,
       detail: 'git failed',
     })
     const bare = step('report-failed', { reason: 'timeout' })
-    expect(nextStepText(bare, list(bare))).toEqual({
-      text: 'The last computation of the report of billing-api failed.',
-      action: null,
-      blocking: true,
-      pill: { tone: 'broken', label: 'Failed' },
-    })
+    expect(nextStepText(bare, list(bare))?.detail).toBeUndefined()
   })
 
   it('names the folder of the records when no data names it', () => {
@@ -117,7 +122,7 @@ describe('nextStepText', () => {
     const bare = { ...list(first) }
     bare.repository = { ...bare.repository, decisionsDir: '' }
     expect(nextStepText(first, bare)?.text).toBe(
-      'billing-api has no decision record in the folder of the records. Write a first record in this folder, or create one from a template.'
+      'This repository has no decision record in the folder of the records. Write a first record in this folder, or create one from a template.'
     )
   })
 })
@@ -126,10 +131,11 @@ describe('a repository that the server does not read', () => {
   it('blocks the steps, and shows no reason that the server did not write', () => {
     const unserved = step('repository-unserved', { reason: 'size' })
     expect(nextStepText(unserved, list(unserved))).toEqual({
-      text: 'The server does not read billing-api, so Compadr gives no step for it.',
+      text: 'The server does not read this repository, so Compadr gives no step for it.',
       action: null,
       blocking: true,
       pill: { tone: 'info', label: 'Not read' },
+      rank: 0,
     })
     const told = step('repository-unserved', {
       reason: 'size',
@@ -141,11 +147,16 @@ describe('a repository that the server does not read', () => {
   })
 })
 
-describe('the coverage of a repository with one zone', () => {
-  it('agrees the verb with the single zone', () => {
-    const coverage = step('read-coverage', { covered: 0, zones: 1 })
-    expect(nextStepText(coverage, list(coverage))?.text).toBe(
-      '0 of 1 zone of billing-api is covered. The Coverage view lists the zones without a decision.'
+describe('the coverage of a repository', () => {
+  it('agrees the verb with a single zone, and says when every zone has a decision', () => {
+    const one = step('read-coverage', { covered: 0, zones: 1 })
+    expect(nextStepText(one, list(one))?.text).toBe(
+      '1 zone of the code has no decision.'
+    )
+    expect(nextStepText(one, list(one))?.context).toBe('0 of 1 zone covered')
+    const all = step('read-coverage', { covered: 3, zones: 3 })
+    expect(nextStepText(all, list(all))?.text).toBe(
+      'Each of the 3 zones of the code has a decision.'
     )
   })
 })
@@ -155,20 +166,13 @@ describe('nextStepTexts', () => {
     const texts = nextStepTexts(
       list(step('report-pending'), step('fix-broken', { broken: 2 }))
     )
-    expect(texts).toEqual([
-      {
-        text: 'Compadr is computing the report of billing-api. The steps appear once the report is ready.',
-        action: null,
-        blocking: true,
-        pill: { tone: 'review', label: 'Computing' },
-      },
+    expect(texts.map(text => text.text)).toEqual([
+      'Compadr is computing the report. The steps appear once the report is ready.',
     ])
   })
 
   it('gives nothing for a list without a known step', () => {
     expect(nextStepTexts(list(step('declare-features')))).toEqual([])
-    expect(noStepText('billing-api')).toBe(
-      'billing-api has no broken signal and no signal to review.'
-    )
+    expect(noStepText().text).toBe('No broken signal and no signal to review.')
   })
 })

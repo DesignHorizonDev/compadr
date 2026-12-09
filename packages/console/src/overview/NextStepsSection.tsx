@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { parseNextSteps, type NextStepList } from '@compadr/format'
 import type { PortalOverview, RepositoryOverview } from '../portal.ts'
 import { Button, Card, StatusPill } from '../ui/index.ts'
@@ -14,7 +14,7 @@ import {
   type StepText,
 } from './next-step-text.ts'
 
-type StepsState =
+export type StepsState =
   | { state: 'loading' }
   | { state: 'ready'; list: NextStepList | null }
   | { state: 'error'; message: string }
@@ -55,8 +55,8 @@ function errorMessage(error: unknown): string {
 
 export interface NextStepsSectionProps {
   overview: PortalOverview
-  /** Reads the steps of a report, or null when the server gives none. */
-  loadSteps?: (reportId: string) => Promise<NextStepList | null>
+  /** The steps of each repository, as `useRepositorySteps` reads them. */
+  steps: RepositorySteps
   /** Opens a view of a repository, on a decision when the step names one. */
   onAction: (reportId: string, action: StepAction) => void
   /**
@@ -66,25 +66,94 @@ export interface NextStepsSectionProps {
   firstRecord?: FirstRecordAction
 }
 
+/** One line of the list: a step and the repository that it belongs to. */
+interface StepLine {
+  key: string
+  reportId: string
+  repository: string
+  step: StepText
+  /** A failure to read the steps, read out at once. */
+  alert?: true
+}
+
+/** The lines of one repository, from the state of its steps. */
+function repositoryLines(
+  reportId: string,
+  repository: string,
+  state: StepsState
+): StepLine[] {
+  const line = (step: StepText, i = 0, alert?: true): StepLine => ({
+    key: `${reportId}:${i}`,
+    reportId,
+    repository,
+    step,
+    ...(alert ? { alert } : {}),
+  })
+  if (state.state === 'loading') {
+    return [
+      line({
+        text: 'Compadr is reading the steps of this repository.',
+        action: null,
+        blocking: false,
+        pill: { tone: 'info', label: 'Loading' },
+        rank: 7,
+      }),
+    ]
+  }
+  if (state.state === 'error') {
+    return [
+      line(
+        {
+          text: `The steps cannot be loaded: ${state.message}`,
+          action: null,
+          blocking: false,
+          pill: { tone: 'broken', symbol: '✗', label: 'Failed' },
+          rank: 0,
+        },
+        0,
+        true
+      ),
+    ]
+  }
+  if (state.list === null) {
+    return [
+      line({
+        text: 'The server does not give the steps of this repository.',
+        action: null,
+        blocking: false,
+        pill: { tone: 'info', label: 'No step' },
+        rank: 7,
+      }),
+    ]
+  }
+  const texts = nextStepTexts(state.list)
+  return (texts.length === 0 ? [noStepText()] : texts).map((step, i) =>
+    line(step, i)
+  )
+}
+
 /**
- * The next steps of each repository, then the repositories whose report
- * cannot be read. The section shows the steps that the server gives, and
- * computes none of them.
+ * The next steps of every repository in one list, the most useful first,
+ * then the repositories whose report cannot be read. The section shows the
+ * steps that the server gives, and computes none of them.
  */
-export function NextStepsSection({
-  overview,
-  loadSteps = readSteps,
-  onAction,
-  firstRecord,
-}: NextStepsSectionProps) {
-  // The steps read for one overview. A new overview, after a new report,
-  // reads them again, and shows them as loading until then.
+/** The state of the steps of each repository, by report. */
+export type RepositorySteps = Record<string, StepsState>
+
+/**
+ * Reads the steps of each repository of an overview that does not carry
+ * them. A new overview, after a new report, reads them again, and shows them
+ * as loading until then.
+ */
+export function useRepositorySteps(
+  overview: PortalOverview,
+  loadSteps: (reportId: string) => Promise<NextStepList | null> = readSteps
+): RepositorySteps {
   const [loaded, setLoaded] = useState<{
     overview: PortalOverview
     steps: Record<string, StepsState>
   }>({ overview, steps: {} })
   const steps = loaded.overview === overview ? loaded.steps : {}
-  const titleId = useId()
 
   useEffect(() => {
     let active = true
@@ -110,123 +179,134 @@ export function NextStepsSection({
     }
   }, [overview, loadSteps])
 
-  return (
-    <section aria-labelledby={titleId}>
-      <h2 className="section-title" id={titleId}>
-        Next steps
-      </h2>
-      {/* One card per repository: each one has its own first step. */}
-      {overview.repositories.map(r => (
-        <Card key={r.reportId} title={r.name}>
-          <RepositorySteps
-            reportId={r.reportId}
-            firstRecord={firstRecord}
-            name={r.name}
-            state={
-              stepsInOverview(r) ?? steps[r.reportId] ?? { state: 'loading' }
-            }
-            onAction={action => onAction(r.reportId, action)}
-          />
-        </Card>
-      ))}
-      {overview.problems.map(p => (
-        <Card key={p.reportId} title={p.reportId}>
-          <p>
-            The report of {p.reportId} cannot be read, so Compadr cannot give
-            its steps: {p.message}
-          </p>
-        </Card>
-      ))}
-    </section>
+  return Object.fromEntries(
+    overview.repositories.map(r => [
+      r.reportId,
+      stepsInOverview(r) ?? steps[r.reportId] ?? { state: 'loading' },
+    ])
   )
 }
 
-function RepositorySteps({
-  reportId,
+/** The first step of a repository that opens a view, if any. */
+export function firstStep(state: StepsState | undefined): StepText | undefined {
+  if (state?.state !== 'ready' || state.list === null) return undefined
+  return nextStepTexts(state.list)
+    .filter(step => step.action !== null)
+    .sort((a, b) => a.rank - b.rank)[0]
+}
+
+export function NextStepsSection({
+  overview,
+  steps,
+  onAction,
   firstRecord,
-  name,
-  state,
-  onAction,
-}: {
-  reportId: string
-  firstRecord: FirstRecordAction | undefined
-  name: string
-  state: StepsState
-  onAction: (action: StepAction) => void
-}) {
-  if (state.state === 'loading') {
-    return <p className="muted">Loading the steps of {name}…</p>
-  }
-  if (state.state === 'error') {
-    return (
-      <p role="alert">
-        The steps of {name} cannot be loaded: {state.message}
-      </p>
-    )
-  }
-  if (state.list === null) {
-    return (
-      <p className="muted">The server does not give the steps of {name}.</p>
-    )
-  }
-  const texts = nextStepTexts(state.list)
-  if (texts.length === 0) return <p>{noStepText(name)}</p>
+}: NextStepsSectionProps) {
+  const lines = [
+    ...overview.repositories.flatMap(r =>
+      repositoryLines(
+        r.reportId,
+        r.name,
+        steps[r.reportId] ?? { state: 'loading' }
+      )
+    ),
+    ...overview.problems.map((p): StepLine => ({
+      key: `${p.reportId}:problem`,
+      reportId: p.reportId,
+      repository: p.reportId,
+      step: {
+        text: `The report cannot be read, so Compadr cannot give its steps: ${p.message}`,
+        action: null,
+        blocking: true,
+        pill: { tone: 'broken', symbol: '✗', label: 'Failed' },
+        rank: 0,
+      },
+    })),
+  ]
+    // The sort keeps the order of the server within one rank.
+    .sort((a, b) => a.step.rank - b.step.rank)
+  const severalRepositories =
+    overview.repositories.length + overview.problems.length > 1
+  const firstAction = lines.find(line => line.step.action !== null)
+
   return (
-    <ol className="next-steps-list">
-      {texts.map((step, i) => (
-        <li key={i}>
-          {step.blocking ? (
-            // The live region sits inside the item, so that the list keeps
-            // only list items.
-            <div role="status">
-              <StepBody step={step} onAction={onAction} />
-            </div>
-          ) : (
-            <StepBody step={step} onAction={onAction} />
-          )}
-          {step.firstRecord && firstRecord && (
-            <>
-              {' '}
-              <FirstRecordButton
-                reportId={reportId}
-                action={firstRecord}
-                onWritten={() =>
-                  onAction({ view: 'draft', label: 'Open the draft' })
-                }
-              />
-            </>
-          )}
-        </li>
-      ))}
-    </ol>
+    <Card
+      title={
+        <>
+          Next steps <span className="tab-count">{lines.length}</span>
+        </>
+      }
+      description="The most useful action first"
+      flush
+    >
+      <ol className="next-steps-list">
+        {lines.map(line => (
+          <li key={line.key} className="next-step">
+            {line.step.blocking || line.alert ? (
+              // The live region sits inside the item, so that the list keeps
+              // only list items.
+              <div role={line.alert ? 'alert' : 'status'}>
+                <StepBody line={line} />
+              </div>
+            ) : (
+              <StepBody line={line} />
+            )}
+            {(line.step.action || (line.step.firstRecord && firstRecord)) && (
+              <div className="next-step-actions">
+                <span className="ui-tag">Automatic</span>
+                {line.step.firstRecord && firstRecord && (
+                  <FirstRecordButton
+                    reportId={line.reportId}
+                    action={firstRecord}
+                    onWritten={() =>
+                      onAction(line.reportId, {
+                        view: 'draft',
+                        label: 'Open the draft',
+                      })
+                    }
+                  />
+                )}
+                {line.step.action && (
+                  <Button
+                    size="small"
+                    variant={line === firstAction ? 'primary' : 'secondary'}
+                    aria-label={
+                      severalRepositories
+                        ? `${line.step.action.label} of ${line.repository}`
+                        : undefined
+                    }
+                    onClick={() => onAction(line.reportId, line.step.action!)}
+                  >
+                    {line.step.action.label}
+                  </Button>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    </Card>
   )
 }
 
-/** The pill, the text, the sentence of the server and the button of a step. */
-function StepBody({
-  step,
-  onAction,
-}: {
-  step: StepText
-  onAction: (action: StepAction) => void
-}) {
+/** The pill and the sentence of a step, then its repository and context. */
+function StepBody({ line }: { line: StepLine }) {
+  const { step } = line
   return (
-    <>
-      {step.pill && (
-        <>
-          <StatusPill tone={step.pill.tone}>{step.pill.label}</StatusPill>{' '}
-        </>
-      )}
-      {step.text}
+    <div className="next-step-text">
+      <p className="next-step-title">
+        <StatusPill tone={step.pill.tone}>
+          {step.pill.symbol && (
+            <span aria-hidden="true">{step.pill.symbol} </span>
+          )}
+          {step.pill.label}
+        </StatusPill>{' '}
+        {step.text}
+      </p>
+      <p className="next-step-context muted">
+        {line.repository}
+        {step.context && `\u00a0· ${step.context}`}
+      </p>
       {step.detail && <p className="muted">{step.detail}</p>}
-      {step.action && (
-        <>
-          {' '}
-          <Button size="small" onClick={() => onAction(step.action!)}>
-            {step.action.label}
-          </Button>
-        </>
-      )}
-    </>
+    </div>
   )
 }

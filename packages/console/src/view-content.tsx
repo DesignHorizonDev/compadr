@@ -10,6 +10,7 @@ import type { DraftDecisionSource, PlainSource } from './assist.ts'
 import { DecisionsView } from './decisions/DecisionsView.tsx'
 import { DraftView } from './drafts/DraftView.tsx'
 import { DriftView } from './drift/DriftView.tsx'
+import type { DriftLevel } from './drift/signals.ts'
 import { FeaturesView } from './features/FeaturesView.tsx'
 import { FilesView } from './files/FilesView.tsx'
 import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
@@ -34,6 +35,8 @@ export type Loadable<T> =
 export interface OpenItems {
   decision?: number
   file?: string
+  /** The tab of the Drift view, when a step names one. */
+  level?: DriftLevel
 }
 
 /** What the views read from the console, and how they move to another view. */
@@ -140,7 +143,10 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
         }}
         onOpenStep={(id, action) => {
           c.openReport(id)
-          c.go(action.view, { decision: action.decision })
+          c.go(action.view, {
+            decision: action.decision,
+            level: action.level,
+          })
         }}
       />
     )
@@ -180,8 +186,10 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
   )),
   drift: content('report', (c, { report, reportId }) => (
     <DriftView
-      key={reportId}
+      // A step that names a tab opens the view afresh on it.
+      key={`${reportId}:${c.open.level ?? ''}`}
       report={report}
+      initialLevel={c.open.level}
       findingsOf={
         c.source.findings === undefined || reportId === undefined
           ? undefined
