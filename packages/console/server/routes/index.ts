@@ -3,6 +3,7 @@
 import { assistRoute } from './assist.ts'
 import { capabilitiesRoute } from './capabilities.ts'
 import { draftsRoute } from './drafts.ts'
+import { inventoryRoute } from './inventory.ts'
 import { nextStepsRoute } from './next-steps.ts'
 import { reportsRoute } from './reports.ts'
 import { reviewsRoute } from './reviews.ts'
@@ -15,4 +16,5 @@ export const CONSOLE_ROUTES: readonly ConsoleRoute[] = [
   reviewsRoute,
   nextStepsRoute,
   capabilitiesRoute,
+  inventoryRoute,
 ]
