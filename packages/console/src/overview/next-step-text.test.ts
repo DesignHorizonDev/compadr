@@ -1,6 +1,11 @@
 import type { NextStep, NextStepList } from '@compadr/format'
 import { describe, expect, it } from 'vitest'
-import { nextStepText, nextStepTexts, noStepText } from './next-step-text.ts'
+import {
+  nextStepText,
+  nextStepTexts,
+  noStepText,
+  proposedInDraft,
+} from './next-step-text.ts'
 
 const repository = { kind: 'repository' } as const
 
@@ -289,6 +294,21 @@ describe('a proposed decision that the draft accepts', () => {
       'ADR-0035, ADR-0043\u00a0· a person reviews the draft, then publishes it to accept these decisions'
     )
     expect(text.action).toEqual({ view: 'draft', label: 'Open the draft' })
+  })
+})
+
+describe('the proposed decisions in a draft', () => {
+  it('counts the listed proposed decisions that the draft accepts', () => {
+    const two = step('accept-proposed', {
+      proposed: 2,
+      proposedDecisions: '35,43',
+    })
+    const draft = { name: 'console', decisions: new Set([35, 7]) }
+    expect(proposedInDraft(list(two), draft)).toBe(1)
+    expect(proposedInDraft(list(two), undefined)).toBe(0)
+    // Without the list of the proposed decisions, the draft counts none.
+    const bare = step('accept-proposed', { proposed: 2 })
+    expect(proposedInDraft(list(bare), draft)).toBe(0)
   })
 })
 

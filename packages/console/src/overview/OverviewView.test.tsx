@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { NextStepList } from '@compadr/format'
+import type { DriftReport, NextStepList } from '@compadr/format'
 import type { PortalOverview, PortalSource, QueueRow } from '../portal.ts'
 import {
   DraftContext,
@@ -571,6 +571,64 @@ describe('OverviewView first record', () => {
       })
     )
     expect(init).toHaveBeenCalledWith('api', { kind: 'template' })
+  })
+
+  it('says on the card how many proposed decisions the draft accepts', async () => {
+    const proposed = stepList('billing-api', [
+      {
+        kind: 'accept-proposed',
+        target: { kind: 'repository' },
+        method: 'automatic',
+        verification: 'no-proposed-decision',
+        data: { proposed: 2, proposedDecisions: '35,43' },
+      },
+    ])
+    const accepted = {
+      decisions: [
+        { number: 35, status: 'accepted' },
+        { number: 43, status: 'proposed' },
+      ],
+    } as unknown as DriftReport
+    const reject = () => Promise.reject(new Error('not in this test'))
+    render(
+      <DraftContext.Provider
+        value={{
+          draft: {
+            name: 'console',
+            repository: '/repo',
+            baseReportId: 'api',
+            reportId: 'api--draft.1',
+            base: 'c'.repeat(40),
+            baseBranch: 'main',
+            commits: [],
+            drafts: [],
+          },
+          check: reject,
+          anchor: reject,
+          init: reject,
+          accept: reject,
+          validateRules: reject,
+          actions: new Set(),
+          showReport: () => {},
+          selectDraft: () => {},
+        }}
+      >
+        <OverviewView
+          overview={{ ...OVERVIEW, repositories: [OVERVIEW.repositories[0]!] }}
+          portal={fakePortal({ queue: () => Promise.resolve({ rows: [] }) })}
+          onOpenRepository={() => {}}
+          onOpenDecision={() => {}}
+          loadSteps={() => Promise.resolve(proposed)}
+          reports={{ get: () => Promise.resolve(accepted) }}
+        />
+      </DraftContext.Provider>
+    )
+    const card = await screen.findByRole('region', { name: 'billing-api' })
+    // The card keeps the number of the reference, and names the draft.
+    expect(within(card).getByText('proposed').textContent).toBe('2proposed')
+    expect((await within(card).findByText(/The draft/)).textContent).toBe(
+      'The draft console accepts 1 of them. It stays proposed until a person publishes the draft.'
+    )
   })
 
   it('offers no template without the action', async () => {

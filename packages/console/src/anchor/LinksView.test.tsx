@@ -142,7 +142,7 @@ describe('signal detail', () => {
   it('shows the anchor proposal of a reference signal', async () => {
     const user = userEvent.setup()
     render(<DriftView report={makeProposalReport()} />)
-    await user.click(screen.getByRole('tab', { name: /^Review order/ }))
+    await user.click(screen.getByRole('button', { name: /^Review order/ }))
     await user.click(
       screen.getByRole('button', {
         name: 'Cited file changed since the citation',

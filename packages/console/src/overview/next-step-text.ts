@@ -90,6 +90,23 @@ function decisionNames(numbers: readonly number[]): string {
   return numbers.length > NAMED_DECISIONS ? `${named}, …` : named
 }
 
+/**
+ * How many of the proposed decisions that the steps list the draft accepts
+ * already: 0 without a draft, or when no step lists proposed decisions.
+ */
+export function proposedInDraft(
+  list: NextStepList,
+  draft: DraftAcceptance | undefined
+): number {
+  if (draft === undefined) return 0
+  const listed = new Set(
+    list.steps.flatMap(
+      step => proposedNumbers(step.data.proposedDecisions) ?? []
+    )
+  )
+  return [...listed].filter(n => draft.decisions.has(n)).length
+}
+
 /** The decisions that a draft of the repository accepts already. */
 export interface DraftAcceptance {
   name: string
