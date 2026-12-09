@@ -4,11 +4,12 @@
 // again only when the commit of the reference changes, and a report already
 // on disk replaces the computation. The branches that propose decisions get
 // a report of their own, computed when the console asks for it.
-import { runGit } from '@compadr/engine'
+import { createInventory, runGit } from '@compadr/engine'
 import {
   COMPADR_CONFIG,
   parseCompadrConfig,
   type DriftReport,
+  type Inventory,
 } from '@compadr/format'
 import { ReportCache, type ReportOptions } from '@compadr/mcp'
 import type { ReportFolder } from '../dev/reports-api.ts'
@@ -152,6 +153,12 @@ export interface RepositoryReports extends ReportFolder {
    * of its branches. Undefined for a draft or an unknown report.
    */
   searchDecisions(id: string, text: string): Promise<number[] | undefined>
+  /**
+   * The inventory of the documents of the repository, at the commit of the
+   * report of a repository or of one of its branches. Undefined for a draft
+   * or an unknown report.
+   */
+  inventory(id: string): Promise<Inventory | undefined>
   /** Set by the server when it can ask the assist service. */
   plain?: ConsoleReports['plain']
   /** Set by the server when it can ask the assist service and keeps drafts. */
@@ -206,6 +213,11 @@ export function repositoryReports(
   const decisionTexts = new WeakMap<
     DriftReport,
     Promise<{ number: number; text: string }[]>
+  >()
+  // The inventory of the documents of each report, for its last commit.
+  const inventories = new Map<
+    string,
+    { key: string; inventory: Promise<Inventory> }
   >()
   async function served(repository: string, cache: ReportCache) {
     const report = await cache.get()
@@ -528,6 +540,30 @@ export function repositoryReports(
         commit: source.report.repository.commit,
         text: await source.read(found.file),
       }
+    },
+    async inventory(id) {
+      if (drafts?.isDraftReport(id)) return undefined
+      const report = await this.get(id)
+      const path =
+        repositories.find(r => r.id === id)?.options.repository ??
+        branchRepositories.get(id)
+      if (path === undefined || report === undefined) return undefined
+      const { commit, adrDir, name } = report.repository
+      // One inventory per report, computed once for its commit.
+      const key = `${commit}\0${adrDir}`
+      const known = inventories.get(id)
+      if (known?.key === key) return known.inventory
+      const inventory = createInventory(path, {
+        ref: commit,
+        adrDir,
+        name,
+        generatorVersion: options[0]?.generatorVersion ?? '0.0.0',
+      })
+      inventories.set(id, { key, inventory })
+      inventory.catch(() => {
+        if (inventories.get(id)?.inventory === inventory) inventories.delete(id)
+      })
+      return inventory
     },
     async recordSource(id) {
       if (drafts?.isDraftReport(id)) return undefined

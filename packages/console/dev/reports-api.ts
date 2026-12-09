@@ -19,6 +19,7 @@ import {
   type AssistSuggestion,
   type ConsolidateSuggestion,
   type DriftReport,
+  type Inventory,
   type SemanticFindings,
 } from '@compadr/format'
 import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
@@ -82,6 +83,12 @@ export interface ReportFolder {
     id: string,
     text: string
   ): number[] | undefined | Promise<number[] | undefined>
+  /**
+   * The inventory of the documents of the repository, at the commit of the
+   * report, when the server reads the repository. Undefined for a report
+   * without a repository, such as a draft.
+   */
+  inventory?(id: string): Promise<Inventory | undefined>
   /** The rules that the service consolidated along the chain of a decision, when a file holds them. */
   consolidation?(
     id: string,
