@@ -459,15 +459,15 @@ export function App({
   }
 
   // Whether the server is a portal: a person signed in, or a server that
-  // says it is one. A console without portal source is local, and so is a
-  // server that says it is not a portal. Until it says, the views of the
-  // portal wait.
+  // served the overview of a portal. Until the server answers, the views of
+  // the portal wait. Any other answer, a failure included, leaves the
+  // console local.
   const hosting: 'portal' | 'local' | 'pending' =
-    me !== null || notPortal === false
+    me !== null || overview !== null
       ? 'portal'
-      : portal === undefined || notPortal === true
-        ? 'local'
-        : 'pending'
+      : portal !== undefined && notPortal === undefined
+        ? 'pending'
+        : 'local'
 
   const context: ViewContext = {
     source,

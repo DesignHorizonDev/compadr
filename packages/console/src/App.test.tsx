@@ -11,7 +11,11 @@ import {
   makeReport,
   makeFeatureReport,
 } from './testing/report.ts'
-import type { PortalOverview, PortalSource } from './portal.ts'
+import {
+  AnswerError,
+  type PortalOverview,
+  type PortalSource,
+} from './portal.ts'
 import { fakePortal } from './testing/portal.ts'
 
 // The console writes its place in the address: each test starts at the root.
@@ -105,6 +109,53 @@ describe('console shell', () => {
     ).toEqual(
       navigation(true).flatMap(({ views }) => views.map(view => view.label))
     )
+  })
+
+  it('keeps the views of the portal out when the server fails to say what it is', async () => {
+    window.history.replaceState(null, '', '/people')
+    try {
+      render(
+        <App
+          source={memorySource(REPORTS)}
+          portal={fakePortal({
+            // A failure that is not transient: the console does not try again.
+            overview: () => Promise.reject(new AnswerError('Not found', 404)),
+          })}
+        />
+      )
+      // In doubt, the console stays local.
+      expect(
+        await screen.findByText(/This page belongs to the hosted portal\./)
+      ).toBeTruthy()
+      const nav = screen.getByRole('navigation', { name: 'Main' })
+      expect(within(nav).queryByRole('button', { name: 'People' })).toBeNull()
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
+  it('waits for the server before it shows a view of the portal', () => {
+    window.history.replaceState(null, '', '/people')
+    try {
+      render(
+        <App
+          source={memorySource(REPORTS)}
+          portal={fakePortal({ overview: () => new Promise(() => {}) })}
+        />
+      )
+      expect(screen.getByRole('status').textContent).toBe(
+        'Reading the console…'
+      )
+      expect(
+        screen.queryByText(/This page belongs to the hosted portal\./)
+      ).toBeNull()
+      const nav = screen.getByRole('navigation', { name: 'Main' })
+      for (const label of ['Account', 'People', 'Integrations', 'AI credits']) {
+        expect(within(nav).queryByRole('button', { name: label })).toBeNull()
+      }
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
   })
 
   it('says that a view of the portal belongs to the hosted portal', async () => {
