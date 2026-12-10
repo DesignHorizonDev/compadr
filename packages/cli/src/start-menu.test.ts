@@ -49,12 +49,15 @@ function menu(lines: string[], options: MainOptions = {}) {
 }
 
 const QUIT = String(MENU_CHOICES.length + 1)
+/** The last choice of the menu of a folder that holds records. */
+const QUIT_WITH_RECORDS = String(menuChoices(true).length + 1)
 
 describe('the choices of the menu', () => {
   it('lists the commands in the order of the work', () => {
     expect(MENU_CHOICES.map(commandOf)).toEqual([
       'compadr next .',
       'compadr console .',
+      'compadr inventory .',
       'compadr init .',
       'compadr check .',
       'compadr mcp .',
@@ -62,8 +65,15 @@ describe('the choices of the menu', () => {
     ])
   })
 
-  it('offers the coverage as the third choice when the folder holds records', () => {
-    expect(menuChoices(true).map(commandOf)[2]).toBe('compadr coverage .')
+  it('offers the coverage instead of the inventory and the first record when the folder holds records', () => {
+    expect(menuChoices(true).map(commandOf)).toEqual([
+      'compadr next .',
+      'compadr console .',
+      'compadr coverage .',
+      'compadr check .',
+      'compadr mcp .',
+      'compadr portal --about',
+    ])
     expect(
       menuChoices(true)
         .filter(c => c.explainsOnly)
@@ -77,7 +87,7 @@ describe('the choices of the menu', () => {
     })
     expect(readChoice(QUIT)).toBe('quit')
     expect(readChoice('q')).toBe('quit')
-    for (const answer of ['', '0', '8', '1.5', 'next', '-1']) {
+    for (const answer of ['', '0', '9', '1.5', 'next', '-1']) {
       expect(readChoice(answer)).toBeNull()
     }
   })
@@ -120,6 +130,13 @@ describe('compadr without a command, without a terminal', () => {
 })
 
 describe('compadr without a command, on a terminal', () => {
+  const QUIT = QUIT_WITH_RECORDS
+  inRepository({
+    'docs/adr/0001-queue.md':
+      '# 1. Keep the jobs in a queue\n\n## Status\n\nAccepted\n',
+    'src/jobs/queue.ts': 'export const queue = []\n',
+  })
+
   it('quits with 0 on the last choice', async () => {
     const { code, out, err } = await menu([QUIT])
     expect(code).toBe(0)
@@ -227,13 +244,26 @@ describe('the menu in a folder without decision records', () => {
       'Next step: The repository has no decision record in docs/adr.'
     )
     expect(out).toContain(
-      '  3. Write the first decision record (compadr init .)'
+      '  3. List the documents that look like decisions (compadr inventory .)'
     )
+    expect(out).toContain(
+      '  4. Write the first decision record (compadr init .)'
+    )
+  })
+
+  it('runs compadr inventory . as typed', async () => {
+    const typedCommand = await run(['inventory', '.'], {})
+    const chosen = await menu(['3'])
+    expect(chosen.code).toBe(typedCommand.code)
+    expect(chosen.err).toEqual(typedCommand.err)
+    const at = chosen.out.indexOf('$ compadr inventory .')
+    expect(at).toBeGreaterThan(0)
+    expect(chosen.out.slice(at + 1)).toEqual(typedCommand.out)
   })
 
   it('runs compadr init . as typed, and leaves the repository as it was', async () => {
     const typedCommand = await run(['init', '.'], { today: () => '2026-12-10' })
-    const chosen = await menu(['3'], { today: () => '2026-12-10' })
+    const chosen = await menu(['4'], { today: () => '2026-12-10' })
     expect(typedCommand.code).toBe(0)
     expect(chosen.code).toBe(0)
     expect(chosen.err).toEqual(typedCommand.err)
@@ -247,7 +277,7 @@ describe('the menu in a folder without decision records', () => {
 
   it('explains how to connect an agent instead of starting the server', async () => {
     const request = '{"jsonrpc":"2.0","id":1,"method":"initialize"}'
-    const { code, out, err } = await menu(['5', request])
+    const { code, out, err } = await menu(['6', request])
     expect(code).toBe(0)
     expect(err).toEqual([])
     expect(out.some(line => line.startsWith('$ '))).toBe(false)
@@ -271,6 +301,7 @@ describe('the menu in a folder with decision records', () => {
       '  3. Show the zones of the code that the decisions reach (compadr coverage .)'
     )
     expect(chosen.out.join('\n')).not.toContain('compadr init .')
+    expect(chosen.out.join('\n')).not.toContain('compadr inventory .')
     expect(chosen.code).toBe(typedCommand.code)
     expect(chosen.err).toEqual(typedCommand.err)
     const at = chosen.out.indexOf('$ compadr coverage .')

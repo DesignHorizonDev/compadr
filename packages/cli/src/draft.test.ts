@@ -113,6 +113,27 @@ describe('compadr drafts', () => {
     )
     const report = JSON.parse(drift.out) as DriftReport
     expect(report.repository.name).toBe(fixture.path.split('/').at(-1))
+    // From a subfolder, the report still names the repository, and --name
+    // still wins.
+    const inside = await run(
+      inCache(['drift', join(fixture.path, 'src'), '--draft', 'review'])
+    )
+    expect((JSON.parse(inside.out) as DriftReport).repository.name).toBe(
+      basename(fixture.path)
+    )
+    const named = await run(
+      inCache([
+        'drift',
+        join(fixture.path, 'src'),
+        '--draft',
+        'review',
+        '--name',
+        'billing',
+      ])
+    )
+    expect((JSON.parse(named.out) as DriftReport).repository.name).toBe(
+      'billing'
+    )
     expect(
       report.signals.some(s => 'reference' in s && s.reference === reference)
     ).toBe(false)

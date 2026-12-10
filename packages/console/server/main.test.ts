@@ -8,7 +8,7 @@ import {
 } from 'node:fs'
 import { request, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { DriftReport } from '@compadr/format'
@@ -148,6 +148,23 @@ describe('compadr-console', () => {
     expect(asset.headers.get('cache-control')).toContain('immutable')
     expect((await fetch(`${url}/assets/missing.js`)).status).toBe(404)
     expect((await fetch(`${url}/api/reports/missing`)).status).toBe(404)
+  }, 20_000)
+
+  it('names a repository opened from a subfolder after the repository', async () => {
+    const { result } = await start([
+      join(fixture.path, 'src'),
+      '--cache-dir',
+      cacheDir,
+      '--no-github',
+    ])
+    if (typeof result === 'number') throw new Error(`exit ${result}`)
+    const list = (await fetch(`${base(result)}/api/reports`).then(r =>
+      r.json()
+    )) as ReportList
+    const [id] = repositoryIds([fixture.path])
+    expect(list.reports.map(r => [r.id, r.repository.name])).toEqual([
+      [id, basename(fixture.path)],
+    ])
   }, 20_000)
 
   it('serves the findings of --findings-dir, and 404 without it', async () => {

@@ -18,6 +18,10 @@ export interface MenuChoice {
   explainsOnly?: boolean
 }
 
+const INVENTORY: MenuChoice = {
+  label: 'List the documents that look like decisions',
+  argv: ['inventory', '.'],
+}
 const INIT: MenuChoice = {
   label: 'Write the first decision record',
   argv: ['init', '.'],
@@ -29,13 +33,13 @@ const COVERAGE: MenuChoice = {
 
 /**
  * The choices of the menu. When the folder holds decision records, the
- * third choice shows the coverage instead of writing a first record.
+ * coverage replaces the inventory and the first record.
  */
 export function menuChoices(hasRecords = false): readonly MenuChoice[] {
   return [
     { label: 'Show the next steps of this folder', argv: ['next', '.'] },
     { label: 'Open the console on this folder', argv: ['console', '.'] },
-    hasRecords ? COVERAGE : INIT,
+    ...(hasRecords ? [COVERAGE] : [INVENTORY, INIT]),
     { label: 'Run the check of the CI', argv: ['check', '.'] },
     {
       label: 'Connect a coding agent to the decisions',

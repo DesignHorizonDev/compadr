@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { main } from './main.ts'
@@ -63,6 +63,14 @@ describe('a command on a folder inside the repository', () => {
     ])
     expect(code).toBe(0)
     expect(out.join('\n')).toContain('ADR-0001  Billing')
+  })
+
+  it('names the repository, not the subfolder, in the plan of features', async () => {
+    const { code, out } = await run(['features', subfolder])
+    expect(code).toBe(0)
+    expect(out[0]).toMatch(
+      new RegExp(`^# Features of ${basename(fixture.path)} at [0-9a-f]{8},`)
+    )
   })
 
   it('checks the records of the root', async () => {
