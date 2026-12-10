@@ -3,12 +3,8 @@
 // their instructions. Each depends on the report only, so `compadr check` can
 // tell whether a committed copy is still up to date.
 import { posix } from 'node:path'
-import {
-  isInForce,
-  parseDatedFileName,
-  type Decision,
-  type DriftReport,
-} from '@compadr/format'
+import { isInForce, type Decision, type DriftReport } from '@compadr/format'
+import { decisionLabels } from './decisions-folder.ts'
 
 export type RecordLanguage = 'en' | 'fr'
 
@@ -61,12 +57,14 @@ export const AGENTS_FILES = ['AGENTS.md', 'CLAUDE.md'] as const
 const pad = (n: number) => String(n).padStart(4, '0')
 
 /**
- * How the generated files name a decision: its number on four digits, or the
- * date of a record named by its date, whose number is a rank.
+ * How the generated files name the decisions of a report: the number on four
+ * digits, or the date of a record named by its date, whose number is a rank.
+ * Two records of one day add the rest of their names.
  */
-const tag = (d: { number: number; name?: string }) =>
-  (d.name === undefined ? null : parseDatedFileName(`${d.name}.md`)?.date) ??
-  pad(d.number)
+const tags = (report: DriftReport) => {
+  const label = decisionLabels(report.decisions, pad)
+  return (d: { number: number }) => label(d.number)
+}
 
 // A French title has an accented letter or a common French word.
 const FRENCH =
@@ -194,6 +192,7 @@ function groups(
 
 /** Content of `INDEX.md` in the ADR folder. */
 export function renderIndex(report: DriftReport): string {
+  const tag = tags(report)
   const words = WORDS[recordLanguage(report)]
   const adrDir = report.repository.adrDir
   const lines = [INDEX_MARKER, '', `# ${words.title}`, '', words.intro(adrDir)]
@@ -228,6 +227,7 @@ export function renderIndex(report: DriftReport): string {
  * links, not with each commit.
  */
 export function renderMemoryCard(report: DriftReport): string {
+  const tag = tags(report)
   const words = WORDS[recordLanguage(report)]
   const adrDir = report.repository.adrDir
   const inForce = report.decisions.filter(d => d.status === 'accepted')
@@ -300,6 +300,7 @@ export function renderMemoryCard(report: DriftReport): string {
 
 /** The excerpt for AGENTS.md or CLAUDE.md, markers included. */
 export function renderAgentsExcerpt(report: DriftReport): string {
+  const tag = tags(report)
   const words = WORDS[recordLanguage(report)]
   const byNumber = new Map(report.decisions.map(d => [d.number, d]))
   const lines = [

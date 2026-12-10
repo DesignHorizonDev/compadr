@@ -1,6 +1,10 @@
 // `compadr draft`: lists, shows, publishes and discards the local drafts of a
 // repository. The correction commands fill a draft with `--draft <name>`.
-import { createDriftReport, type LocateWasm } from '@compadr/engine'
+import {
+  createDriftReport,
+  decisionLabels,
+  type LocateWasm,
+} from '@compadr/engine'
 import type { DriftReport, Signal } from '@compadr/format'
 import { DraftError, type Draft, type DraftStore } from './draft.ts'
 
@@ -27,11 +31,11 @@ async function required(store: DraftStore, name: string): Promise<Draft> {
 }
 
 /** What a signal points at, as one line. */
-function signalLine(signal: Signal): string {
+function signalLine(signal: Signal, label: (number: number) => string): string {
   const target =
     'reference' in signal && typeof signal.reference === 'string'
       ? signal.reference
-      : `ADR-${String(signal.decision).padStart(4, '0')}`
+      : label(signal.decision)
   return `${signal.type} ${target}`
 }
 
@@ -100,8 +104,11 @@ export async function showDraft(
   output.out(
     `Signals: ${before.signals.length} at the start, ${after.signals.length} in the draft`
   )
-  for (const signal of resolved) output.out(`- ${signalLine(signal)}`)
-  for (const signal of added) output.out(`+ ${signalLine(signal)}`)
+  const numbered = (n: number) => `ADR-${String(n).padStart(4, '0')}`
+  const was = decisionLabels(before.decisions, numbered)
+  const is = decisionLabels(after.decisions, numbered)
+  for (const signal of resolved) output.out(`- ${signalLine(signal, was)}`)
+  for (const signal of added) output.out(`+ ${signalLine(signal, is)}`)
   return 0
 }
 

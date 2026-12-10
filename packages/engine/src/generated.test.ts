@@ -260,3 +260,46 @@ describe('renderMemoryCard', () => {
     ])
   })
 })
+
+describe('the records named by their date', () => {
+  const dated = (number: number, name: string, title: string): Decision => ({
+    ...decision(number, title),
+    file: `docs/adr/${name}.md`,
+    name,
+  })
+  const days = report(
+    [
+      dated(1, '20201016-use-log4brains', 'Use Log4brains'),
+      dated(2, '20201016-use-the-slug-as-id', 'Use the slug as id'),
+      dated(3, '20201020-use-markdown', 'Use Markdown'),
+    ],
+    [
+      {
+        id: 'records',
+        label: 'Records',
+        main: 3,
+        source: 'declared',
+        decisions: [1, 2, 3],
+      },
+    ]
+  )
+
+  it('labels them by their date, with the rest of the name on a shared day', () => {
+    const index = renderIndex(days)
+    expect(index).toContain(
+      '- [2020-10-16 use-log4brains](20201016-use-log4brains.md) Use Log4brains'
+    )
+    expect(index).toContain(
+      '- [2020-10-16 use-the-slug-as-id](20201016-use-the-slug-as-id.md) Use the slug as id'
+    )
+    expect(index).toContain('- [2020-10-20](20201020-use-markdown.md)')
+    const card = renderMemoryCard(days)
+    expect(card).toContain(
+      '2020-10-16 use-log4brains, 2020-10-16 use-the-slug-as-id'
+    )
+    expect(card).toContain('2020-10-20 Use Markdown')
+    expect(renderAgentsExcerpt(days)).toContain(
+      '- Records: 2020-10-20 Use Markdown'
+    )
+  })
+})

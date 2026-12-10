@@ -267,7 +267,9 @@ export function draftDecision(
     content = applyRuleEdit(content, rule)
   }
   notes.push(
-    `The number ${pad(number)} follows the last record of ${report.repository.ref}: a pull request still open may use it.`,
+    name === undefined
+      ? `The number ${pad(number)} follows the last record of ${report.repository.ref}: a pull request still open may use it.`
+      : `The record ${name} takes the date of the day, after the last record of ${report.repository.ref}: a pull request still open may use the same name.`,
     'An agent proposes a decision; a person accepts it, by merging the pull request.'
   )
   return {
