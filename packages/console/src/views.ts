@@ -1,8 +1,21 @@
 // The views of the console. Each entry gives what the sidebar, the address
 // and the title of a view need. A new view adds its entry to VIEWS.
 
-/** The groups of the sidebar, in their order. */
-export const VIEW_GROUPS = ['Decisions', 'Code', 'Settings'] as const
+/**
+ * The groups of the sidebar, in their order. They follow the work on a
+ * repository: start from the overview, understand the decisions, fix where
+ * the code departs from them, then publish the draft.
+ */
+export const VIEW_GROUPS = [
+  'Start',
+  'Understand',
+  'Fix',
+  'Publish',
+  'Settings',
+] as const
+
+/** The groups whose title stays out of sight: their entry speaks for itself. */
+export const UNTITLED_GROUPS: readonly ViewGroup[] = ['Start']
 
 export type ViewGroup = (typeof VIEW_GROUPS)[number]
 
@@ -37,16 +50,21 @@ export interface ViewEntry {
 }
 
 export const VIEWS = [
-  { id: 'overview', label: 'Overview', group: 'Decisions' },
-  { id: 'feature-map', label: 'Feature map', group: 'Decisions' },
-  { id: 'decisions', label: 'Decisions', group: 'Decisions', item: 'decision' },
-  { id: 'documents', label: 'Documents', group: 'Decisions' },
-  { id: 'reviews', label: 'Reviews', group: 'Decisions' },
-  { id: 'draft', label: 'Draft changes', group: 'Decisions' },
-  { id: 'drift', label: 'Drift', group: 'Code' },
-  { id: 'links-to-repair', label: 'Links to repair', group: 'Code' },
-  { id: 'files', label: 'Files', group: 'Code' },
-  { id: 'coverage', label: 'Coverage', group: 'Code' },
+  { id: 'overview', label: 'Overview', group: 'Start' },
+  {
+    id: 'decisions',
+    label: 'Decisions',
+    group: 'Understand',
+    item: 'decision',
+  },
+  { id: 'feature-map', label: 'Feature map', group: 'Understand' },
+  { id: 'documents', label: 'Documents', group: 'Understand' },
+  { id: 'files', label: 'Files', group: 'Understand' },
+  { id: 'coverage', label: 'Coverage', group: 'Understand' },
+  { id: 'drift', label: 'Drift', group: 'Fix' },
+  { id: 'links-to-repair', label: 'Links to repair', group: 'Fix' },
+  { id: 'reviews', label: 'Reviews', group: 'Fix' },
+  { id: 'draft', label: 'Draft changes', group: 'Publish' },
   { id: 'account', label: 'Account', group: 'Settings', portal: true },
   { id: 'people', label: 'People', group: 'Settings', portal: true },
   {
@@ -71,10 +89,12 @@ export const VIEWS = [
   },
 ] as const satisfies readonly ViewEntry[]
 
-/** A link of the sidebar to a page outside the console, such as a guide. */
+/**
+ * A link to a page outside the console, such as a guide. The links sit at the
+ * bottom of the sidebar, above the account or the local console.
+ */
 export interface NavLink {
   label: string
-  group: ViewGroup
   href: string
 }
 
@@ -82,9 +102,9 @@ export interface NavLink {
 export const MCP_GUIDE =
   'https://github.com/DesignHorizonDev/compadr/blob/main/docs/reference.md#mcp-server-for-coding-agents'
 
-/** The links of the sidebar, after the views of their group. */
+/** The links at the bottom of the sidebar. */
 export const NAV_LINKS: readonly NavLink[] = [
-  { label: 'MCP & agents', group: 'Settings', href: MCP_GUIDE },
+  { label: 'MCP & agents', href: MCP_GUIDE },
 ]
 
 export type ViewId = (typeof VIEWS)[number]['id']

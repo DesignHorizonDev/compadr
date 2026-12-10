@@ -134,6 +134,44 @@ body {
   background: var(--compadr-selected);
 }
 
+/* A view of the sidebar puts its count at the end of its line. */
+button.nav-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nav-count {
+  min-width: 20px;
+  padding: 0 7px;
+  font-family: var(--compadr-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  color: var(--compadr-text-muted);
+  background: var(--compadr-surface-subtle);
+  border-radius: 999px;
+}
+
+.nav-count-broken {
+  color: var(--compadr-state-broken-text);
+  background: var(--compadr-state-broken-bg);
+}
+
+/* The links to pages outside the console sit at the bottom of the sidebar,
+   above the account or the local console. */
+.sidebar-links {
+  margin: auto 0 8px;
+  padding: 12px 0 0;
+  list-style: none;
+}
+
+.sidebar-links + .sidebar-account {
+  margin-top: 0;
+}
+
 .main {
   display: flex;
   flex-direction: column;
