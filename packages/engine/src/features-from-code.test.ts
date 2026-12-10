@@ -164,6 +164,20 @@ describe('proposeFeaturesFromCode', () => {
     ])
   })
 
+  it('keeps in a zone its subfolders that no proposal holds', () => {
+    const features = proposeFeaturesFromCode(
+      [
+        ...Array.from({ length: 6 }, (_, i) => `vfs/fs-${i}.go`),
+        ...Array.from({ length: 3 }, (_, i) => `vfs/errorfs/err-${i}.go`),
+        ...Array.from({ length: 2 }, (_, i) => `vfs/vfstest/test-${i}.go`),
+      ],
+      []
+    )
+    expect(features.map(f => [f.id, f.paths, f.basis?.files])).toEqual([
+      ['vfs', ['vfs/**'], 11],
+    ])
+  })
+
   it('labels a Go module by its last part, without its major version', () => {
     const features = proposeFeaturesFromCode(
       sources('', 0).concat(
