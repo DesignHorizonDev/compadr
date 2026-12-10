@@ -5,6 +5,7 @@ import { UnservedNote } from './UnservedNote.tsx'
 import type { NextStepList } from '@compadr/format'
 import { Introduction } from './Introduction.tsx'
 import { DriftByDecision } from './DriftByDecision.tsx'
+import { CitedWithoutRecord, withoutRecords } from './CitedWithoutRecord.tsx'
 import {
   proposedInDraft,
   type DraftAcceptance,
@@ -110,6 +111,11 @@ export function OverviewView({
     }
   }, [portal, overview])
 
+  // A repository without a record has no decision to drift: the numbers
+  // that its code cites get their own card.
+  const empty = withoutRecords(overview.repositories)
+  const recorded = overview.repositories.filter(r => !empty.has(r.reportId))
+
   return (
     <div className="overview">
       <LicenseNote portal={portal} />
@@ -163,11 +169,19 @@ export function OverviewView({
           The drift cannot be loaded: {queue.message}
         </p>
       ) : (
-        <DriftByDecision
-          rows={queue.value}
-          repositories={overview.repositories}
-          onOpenDecision={onOpenDecision}
-        />
+        <>
+          <CitedWithoutRecord
+            rows={queue.value}
+            repositories={overview.repositories}
+          />
+          {recorded.length > 0 && (
+            <DriftByDecision
+              rows={queue.value.filter(row => !empty.has(row.reportId))}
+              repositories={recorded}
+              onOpenDecision={onOpenDecision}
+            />
+          )}
+        </>
       )}
     </div>
   )

@@ -245,6 +245,45 @@ describe('OverviewView drift by decision', () => {
       .getAllByRole('button', { expanded: false })
       .map(button => button.textContent)
 
+  it('replaces the drift of a repository without a record by its cited numbers', async () => {
+    const empty: PortalOverview = {
+      ...OVERVIEW,
+      repositories: [
+        {
+          ...OVERVIEW.repositories[0]!,
+          decisions: { total: 0, inForce: 0, proposed: 0 },
+        },
+      ],
+      problems: [],
+    }
+    renderView(
+      fakePortal({
+        overview: () => Promise.resolve(empty),
+        queue: () =>
+          Promise.resolve({
+            rows: [
+              row({
+                title: 'Code cites an unknown decision',
+                decision: 5,
+                decisionTitle: null,
+                target: 'src/a.ts:4',
+              }),
+            ],
+          }),
+      }),
+      empty
+    )
+    const card = await screen.findByRole('region', {
+      name: /^Decision numbers cited without a record/,
+    })
+    expect(within(card).getByRole('listitem').textContent).toBe(
+      'ADR-0005 in 1 code file1 citation'
+    )
+    expect(
+      screen.queryByRole('region', { name: 'Drift by decision' })
+    ).toBeNull()
+  })
+
   it('gives one line per decision, the most signals first, with the oldest citation', async () => {
     renderDrift()
     await screen.findByRole('region', { name: 'Drift by decision' })
