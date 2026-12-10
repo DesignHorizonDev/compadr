@@ -216,3 +216,78 @@ describe('the page of a declared feature', () => {
     )
   })
 })
+
+describe('the page of a proposed feature', () => {
+  it('explains the grouping of a package, and offers a first record', async () => {
+    const user = userEvent.setup()
+    const report = makeReport({}, { decisions: [], features: [PROPOSAL] })
+    const handlers = view(report, { id: 'billing', proposed: true })
+    // The pill of the header, and the description of the paths.
+    expect(screen.getAllByText('Proposed')).toHaveLength(2)
+    expect(screen.getByText('No decision yet')).toBeTruthy()
+    expect(
+      screen.getByText(/Proposed by a script from the packages/).textContent
+    ).toBe(
+      'Automatic Proposed by a script from the packages and the zones of the code.'
+    )
+    const grouping = within(
+      screen.getByRole('region', { name: 'Why this grouping' })
+    )
+    expect(grouping.getByText(/holds 23 files of code/)).toBeTruthy()
+    expect(
+      within(screen.getByRole('region', { name: 'Paths' })).getByText(
+        '23 files'
+      )
+    ).toBeTruthy()
+    const facts = within(screen.getByRole('region', { name: 'Facts' }))
+    expect(facts.getByText('/features/proposed/billing')).toBeTruthy()
+    expect(facts.getByText('Package')).toBeTruthy()
+    expect(facts.getByText(/no decision record/)).toBeTruthy()
+    await user.click(
+      screen.getByRole('button', { name: 'Write a first record' })
+    )
+    expect(handlers.onFirstRecord).toHaveBeenCalled()
+  })
+
+  it('names the root of the repository, which has no folder of its own', () => {
+    const root: Feature = {
+      ...PROPOSAL,
+      id: 'pebble',
+      label: 'pebble',
+      paths: ['*'],
+      basis: {
+        kind: 'package',
+        path: '.',
+        name: 'github.com/acme/pebble',
+        files: 107,
+      },
+    }
+    view(makeReport({}, { decisions: [], features: [root] }), {
+      id: 'pebble',
+      proposed: true,
+    })
+    const grouping = within(
+      screen.getByRole('region', { name: 'Why this grouping' })
+    )
+    expect(grouping.getByText(/holds 107 files of code/).textContent).toBe(
+      'The root of the repository (name github.com/acme/pebble) holds 107 files of code.'
+    )
+  })
+
+  it('names the root of a repository without a manifest name', () => {
+    const root: Feature = {
+      ...PROPOSAL,
+      id: 'atlas',
+      label: 'atlas',
+      paths: ['*'],
+      basis: { kind: 'package', path: '.', files: 12 },
+    }
+    view(makeReport({}, { decisions: [], features: [root] }), {
+      id: 'atlas',
+      proposed: true,
+    })
+    expect(
+      screen.getByText(/Compadr proposes the feature atlas/).textContent
+    ).toBe('Compadr proposes the feature atlas from the root of the repository')
+  })
+})
