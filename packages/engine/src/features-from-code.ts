@@ -168,8 +168,17 @@ export function proposeFeaturesFromCode(
         files: count,
       },
       paths: coverOf(pkg.dir, ownedBy(pkg.dir), sources),
-      id: root ? featureId(lastPart(pkg.name ?? 'root')) : folderId(pkg.dir),
-      label: pkg.name ?? (root ? 'Root of the repository' : pkg.dir),
+      id: root
+        ? featureId(
+            pkg.name === null ? 'root' : lastPart(displayName(pkg.name))
+          )
+        : folderId(pkg.dir),
+      label:
+        pkg.name === null
+          ? root
+            ? 'Root of the repository'
+            : pkg.dir
+          : displayName(pkg.name),
     })
   }
   const zoneFiles = new Map<string, Set<string>>()
@@ -177,6 +186,17 @@ export function proposeFeaturesFromCode(
     const root = zoneRoot(file)
     if (root === ROOT) continue
     zoneFiles.set(root, (zoneFiles.get(root) ?? new Set()).add(file))
+  }
+  // A zone too small to be proposed joins the nearest zone above it, so
+  // that its files keep a proposal when its parent folder has one.
+  const deepestFirst = [...zoneFiles.keys()].sort((a, b) => depth(b) - depth(a))
+  for (const path of deepestFirst) {
+    const members = zoneFiles.get(path)!
+    if (members.size >= MIN_ZONE_FILES) continue
+    const parent = ancestorIn(path, zoneFiles)
+    if (parent === null) continue
+    for (const file of members) zoneFiles.get(parent)!.add(file)
+    zoneFiles.delete(path)
   }
   for (const [path, members] of zoneFiles) {
     const count = members.size
@@ -244,6 +264,31 @@ function coverOf(
 
 function inFolder(dir: string, file: string): boolean {
   return file.startsWith(`${dir}/`)
+}
+
+/** The nearest folder above `path` that is a key of `zones`, if any. */
+function ancestorIn(
+  path: string,
+  zones: ReadonlyMap<string, unknown>
+): string | null {
+  for (let i = path.lastIndexOf('/'); i > 0; i = path.lastIndexOf('/', i - 1)) {
+    if (zones.has(path.slice(0, i))) return path.slice(0, i)
+  }
+  return null
+}
+
+/**
+ * The label of a named package: the name of a `package.json`, or the last
+ * part of a Go module (`github.com/acme/pebble` → `pebble`), without its
+ * major version (`github.com/acme/pebble/v2` → `pebble`).
+ */
+function displayName(name: string): string {
+  if (name.startsWith('@') || !name.includes('/')) return name
+  const parts = name.split('/')
+  const last = parts[parts.length - 1]!
+  return /^v\d+$/.test(last) && parts.length > 1
+    ? parts[parts.length - 2]!
+    : last
 }
 
 function depth(dir: string): number {

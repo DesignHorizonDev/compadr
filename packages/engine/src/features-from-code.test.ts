@@ -127,6 +127,8 @@ describe('proposeFeaturesFromCode', () => {
       ...Array.from({ length: 6 }, (_, i) => `sstable/table-${i}.go`),
       ...Array.from({ length: 7 }, (_, i) => `sstable/block/block-${i}.go`),
       ...Array.from({ length: 3 }, (_, i) => `internal/devtools/tool-${i}.go`),
+      ...Array.from({ length: 5 }, (_, i) => `vfs/fs-${i}.go`),
+      ...Array.from({ length: 2 }, (_, i) => `vfs/errorfs/err-${i}.go`),
     ]
     const features = proposeFeaturesFromCode(files, [
       { dir: '.', name: 'github.com/acme/pebble' },
@@ -134,8 +136,10 @@ describe('proposeFeaturesFromCode', () => {
     ])
     expect(features.map(f => [f.id, f.label, f.paths, f.basis?.files])).toEqual(
       [
-        ['pebble', 'github.com/acme/pebble', ['*'], 40],
+        ['pebble', 'pebble', ['*'], 40],
         ['sstable-block', 'sstable/block', ['sstable/block/**'], 7],
+        // A subfolder too small for a proposal stays in its parent.
+        ['vfs', 'vfs', ['vfs/**'], 7],
         ['sstable', 'sstable', ['sstable/*'], 6],
         ['internal-devtools', 'internal/devtools', ['internal/devtools/**'], 3],
       ]
@@ -157,6 +161,18 @@ describe('proposeFeaturesFromCode', () => {
     expect(features.map(f => [f.id, f.paths])).toEqual([
       ['billing', ['packages/billing/**']],
       ['tax', ['packages/tax/**']],
+    ])
+  })
+
+  it('labels a Go module by its last part, without its major version', () => {
+    const features = proposeFeaturesFromCode(
+      sources('', 0).concat(
+        Array.from({ length: 5 }, (_, i) => `main-${i}.go`)
+      ),
+      [{ dir: '.', name: 'github.com/acme/pebble/v2' }]
+    )
+    expect(features.map(f => [f.id, f.label, f.basis?.name])).toEqual([
+      ['pebble', 'pebble', 'github.com/acme/pebble/v2'],
     ])
   })
 
