@@ -26,7 +26,11 @@ import {
   type DataColumn,
 } from '../ui/index.ts'
 import { featurePlaceOf, openedFeature } from './feature-page.ts'
-import { FeaturePage, type FeaturePageProps } from './FeaturePage.tsx'
+import {
+  FeaturePage,
+  useDeclaredInDraft,
+  type FeaturePageProps,
+} from './FeaturePage.tsx'
 import './features.css'
 
 const STATE_LABELS: Record<DecisionState, string> = {
@@ -89,6 +93,7 @@ export function FeaturesView({
       <FeatureMapView
         report={report}
         onOpen={feature => onOpen(featurePlaceOf(feature))}
+        draftReports={draftReports}
       />
     </>
   )
@@ -98,6 +103,8 @@ export function FeaturesView({
 interface FeatureRow {
   card: FeatureCard
   proposed: boolean
+  /** A proposal that the draft already declares. */
+  inDraft: boolean
   /** A proposal from the code, which the draft can declare as it stands. */
   declarable: boolean
   worst: DecisionState | null
@@ -125,15 +132,22 @@ function pathsText(feature: Feature): string {
     : `${files.cited} of ${count(total, 'file')} cited`
 }
 
-function featureRows(cards: FeatureCard[]): FeatureRow[] {
-  const rows = cards.map(card => ({
-    card,
-    proposed: card.feature.source === 'proposed',
-    declarable:
-      card.feature.source === 'proposed' && card.feature.basis !== undefined,
-    worst: STATE_ORDER.find(state => card.states.includes(state)) ?? null,
-    paths: pathsText(card.feature),
-  }))
+function featureRows(
+  cards: FeatureCard[],
+  inDraft: (id: string) => boolean
+): FeatureRow[] {
+  const rows = cards.map(card => {
+    const proposed = card.feature.source === 'proposed'
+    const drafted = proposed && inDraft(card.feature.id)
+    return {
+      card,
+      proposed,
+      inDraft: drafted,
+      declarable: proposed && !drafted && card.feature.basis !== undefined,
+      worst: STATE_ORDER.find(state => card.states.includes(state)) ?? null,
+      paths: pathsText(card.feature),
+    }
+  })
   // The declared features come first; the proposals keep their order.
   return [...rows.filter(r => !r.proposed), ...rows.filter(r => r.proposed)]
 }
@@ -148,13 +162,28 @@ type MapChip = 'all' | 'declared' | 'proposed'
 function FeatureMapView({
   report,
   onOpen,
+  draftReports,
 }: {
   report: DriftReport
   onOpen: (feature: Feature) => void
+  draftReports?: FeaturePageProps['draftReports']
 }) {
   const map = useMemo(() => featureMap(report), [report])
   const label = useMemo(() => decisionLabelIn(report.decisions), [report])
-  const rows = useMemo(() => featureRows(map.cards), [map])
+  // The proposals that the draft declares, as its report says, and those
+  // that this page declared since.
+  const inDraft = useDeclaredInDraft(draftReports)
+  const [declaredHere, setDeclaredHere] = useState<ReadonlySet<string>>(
+    new Set()
+  )
+  const rows = useMemo(
+    () =>
+      featureRows(
+        map.cards,
+        id => inDraft?.has(id) === true || declaredHere.has(id)
+      ),
+    [map, inDraft, declaredHere]
+  )
   const { actions, feature: declare } = useDraft()
   const canDeclare = actions.has('features')
   const [chip, setChip] = useState<MapChip>('all')
@@ -208,7 +237,9 @@ function FeatureMapView({
         header: 'Source',
         value: row => (row.proposed ? 'Proposed' : 'Declared'),
         cell: row =>
-          row.proposed ? (
+          row.inDraft ? (
+            <span className="ui-tag">In the draft</span>
+          ) : row.proposed ? (
             <span className="ui-tag">Proposed</span>
           ) : (
             <span className="badge badge-in-sync">Declared</span>
@@ -239,19 +270,35 @@ function FeatureMapView({
     [label, onOpen]
   )
 
-  /** One commit per feature, in the order of the map. */
+  /**
+   * One commit per feature, in the order of the map. After a refusal, the
+   * features already declared leave the selection, and the error says how
+   * many were declared and which one the draft refused.
+   */
   async function declareAll(ids: string[]): Promise<DraftState> {
     const chosen = new Set(ids)
+    const features = proposals
+      .map(row => row.card.feature)
+      .filter(feature => chosen.has(rowKey(feature)))
     let state: DraftState | undefined
-    for (const { card } of proposals) {
-      if (!chosen.has(rowKey(card.feature))) continue
-      state = await declare({
-        feature: card.feature.id,
-        label: card.feature.label,
-        description: card.feature.description ?? '',
-        paths: card.feature.paths ?? [],
-        main: null,
-      })
+    let done = 0
+    for (const feature of features) {
+      try {
+        state = await declare({
+          feature: feature.id,
+          label: feature.label,
+          description: feature.description ?? '',
+          paths: feature.paths ?? [],
+          main: null,
+        })
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error)
+        throw new Error(
+          `${done} of ${count(features.length, 'feature')} declared; ${feature.label}: ${reason}`
+        )
+      }
+      done++
+      setDeclaredHere(previous => new Set([...previous, feature.id]))
     }
     return state!
   }
@@ -316,23 +363,35 @@ function FeatureMapView({
             query={query}
             onQuery={setQuery}
             before={
-              proposals.length > 0 &&
-              declaredCount > 0 && (
-                <FilterChips
-                  label="Source"
-                  value={chip}
-                  onChange={setChip}
-                  chips={[
-                    { id: 'all', label: 'All', count: rows.length },
-                    { id: 'declared', label: 'Declared', count: declaredCount },
-                    {
-                      id: 'proposed',
-                      label: 'Proposed',
-                      count: proposals.length,
-                    },
-                  ]}
-                />
-              )
+              <>
+                {proposals.length > 0 && declaredCount > 0 && (
+                  <FilterChips
+                    label="Source"
+                    value={chip}
+                    onChange={setChip}
+                    chips={[
+                      { id: 'all', label: 'All', count: rows.length },
+                      {
+                        id: 'declared',
+                        label: 'Declared',
+                        count: declaredCount,
+                      },
+                      {
+                        id: 'proposed',
+                        label: 'Proposed',
+                        count: proposals.length,
+                      },
+                    ]}
+                  />
+                )}
+                {declared !== undefined && (
+                  <p className="hint" role="status">
+                    Declared {count(declared.n, 'feature')} in the draft{' '}
+                    {declared.state.name}, which now holds{' '}
+                    {count(declared.state.commits.length, 'commit')}.
+                  </p>
+                )}
+              </>
             }
             canSelect={row => canDeclare && row.declarable}
             selectionActions={
@@ -362,13 +421,6 @@ function FeatureMapView({
             }
           />
         </Card>
-      )}
-      {declared !== undefined && (
-        <p className="content-note" role="status">
-          Declared {count(declared.n, 'feature')} in the draft{' '}
-          {declared.state.name}, which now holds{' '}
-          {count(declared.state.commits.length, 'commit')}.
-        </p>
       )}
       {map.unassigned.length > 0 && (
         <p className="content-note unassigned">

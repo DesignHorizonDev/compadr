@@ -123,7 +123,12 @@ describe('FeaturesView', () => {
         })),
       }
     )
-    const declare = vi.fn(() => Promise.resolve(draft))
+    // The draft refuses the third declaration once.
+    const declare = vi.fn((request: { feature: string }) =>
+      request.feature === 'zone-3' && declare.mock.calls.length === 3
+        ? Promise.reject(new Error('the report has no feature zone-3'))
+        : Promise.resolve(draft)
+    )
     render(
       <DraftContext.Provider
         value={
@@ -144,13 +149,14 @@ describe('FeaturesView', () => {
     ).toBeTruthy()
     const table = screen.getByRole('table', { name: 'Features' })
     expect(within(table).queryByText('zone/11')).toBeNull()
+    await user.click(screen.getByRole('checkbox', { name: 'Select zone/3' }))
     await user.click(screen.getByRole('checkbox', { name: 'Select zone/2' }))
     await user.click(screen.getByRole('checkbox', { name: 'Select zone/1' }))
     await user.click(
-      screen.getByRole('button', { name: 'Declare 2 in the draft' })
+      screen.getByRole('button', { name: 'Declare 3 in the draft' })
     )
     // In the order of the map, each with its paths.
-    expect(declare.mock.calls).toEqual([
+    expect(declare.mock.calls.slice(0, 2)).toEqual([
       [
         {
           feature: 'zone-1',
@@ -170,9 +176,23 @@ describe('FeaturesView', () => {
         },
       ],
     ])
-    expect(screen.getByRole('status').textContent).toBe(
-      'Declared 2 features in the draft console, which now holds 0 commits.'
+    // The declared ones leave the selection; the refused one stays.
+    expect(screen.getByRole('alert').textContent).toBe(
+      'The draft refused the change: 2 of 3 features declared; zone/3: the report has no feature zone-3'
     )
+    expect(within(table).getAllByText('In the draft')).toHaveLength(2)
+    expect(screen.queryByRole('checkbox', { name: 'Select zone/1' })).toBeNull()
+    await user.click(
+      screen.getByRole('button', { name: 'Declare 1 in the draft' })
+    )
+    expect(declare).toHaveBeenLastCalledWith(
+      expect.objectContaining({ feature: 'zone-3' })
+    )
+    // The confirmation comes above the table, with the selection.
+    const done = screen.getByText(/^Declared 1 feature in the draft console/)
+    expect(
+      done.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
     await user.click(screen.getByRole('button', { name: '2 more proposals' }))
     expect(within(table).getByText('zone/12')).toBeTruthy()
   })
