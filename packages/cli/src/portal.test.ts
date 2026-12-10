@@ -7,7 +7,9 @@ import {
   type ProgramLauncher,
 } from './console-command.ts'
 import { main, type MainOptions } from './main.ts'
+import { ABOUT } from '@compadr/engine/about'
 import {
+  aboutLines,
   canOpenBrowser,
   openerCommand,
   PORTAL_HINT,
@@ -42,6 +44,55 @@ function opener() {
     },
   }
 }
+
+describe('compadr portal --about', () => {
+  it('prints the two modes and the links, without a browser or a request', async () => {
+    const browser = opener()
+    const requests: string[] = []
+    const { code, out, err } = await run(['portal', '--about'], {
+      env: {},
+      platform: 'darwin',
+      interactive: () => true,
+      openUrl: browser.openUrl,
+      fetch: input => {
+        requests.push(input instanceof Request ? input.url : input.toString())
+        return Promise.reject(new Error('no request'))
+      },
+    })
+    expect(code).toBe(0)
+    expect(err).toEqual([])
+    expect(browser.opened).toEqual([])
+    expect(requests).toEqual([])
+    expect(out).toEqual(aboutLines(ABOUT))
+    expect(out[0]).toBe('Local and hosted')
+    for (const mode of ABOUT.modes) {
+      expect(out).toContain(`${mode.name}: ${mode.command}`)
+      expect(out).toContain(`  ${mode.summary}`)
+      for (const feature of mode.features)
+        expect(out).toContain(`  - ${feature}`)
+    }
+    for (const link of ABOUT.links) {
+      expect(out).toContain(`  ${link.label}: ${link.target}`)
+    }
+  })
+
+  it.each([['--trial'], ['--portal', 'acme']])(
+    'refuses --about with %s',
+    async (...flags) => {
+      const browser = opener()
+      const { code, err } = await run(['portal', '--about', ...flags], {
+        env: {},
+        interactive: () => true,
+        openUrl: browser.openUrl,
+      })
+      expect(code).toBe(2)
+      expect(err[0]).toBe(
+        'compadr portal: --about does not go with --trial or --portal'
+      )
+      expect(browser.opened).toEqual([])
+    }
+  )
+})
 
 describe('compadr portal', () => {
   it('prints the address of the portal and opens it in the browser', async () => {

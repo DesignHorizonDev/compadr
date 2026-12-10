@@ -250,11 +250,33 @@ The People view shows the rules of publication when a portal that serves the rou
 
 The section lists each repository with its approvals and where the number comes from, as the portal gives them. An administrator sets the number of a repository, or removes the setting. The console checks only that the number is a whole number of zero or more; the portal answers any other refusal, and the section shows its message.
 
+## Start menu
+
+`compadr` without a command shows a menu for the current folder when the standard input, output and error are a terminal. The menu lists these choices, in this order:
+
+| Choice | Command |
+|---|---|
+| 1. Show the next steps of this folder | `compadr next .` |
+| 2. Open the console on this folder | `compadr console .` |
+| 3. Write the first decision record | `compadr init .` |
+| 4. Run the check of the CI | `compadr check .` |
+| 5. Serve the decisions to a coding agent | `compadr mcp .` |
+| 6. Read what the hosted portal adds | `compadr portal --about` |
+| 7. Quit | |
+
+Before the choices, the menu prints the first step that `compadr next .` gives, when the current folder is a repository that Compadr reads. A person answers with a number, or with `q` to quit. The menu asks again after an answer that is not a choice, and quits when the input ends.
+
+After a choice, the command line prints the equivalent command after `$ `, then runs it as if a person had typed it. The chosen command keeps its own questions, its own exit code and its own read-only guarantee. The menu adds nothing to it and removes nothing from it.
+
+Without a terminal, or when the `CI` variable is set to a value other than empty, `0` or `false`, `compadr` asks nothing. It prints the same commands as static text, one per line, and exits with 0. `compadr --help` lists every command.
+
 ## Hosted portal
 
 The hosted portal shares the decisions of a repository with its team. It is a commercial product of the hosted service, and its code is not in this repository.
 
 `compadr portal` prints the address of a portal and opens it in the browser. When `compadr auth login` connected the command line to a portal, the command opens that portal: the default portal of the host, or the one that `--portal <slug>` names. Otherwise it opens the page that finds the portal of a team, `https://app.compadr.io/portal`, where a person signs in with GitHub. `compadr portal --trial` opens `https://app.compadr.io/` instead, which starts the 30-day trial of Pro.
+
+`compadr portal --about` prints what the local console does and what the hosted portal adds: the name, the command, the sentence and the facts of each mode, then the links. The console shows the same text on its page "Local and hosted". The option opens no browser and sends no request. It does not go with `--trial` or `--portal`.
 
 The command only prints the address when the standard output or error is not a terminal, when the `CI` variable is set to a value other than empty, `0` or `false`, over SSH, or on Linux without a display. It opens the browser with `open` on macOS, `explorer.exe` on Windows and `xdg-open` on Linux.
 

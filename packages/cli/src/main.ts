@@ -17,6 +17,7 @@ import {
   resolve,
   sep,
 } from 'node:path'
+import type { Readable } from 'node:stream'
 import { parseArgs } from 'node:util'
 import {
   ASSIST_KINDS,
@@ -64,6 +65,7 @@ import {
   runGit,
   type LocateWasm,
 } from '@compadr/engine'
+import { ABOUT } from '@compadr/engine/about'
 import { serveStdio } from '@compadr/mcp'
 import {
   AssistServiceError,
@@ -111,7 +113,9 @@ import {
 } from './features-command.ts'
 import { DraftError, DraftStore, type Draft } from './draft.ts'
 import {
+  aboutLines,
   canOpenBrowser,
+  isOn,
   openUrl,
   PORTAL_HINT,
   PORTAL_URL,
@@ -120,6 +124,7 @@ import {
   type UrlOpener,
 } from './portal-command.ts'
 import { authLogin, authLogout, authStatus } from './auth-command.ts'
+import { askChoice, commandOf, staticMenuLines } from './start-menu.ts'
 import {
   assistAccess,
   assistTargetOf,
@@ -194,6 +199,8 @@ export interface MainOptions {
   openUrl?: UrlOpener
   /** Whether the standard output and error are a terminal. Tests replace it. */
   interactive?: () => boolean
+  /** Standard input of the menu of `compadr` without a command. Tests replace it. */
+  stdin?: Readable & { isTTY?: boolean }
   /** Platform that decides how to open a browser. Tests replace it. */
   platform?: NodeJS.Platform
   /** Asks the npm registry for the latest version, for `compadr update`. Tests replace it. */
@@ -245,7 +252,8 @@ Commands:
   assist <kind> <repository>
                        Ask an assist service for a suggestion, and check it
   credits              Show the AI credits of the month, or set their cap
-  portal               Open the hosted portal of your team in the browser
+  portal               Open the hosted portal of your team in the browser,
+                       or show what it adds with --about
   auth <command>       Connect the command line to a hosted portal (login,
                        logout, status)
   update               Check whether a newer version is published on npm
@@ -813,6 +821,8 @@ Options:
   --portal <slug>  Open this connected portal instead of the default one
                    (default: $COMPADR_PORTAL)
   --trial          Open the page that starts the 30-day trial of Pro instead
+  --about          Print what the local console does and what the hosted
+                   portal adds, without opening the browser
   -h, --help       Show this help`
 
 const AUTH_USAGE = `Usage: compadr auth <command> [options]
@@ -2220,11 +2230,19 @@ async function portal(
     options: {
       portal: { type: 'string' },
       trial: { type: 'boolean' },
+      about: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   })
   if (values.help) {
     output.out(PORTAL_USAGE)
+    return 0
+  }
+  if (values.about) {
+    if (values.trial || values.portal !== undefined) {
+      throw new UsageError('--about does not go with --trial or --portal')
+    }
+    for (const line of aboutLines(ABOUT)) output.out(line)
     return 0
   }
   if (values.trial && values.portal !== undefined) {
@@ -2457,7 +2475,8 @@ export async function main(
   options: MainOptions = {}
 ): Promise<number> {
   const [first, ...rest] = argv
-  if (first === undefined || first === '-h' || first === '--help') {
+  if (first === undefined) return startMenu(output, options)
+  if (first === '-h' || first === '--help') {
     output.out(USAGE)
     return 0
   }
@@ -2523,6 +2542,47 @@ export async function main(
   output.err(`compadr: unknown command or option "${first}"`)
   output.err(USAGE)
   return 2
+}
+
+/**
+ * `compadr` without a command: a menu on a terminal, the same choices as
+ * static text elsewhere. The chosen command runs through `main`, as if a
+ * person had typed it.
+ */
+async function startMenu(
+  output: Output,
+  options: MainOptions
+): Promise<number> {
+  const stdin = options.stdin ?? process.stdin
+  const env = options.env ?? process.env
+  if (stdin.isTTY !== true || !isInteractive(options) || isOn(env.CI)) {
+    for (const line of staticMenuLines()) output.out(line)
+    return 0
+  }
+  const choice = await askChoice(
+    { input: stdin, out: output.out, err: output.err },
+    await firstNextStep(options)
+  )
+  if (choice === 'quit') return 0
+  output.out(`$ ${commandOf(choice)}`)
+  return main(choice.argv, output, options)
+}
+
+/**
+ * The first line of `compadr next .`, or null when the current folder is
+ * not a repository that Compadr reads.
+ */
+async function firstNextStep(options: MainOptions): Promise<string | null> {
+  try {
+    const report = await createDriftReport(resolve('.'), {
+      generatorVersion: packageJson.version,
+      locateWasm: options.locateWasm,
+    })
+    const lines = nextStepLines(nextStepList(report), report)
+    return (lines[1] ?? lines[0]!).replace(/^1\. /, '')
+  } catch {
+    return null
+  }
 }
 
 async function assist(

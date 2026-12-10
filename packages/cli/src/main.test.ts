@@ -18,15 +18,12 @@ async function run(...argv: string[]) {
 }
 
 describe('main', () => {
-  it.each([[], ['--help'], ['-h']])(
-    'prints the usage for %j',
-    async (...argv) => {
-      const { code, out, err } = await run(...argv)
-      expect(code).toBe(0)
-      expect(out.join('\n')).toMatch(/^Usage: compadr/)
-      expect(err).toEqual([])
-    }
-  )
+  it.each([['--help'], ['-h']])('prints the usage for %j', async (...argv) => {
+    const { code, out, err } = await run(...argv)
+    expect(code).toBe(0)
+    expect(out.join('\n')).toMatch(/^Usage: compadr/)
+    expect(err).toEqual([])
+  })
 
   it.each(['--version', '-v'])('prints the version for %s', async flag => {
     expect(await run(flag)).toEqual({
