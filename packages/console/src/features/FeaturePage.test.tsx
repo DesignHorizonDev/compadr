@@ -216,10 +216,10 @@ describe('the page of a proposed feature', () => {
     expect(screen.getAllByText('Proposed')).toHaveLength(2)
     expect(screen.getByText('No decision yet')).toBeTruthy()
     expect(
-      screen.getByText(
-        'Proposed by a script from the packages and the zones of the code. No credit.'
-      )
-    ).toBeTruthy()
+      screen.getByText(/Proposed by a script from the packages/).textContent
+    ).toBe(
+      'Automatic Proposed by a script from the packages and the zones of the code.'
+    )
     const grouping = within(
       screen.getByRole('region', { name: 'Why this grouping' })
     )

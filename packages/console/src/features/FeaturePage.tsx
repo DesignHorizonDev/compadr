@@ -257,9 +257,12 @@ function ProposedFeature({ report, feature, onFirstRecord }: FeaturePageProps) {
           )
         }
         fine={
-          basis === undefined
-            ? 'Proposed from the relations between the records and the code files they cite. No credit.'
-            : 'Proposed by a script from the packages and the zones of the code. No credit.'
+          <>
+            <span className="ui-tag">Automatic</span>{' '}
+            {basis === undefined
+              ? 'Proposed from the relations between the records and the code files they cite.'
+              : 'Proposed by a script from the packages and the zones of the code.'}
+          </>
         }
       >
         <p>
