@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Decision, DriftReport, Feature } from '@compadr/format'
 import { LevelBadge } from '../drift/DriftView.tsx'
-import { decisionLabel, LEVELS } from '../drift/signals.ts'
+import { decisionLabel, decisionLabelIn, LEVELS } from '../drift/signals.ts'
 import { count, shortCommit } from '../format.ts'
 import type { ReportSource } from '../reports.ts'
 import { ConsolidatedRules } from './ConsolidatedRules.tsx'
@@ -114,8 +114,7 @@ function FeatureMapView({
       )}
       {map.unassigned.length > 0 && (
         <p className="content-note unassigned">
-          In no feature:{' '}
-          {map.unassigned.map(d => decisionLabel(d.number)).join(', ')}
+          In no feature: {map.unassigned.map(d => decisionLabel(d)).join(', ')}
         </p>
       )}
       {(report.featureProblems ?? []).length > 0 && (
@@ -145,7 +144,7 @@ function FeatureCardItem({
         {card.feature.label}
       </button>
       <p className="feature-card-meta">
-        {card.main ? decisionLabel(card.main.number) : 'No main decision'} ·{' '}
+        {card.main ? decisionLabel(card.main) : 'No main decision'} ·{' '}
         {count(card.details.length, 'detail')}
       </p>
       <StateDots states={card.states} />
@@ -199,7 +198,11 @@ function FeaturePage({
           : 'Declared in the repository'}{' '}
         · {count(entries.length, 'decision')}
       </p>
-      <ConsolidatedRules feature={feature} consolidationOf={consolidationOf} />
+      <ConsolidatedRules
+        feature={feature}
+        consolidationOf={consolidationOf}
+        label={decisionLabelIn(report.decisions)}
+      />
       <section className="rules" aria-label="Rules in force">
         <h3 className="rules-title">Rules in force</h3>
         <p className="hint">
@@ -210,14 +213,14 @@ function FeaturePage({
           <section
             key={entry.decision.number}
             className="reading-entry"
-            aria-label={decisionLabel(entry.decision.number)}
+            aria-label={decisionLabel(entry.decision)}
           >
             <header className="reading-head">
               <p className="detail-kicker">
                 {entry.role === 'main' ? 'Main decision' : 'Detail'}
               </p>
               <h4 className="reading-title">
-                <code>{decisionLabel(entry.decision.number)}</code>{' '}
+                <code>{decisionLabel(entry.decision)}</code>{' '}
                 {entry.decision.title}
               </h4>
               <p className="reading-meta">
@@ -235,7 +238,10 @@ function FeaturePage({
             {entry.changedElsewhere.length > 0 && (
               <p className="hint">
                 Also changed by decisions of other features:{' '}
-                {entry.changedElsewhere.map(decisionLabel).join(', ')}.
+                {entry.changedElsewhere
+                  .map(n => decisionLabel(decisions.get(n) ?? n))
+                  .join(', ')}
+                .
               </p>
             )}
             {entry.replaces.length > 0 && (

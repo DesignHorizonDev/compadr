@@ -5,7 +5,7 @@ import {
   anchoredShare,
   anchoring,
   countSignals,
-  decisionLabel,
+  decisionLabelIn,
   driftRows,
   formatDate,
   indexReport,
@@ -74,8 +74,13 @@ export function DriftView({
   const [tab, setTab] = useState<Tab>(initialLevel ?? 'broken')
   const [selectedId, setSelectedId] = useState<string>()
   const columns = useMemo(
-    () => signalColumns(setSelectedId, onOpenDecision),
-    [onOpenDecision, setSelectedId]
+    () =>
+      signalColumns(
+        setSelectedId,
+        onOpenDecision,
+        decisionLabelIn(report.decisions)
+      ),
+    [onOpenDecision, setSelectedId, report]
   )
 
   const visible = useMemo(
@@ -178,7 +183,8 @@ const LEVEL_RANK: Record<DriftLevel, number> = {
 
 function signalColumns(
   onSelect: (id: string) => void,
-  onOpenDecision: ((number: number) => void) | undefined
+  onOpenDecision: ((number: number) => void) | undefined,
+  label: (number: number) => string
 ): DataColumn<SignalRow>[] {
   return [
     {
@@ -221,18 +227,18 @@ function signalColumns(
     {
       id: 'decision',
       header: 'Decision',
-      value: row => decisionLabel(row.signal.decision),
+      value: row => label(row.signal.decision),
       cell: row =>
         onOpenDecision === undefined || row.decision === undefined ? (
-          <code>{decisionLabel(row.signal.decision)}</code>
+          <code>{label(row.signal.decision)}</code>
         ) : (
           <button
             type="button"
             className="link-button"
-            aria-label={`Open the decision ${decisionLabel(row.signal.decision)}`}
+            aria-label={`Open the decision ${label(row.signal.decision)}`}
             onClick={() => onOpenDecision(row.signal.decision)}
           >
-            <code>{decisionLabel(row.signal.decision)}</code>
+            <code>{label(row.signal.decision)}</code>
           </button>
         ),
       filter: true,

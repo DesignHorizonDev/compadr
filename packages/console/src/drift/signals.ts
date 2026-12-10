@@ -103,8 +103,41 @@ export function indexReport(report: DriftReport): ReportIndex {
   }
 }
 
-export function decisionLabel(number: number): string {
-  return `ADR-${String(number).padStart(4, '0')}`
+/** What names a decision: its number, and the name of a dated record. */
+export interface DecisionName {
+  number: number
+  /** Name of a record named by its date, such as `20200924-use-markdown`. */
+  name?: string
+}
+
+// The date that starts the name of a dated record: `20200924-…`, `2020-09-24-…`.
+const NAME_DATE = /^(\d{4})-?(\d{2})-?(\d{2})-/
+
+/**
+ * The label of a decision: `ADR-0012` for a numbered record, and the date of
+ * its name (`2020-09-24`) for a record named by its date, whose number is a
+ * rank that nobody writes.
+ */
+export function decisionLabel(decision: number | DecisionName): string {
+  const { number, name } =
+    typeof decision === 'number'
+      ? { number: decision, name: undefined }
+      : decision
+  const date = name === undefined ? null : NAME_DATE.exec(name)
+  return date === null
+    ? `ADR-${String(number).padStart(4, '0')}`
+    : `${date[1]}-${date[2]}-${date[3]}`
+}
+
+/**
+ * The label of a decision that a signal or a reference names by its number,
+ * read among the decisions of its report.
+ */
+export function decisionLabelIn(
+  decisions: readonly DecisionName[]
+): (number: number) => string {
+  const byNumber = new Map(decisions.map(d => [d.number, d]))
+  return number => decisionLabel(byNumber.get(number) ?? number)
 }
 
 /** `Oct 4, 2026`, in UTC so that every viewer reads the same date. */

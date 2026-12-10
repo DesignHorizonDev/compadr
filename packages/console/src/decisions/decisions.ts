@@ -13,7 +13,7 @@ import type {
   Signal,
 } from '@compadr/format'
 import {
-  decisionLabel,
+  decisionLabelIn,
   DRIFT_LEVELS,
   SIGNAL_TITLES,
   type DriftLevel,
@@ -177,6 +177,7 @@ export function decisionPage(
   const signals = referenceSignals(report)
   const feature = featureOf(report, number)
   const rules = report.replacedRules ?? []
+  const label = decisionLabelIn(report.decisions)
   return {
     decision,
     state: decisionStates(report).get(number) ?? 'in-sync',
@@ -202,8 +203,8 @@ export function decisionPage(
         .map(rule => ({
           start: rule.location!.start,
           end: rule.location!.end,
-          title: `Replaced by ${decisionLabel(rule.decision)}`,
-          note: decisionLabel(rule.decision),
+          title: `Replaced by ${label(rule.decision)}`,
+          note: label(rule.decision),
         }))
     ),
   }

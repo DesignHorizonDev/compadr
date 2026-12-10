@@ -13,7 +13,7 @@ import type { DraftState } from '../drafts.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
 import { LevelBadge } from '../drift/DriftView.tsx'
 import {
-  decisionLabel,
+  decisionLabelIn,
   DRIFT_LEVELS,
   formatDate,
   LEVELS,
@@ -384,6 +384,7 @@ export function DecisionPageView({
   draftReports?: Pick<ReportSource, 'get'>
 }) {
   const page = useMemo(() => decisionPage(report, number), [report, number])!
+  const label = useMemo(() => decisionLabelIn(report.decisions), [report])
   const [tab, setTab] = useState<Tab>('decision')
   const counts = linkCounts(page)
   // The links open on those to check first, then on those to
@@ -465,7 +466,7 @@ export function DecisionPageView({
       className="link-button"
       onClick={() => onSelect(target)}
     >
-      {decisionLabel(target)}
+      {label(target)}
     </button>
   )
   const toCheck = counts.review + counts.order
@@ -492,11 +493,11 @@ export function DecisionPageView({
   const draftName = (state: DraftState) => <code>{state.name}</code>
 
   return (
-    <article className="decision-page" aria-label={decisionLabel(number)}>
+    <article className="decision-page" aria-label={label(number)}>
       <PageHeader
         title={
           <>
-            <code>{decisionLabel(number)}</code> {decision.title}
+            <code>{label(number)}</code> {decision.title}
           </>
         }
         meta={
@@ -573,8 +574,8 @@ export function DecisionPageView({
         >
           <p>
             {count(next.files, 'code file')}{' '}
-            {next.files === 1 ? 'cites' : 'cite'} {decisionLabel(number)}, and
-            its status is still proposed. Accept the decision, or write in its
+            {next.files === 1 ? 'cites' : 'cite'} {label(number)}, and its
+            status is still proposed. Accept the decision, or write in its
             record why it waits.
           </p>
         </ActionBanner>
@@ -608,10 +609,10 @@ export function DecisionPageView({
         <ActionBanner
           tone="info"
           kicker={<NextStepKicker kind="superseded" />}
-          title={`${decisionLabel(next.by)} replaces this decision`}
+          title={`${label(next.by)} replaces this decision`}
           actions={
             <Button variant="primary" onClick={() => onSelect(next.by)}>
-              Open {decisionLabel(next.by)}
+              Open {label(next.by)}
             </Button>
           }
         />

@@ -9,6 +9,7 @@ import {
   anchoring,
   countSignals,
   decisionLabel,
+  decisionLabelIn,
   driftRows,
   formatDate,
   indexReport,
@@ -200,5 +201,25 @@ describe('formatting', () => {
   it('writes dates in UTC and decision numbers on four digits', () => {
     expect(formatDate('2026-10-04T23:30:00Z')).toBe('Oct 4, 2026')
     expect(decisionLabel(37)).toBe('ADR-0037')
+  })
+
+  it('labels a dated record by the date of its name', () => {
+    expect(decisionLabel({ number: 3, name: '20200924-use-markdown' })).toBe(
+      '2020-09-24'
+    )
+    expect(decisionLabel({ number: 3, name: '2020-09-24-use-markdown' })).toBe(
+      '2020-09-24'
+    )
+    expect(decisionLabel({ number: 12 })).toBe('ADR-0012')
+  })
+
+  it('labels a number by the decision of the report that carries it', () => {
+    const label = decisionLabelIn([
+      { number: 1, name: '20200924-use-markdown' },
+      { number: 7 },
+    ])
+    expect(label(1)).toBe('2020-09-24')
+    expect(label(7)).toBe('ADR-0007')
+    expect(label(9)).toBe('ADR-0009')
   })
 })

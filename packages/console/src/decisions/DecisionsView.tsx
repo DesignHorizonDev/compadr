@@ -124,7 +124,7 @@ const statusLabel = (row: DecisionRow) =>
 function searchText(row: DecisionRow): string {
   const text = row.decision.text
   return [
-    decisionLabel(row.decision.number),
+    decisionLabel(row.decision),
     ...(text?.relations ?? []),
     ...(text?.sections ?? []).flatMap(section => [
       section.heading ?? '',
@@ -149,7 +149,7 @@ function decisionColumns(
           className="signal-title"
           onClick={() => onSelect(row.decision.number)}
         >
-          <code>{decisionLabel(row.decision.number)}</code> {row.decision.title}
+          <code>{decisionLabel(row.decision)}</code> {row.decision.title}
         </button>
       ),
       hideable: false,
@@ -431,8 +431,7 @@ function DecisionList({
                   <li key={decision.number} className="proposed-applied-row">
                     <div>
                       <p className="proposed-applied-title">
-                        <code>{decisionLabel(decision.number)}</code>{' '}
-                        {decision.title}
+                        <code>{decisionLabel(decision)}</code> {decision.title}
                       </p>
                       <p className="proposed-applied-detail muted">
                         Cited by {count(files.length, 'code file')}
@@ -443,7 +442,7 @@ function DecisionList({
                     <Button
                       size="small"
                       onClick={() => onSelect(decision.number)}
-                      aria-label={`Open the decision ${decisionLabel(decision.number)}`}
+                      aria-label={`Open the decision ${decisionLabel(decision)}`}
                     >
                       Open the decision
                     </Button>

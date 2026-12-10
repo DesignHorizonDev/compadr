@@ -253,7 +253,9 @@ function byDecision(reviews: readonly ReviewSummary[]): {
   >()
   for (const review of reviews) {
     for (const record of review.proposed) {
-      const key = `${record.number}:${record.title}`
+      // A dated record has a rank of its branch, which two branches can share:
+      // its name tells it apart.
+      const key = record.name ?? `${record.number}:${record.title}`
       const group = decisions.get(key) ?? {
         key,
         number: record.number,
@@ -326,7 +328,7 @@ function proposedColumns(
       value: row => row.number,
       cell: ({ number, title, entries }) => (
         <div className="review-decision">
-          <code>{decisionLabel(number)}</code> {title}
+          <code>{decisionLabel(entries[0]?.record ?? number)}</code> {title}
           <p className="signal-target muted">{changeText(entries)}</p>
         </div>
       ),
@@ -337,14 +339,14 @@ function proposedColumns(
       id: 'branches',
       header: 'Branches',
       value: row => row.entries.map(entry => entry.review.branch).join(' '),
-      cell: ({ number, entries }) => (
+      cell: ({ entries }) => (
         <ul className="review-branches">
           {entries.map(({ review, record }) => (
             <li key={review.reportId}>
               <button
                 type="button"
                 className="link-button"
-                aria-label={`Review ${decisionLabel(number)} on ${review.branch}`}
+                aria-label={`Review ${decisionLabel(record)} on ${review.branch}`}
                 onClick={() => onOpen(review, record.number)}
               >
                 <code>{review.branch}</code>
@@ -771,10 +773,10 @@ function ReviewDetail({
   return (
     <article
       className="decision-page"
-      aria-label={`Review of ${decisionLabel(number)}`}
+      aria-label={`Review of ${decisionLabel(decision)}`}
     >
       <h2 className="feature-title">
-        <code>{decisionLabel(number)}</code> {decision.title}
+        <code>{decisionLabel(decision)}</code> {decision.title}
       </h2>
       <p className="reading-meta">
         {decision.rawStatus || 'proposed'} ·{' '}
@@ -795,8 +797,7 @@ function ReviewDetail({
           <>
             <dt>Detail of</dt>
             <dd>
-              <code>{decisionLabel(page.detailOf.number)}</code>{' '}
-              {page.detailOf.title}
+              <code>{decisionLabel(page.detailOf)}</code> {page.detailOf.title}
             </dd>
           </>
         )}
@@ -819,7 +820,7 @@ function ReviewDetail({
           <ul className="overlaps">
             {page.overlaps.map(({ decision: other, reasons }) => (
               <li key={other.number}>
-                <code>{decisionLabel(other.number)}</code> {other.title}{' '}
+                <code>{decisionLabel(other)}</code> {other.title}{' '}
                 <span className="muted">({other.status})</span>
                 <ul className="hint">
                   {reasons.map((reason, i) => (
@@ -841,7 +842,7 @@ function ReviewDetail({
             <ul className="overlaps">
               {page.sameFeature.map(other => (
                 <li key={other.number}>
-                  <code>{decisionLabel(other.number)}</code> {other.title}
+                  <code>{decisionLabel(other)}</code> {other.title}
                 </li>
               ))}
             </ul>

@@ -110,7 +110,9 @@ function SignalFacts({ row, index }: { row: SignalRow; index: ReportIndex }) {
             </code>
           </Field>
           <Field label="Replaced by">
-            {signal.supersededBy.map(decisionLabel).join(', ')}
+            {signal.supersededBy
+              .map(n => decisionLabel(index.decision(n) ?? n))
+              .join(', ')}
           </Field>
         </>
       )
@@ -159,7 +161,7 @@ export function SignalDetail({
       </p>
       <dl className="facts">
         <Field label="Decision">
-          {decisionLabel(signal.decision)}
+          {decisionLabel(decision ?? signal.decision)}
           {decision && ` · ${decision.title}`}
         </Field>
         {decision && <Field label="Status">{decision.rawStatus}</Field>}

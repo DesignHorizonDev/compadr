@@ -140,8 +140,8 @@ export function featureReading(
         .map(rule => ({
           start: rule.location!.start,
           end: rule.location!.end,
-          title: `Replaced by ${decisionLabel(rule.decision)}`,
-          note: decisionLabel(rule.decision),
+          title: `Replaced by ${decisionLabel(decisions.get(rule.decision) ?? rule.decision)}`,
+          note: decisionLabel(decisions.get(rule.decision) ?? rule.decision),
         })),
     }))
     return {
@@ -163,7 +163,7 @@ export function ruleWhereabouts(
   decisions: ReadonlyMap<number, Decision>
 ): string {
   if (rule.target === null) return 'Not found in the decisions it names.'
-  const target = decisionLabel(rule.target)
+  const target = decisionLabel(decisions.get(rule.target) ?? rule.target)
   if (rule.location === null) {
     return `Found in ${target}, outside its Decision section.`
   }
