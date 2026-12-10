@@ -31,6 +31,8 @@ export interface FeaturePlace {
 // declare.
 const FEATURES = 'features'
 const FEATURE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+// The parameter of the Drift view that names the feature it shows alone.
+const FEATURE = 'feature'
 
 function featurePlace(parts: string[]): FeaturePlace | undefined {
   const proposed = parts[0] === 'proposed' && parts.length === 2
@@ -81,6 +83,10 @@ export function readPlace(pathname: string, search: string): Place {
     const value = params.get(key)
     if (value) place[key] = value
   }
+  // The Drift view can show the signals of one feature: /drift?feature=trash.
+  if (place.view === 'drift') {
+    place.feature = featurePlace(params.get(FEATURE)?.split('/') ?? [])
+  }
   for (const key of Object.keys(place) as (keyof Place)[]) {
     if (place[key] === undefined) delete place[key]
   }
@@ -108,10 +114,14 @@ export function placeAddress(place: Place, search = ''): string {
     path = place.unknown
   }
   const params = new URLSearchParams(search)
-  for (const key of [...QUERY_KEYS, ...LEGACY_KEYS]) params.delete(key)
+  for (const key of [...QUERY_KEYS, ...LEGACY_KEYS, FEATURE]) params.delete(key)
   for (const key of QUERY_KEYS) {
     const value = place[key]
     if (value !== undefined) params.set(key, value)
+  }
+  if (place.view === 'drift' && place.feature !== undefined) {
+    const { id, proposed } = place.feature
+    params.set(FEATURE, `${proposed ? 'proposed/' : ''}${id}`)
   }
   const query = params.toString()
   return query === '' ? path : `${path}?${query}`

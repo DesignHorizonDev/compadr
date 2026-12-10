@@ -74,6 +74,30 @@ describe('DriftView', () => {
     expect(screen.getAllByRole('row')).toHaveLength(1 + 8)
   })
 
+  it('shows the signals of a feature alone, and all of them on demand', async () => {
+    const user = userEvent.setup()
+    const onShowAll = vi.fn()
+    render(
+      <DriftView
+        report={makeDriftReport()}
+        scope={{ label: 'Trash', decisions: [37] }}
+        onShowAll={onShowAll}
+      />
+    )
+    expect(screen.getAllByRole('row')).toHaveLength(1 + 1)
+    expect(
+      screen.getByText(/Signals of the decisions of the feature Trash/)
+    ).toBeTruthy()
+    // The counts of the page are those of the decisions of the feature.
+    expect(screen.getByText(/at commit/).textContent).toMatch(
+      / · 1 decision · \d+ path links? · /
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Show all the signals' })
+    )
+    expect(onShowAll).toHaveBeenCalled()
+  })
+
   it('says when a level has no signal, and when the report has none', async () => {
     const { user, unmount } = renderView()
     await user.type(

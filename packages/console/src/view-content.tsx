@@ -11,9 +11,10 @@ import { DecisionsView } from './decisions/DecisionsView.tsx'
 import { DocumentsView } from './documents/DocumentsView.tsx'
 import { DraftView } from './drafts/DraftView.tsx'
 import { LocalAndHostedView } from './about/LocalAndHostedView.tsx'
-import { DriftView } from './drift/DriftView.tsx'
+import { DriftView, type DriftScope } from './drift/DriftView.tsx'
 import type { DriftLevel } from './drift/signals.ts'
 import { FeaturesView } from './features/FeaturesView.tsx'
+import { openedFeature } from './features/feature-page.ts'
 import type { FeaturePlace } from './place.ts'
 import { FilesView } from './files/FilesView.tsx'
 import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
@@ -44,6 +45,15 @@ export interface OpenItems {
    * step. Another report opens on its broken signals.
    */
   level?: { reportId: string; level: DriftLevel }
+}
+
+/** The decisions of the feature that the Drift view shows alone, if any. */
+function driftScope(
+  report: DriftReport,
+  place: FeaturePlace | undefined
+): DriftScope | undefined {
+  const feature = openedFeature(report, place)
+  return feature && { label: feature.label, decisions: feature.decisions }
 }
 
 /** What the views read from the console, and how they move to another view. */
@@ -198,12 +208,17 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
   )),
   drift: content('report', (c, { report, reportId }) => (
     <DriftView
-      key={reportId}
+      // A proposal and a declared feature can share an identifier.
+      key={`${reportId}:${c.open.feature?.proposed ? 'proposed/' : ''}${c.open.feature?.id}`}
       report={report}
+      scope={driftScope(report, c.open.feature)}
+      onShowAll={() => c.go('drift', { feature: undefined })}
       initialLevel={
         c.open.level?.reportId === reportId ? c.open.level?.level : undefined
       }
-      onOpenDecision={number => c.go('decisions', { decision: number })}
+      onOpenDecision={number =>
+        c.go('decisions', { decision: number, feature: undefined })
+      }
       findingsOf={
         c.source.findings === undefined || reportId === undefined
           ? undefined
@@ -221,10 +236,14 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       open={c.open.feature}
       onOpen={c.selectFeature}
       onOpenDecision={number => c.go('decisions', { decision: number })}
+      // The Drift view then shows the signals of this feature alone.
       onOpenDrift={level =>
         reportId === undefined
           ? c.go('drift')
-          : c.go('drift', { level: { reportId, level } })
+          : c.go('drift', {
+              level: { reportId, level },
+              feature: c.open.feature,
+            })
       }
       onFirstRecord={() => c.go('overview', { feature: undefined })}
       consolidationOf={
