@@ -7,7 +7,7 @@ import type {
   ReplacedRule,
 } from '@compadr/format'
 import {
-  decisionLabel,
+  decisionLabelIn,
   DRIFT_LEVELS,
   type DriftLevel,
 } from '../drift/signals.ts'
@@ -129,6 +129,7 @@ export function featureReading(
       : []),
     ...feature.decisions.filter(n => n !== feature.main).sort((a, b) => a - b),
   ]
+  const label = decisionLabelIn([...decisions.values()])
   return ordered.map(number => {
     const decision = decisions.get(number)!
     const sections = (decision.text?.sections ?? []).map((section, index) => ({
@@ -140,8 +141,8 @@ export function featureReading(
         .map(rule => ({
           start: rule.location!.start,
           end: rule.location!.end,
-          title: `Replaced by ${decisionLabel(rule.decision)}`,
-          note: decisionLabel(rule.decision),
+          title: `Replaced by ${label(rule.decision)}`,
+          note: label(rule.decision),
         })),
     }))
     return {
@@ -163,7 +164,7 @@ export function ruleWhereabouts(
   decisions: ReadonlyMap<number, Decision>
 ): string {
   if (rule.target === null) return 'Not found in the decisions it names.'
-  const target = decisionLabel(rule.target)
+  const target = decisionLabelIn([...decisions.values()])(rule.target)
   if (rule.location === null) {
     return `Found in ${target}, outside its Decision section.`
   }

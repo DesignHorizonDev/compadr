@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { DriftReport } from '@compadr/format'
-import { decisionLabel } from '../drift/signals.ts'
+import { decisionLabelIn } from '../drift/signals.ts'
 import { count, shortCommit } from '../format.ts'
 import { Card, DataTable, useReveal, type DataColumn } from '../ui/index.ts'
 import { AnchorProposal } from './AnchorProposal.tsx'
@@ -13,7 +13,10 @@ const PAGE_SIZE = 50
 
 type LinkRow = ReturnType<typeof linksToRepair>[number]
 
-function linkColumns(onSelect: (id: string) => void): DataColumn<LinkRow>[] {
+function linkColumns(
+  onSelect: (id: string) => void,
+  label: (number: number) => string
+): DataColumn<LinkRow>[] {
   return [
     {
       id: 'cited',
@@ -57,8 +60,8 @@ function linkColumns(onSelect: (id: string) => void): DataColumn<LinkRow>[] {
     {
       id: 'decision',
       header: 'Decision',
-      value: row => decisionLabel(row.reference.decision),
-      cell: row => <code>{decisionLabel(row.reference.decision)}</code>,
+      value: row => label(row.reference.decision),
+      cell: row => <code>{label(row.reference.decision)}</code>,
       filter: true,
       width: 110,
     },
@@ -69,7 +72,8 @@ function linkColumns(onSelect: (id: string) => void): DataColumn<LinkRow>[] {
 export function LinksView({ report }: { report: DriftReport }) {
   const rows = useMemo(() => linksToRepair(report), [report])
   const [selectedId, setSelectedId] = useState<string>()
-  const columns = useMemo(() => linkColumns(setSelectedId), [])
+  const label = useMemo(() => decisionLabelIn(report.decisions), [report])
+  const columns = useMemo(() => linkColumns(setSelectedId, label), [label])
   const selected = rows.find(row => row.reference.id === selectedId)
   const detail = useReveal<HTMLElement>(selected?.reference.id)
   const proposed = rows.filter(row => row.proposal !== null).length
@@ -125,7 +129,7 @@ export function LinksView({ report }: { report: DriftReport }) {
           <dl className="facts">
             <dt>Decision</dt>
             <dd>
-              {decisionLabel(selected.reference.decision)}
+              {label(selected.reference.decision)}
               {titles.has(selected.reference.decision) &&
                 ` · ${titles.get(selected.reference.decision)}`}
             </dd>

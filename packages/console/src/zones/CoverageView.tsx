@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { DriftReport, Zone, ZoneCoverage } from '@compadr/format'
-import { decisionLabel } from '../drift/signals.ts'
+import { decisionLabelIn } from '../drift/signals.ts'
 import { count, shortCommit } from '../format.ts'
 import {
   Card,
@@ -64,7 +64,8 @@ export function CoverageView({
   const [selectedKey, setSelectedKey] = useState<string>()
   const zones = report.zones
   const visible = useMemo(() => zonesOf(report, tab), [report, tab])
-  const columns = useMemo(() => zoneColumns(setSelectedKey), [])
+  const label = useMemo(() => decisionLabelIn(report.decisions), [report])
+  const columns = useMemo(() => zoneColumns(setSelectedKey, label), [label])
   const selected = zones?.find(zone => zoneKey(zone) === selectedKey)
 
   if (zones === undefined) {
@@ -136,21 +137,23 @@ const COVERAGE_RANK: Record<ZoneCoverage, number> = {
 }
 
 /** The decisions of a zone, as its row names them. */
-function zoneDecisions(zone: Zone): string {
+function zoneDecisions(zone: Zone, label: (number: number) => string): string {
   const shown = zone.decisions.slice(0, SHOWN_DECISIONS)
   const more = zone.decisions.length - shown.length
   if (zone.decisions.length === 0) {
     return zone.folderCited.length > 0
-      ? `Folder cited by ${zone.folderCited.map(decisionLabel).join(' ')}`
+      ? `Folder cited by ${zone.folderCited.map(n => label(n)).join(' ')}`
       : ''
   }
   return (
-    shown.map(d => decisionLabel(d.number)).join(' ') +
-    (more > 0 ? ` +${more}` : '')
+    shown.map(d => label(d.number)).join(' ') + (more > 0 ? ` +${more}` : '')
   )
 }
 
-function zoneColumns(onSelect: (key: string) => void): DataColumn<Zone>[] {
+function zoneColumns(
+  onSelect: (key: string) => void,
+  label: (number: number) => string
+): DataColumn<Zone>[] {
   return [
     {
       id: 'zone',
@@ -198,8 +201,9 @@ function zoneColumns(onSelect: (key: string) => void): DataColumn<Zone>[] {
     {
       id: 'decisions',
       header: 'Decisions',
-      value: zoneDecisions,
-      cell: zone => zoneDecisions(zone) || <span className="muted">–</span>,
+      value: zone => zoneDecisions(zone, label),
+      cell: zone =>
+        zoneDecisions(zone, label) || <span className="muted">–</span>,
     },
   ]
 }
@@ -218,6 +222,7 @@ function ZoneDetail({
   onOpenFile: (path: string) => void
 }) {
   const titles = new Map(report.decisions.map(d => [d.number, d.title]))
+  const label = decisionLabelIn(report.decisions)
   const files = useMemo(() => zoneFiles(report, zone), [report, zone])
   const ref = useReveal<HTMLElement>(zoneKey(zone))
   return (
@@ -250,7 +255,7 @@ function ZoneDetail({
                   className="signal-title"
                   onClick={() => onOpenDecision(d.number)}
                 >
-                  <code>{decisionLabel(d.number)}</code> {titles.get(d.number)}
+                  <code>{label(d.number)}</code> {titles.get(d.number)}
                 </button>
                 <p className="hint">Weight {d.weight}</p>
               </li>
@@ -261,7 +266,7 @@ function ZoneDetail({
       {zone.folderCited.length > 0 && (
         <p className="hint">
           The folder is cited by{' '}
-          {zone.folderCited.map(decisionLabel).join(', ')}, which says little
+          {zone.folderCited.map(n => label(n)).join(', ')}, which says little
           about each file.
         </p>
       )}

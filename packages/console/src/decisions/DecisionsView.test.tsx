@@ -13,6 +13,7 @@ import type { ReportSource } from '../reports.ts'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   makeCitedReport,
+  makeDecision,
   makeFeatureReport,
   makeReport,
 } from '../testing/report.ts'
@@ -108,6 +109,35 @@ describe('decisionPage', () => {
 })
 
 describe('DecisionsView', () => {
+  it('labels the records named by their date with their date', async () => {
+    const user = userEvent.setup()
+    const report = makeReport(
+      {},
+      {
+        decisions: [
+          makeDecision(1, {
+            name: '20200926-use-the-number',
+            file: 'docs/adr/20200926-use-the-number.md',
+            title: 'Use the number as its id',
+            status: 'superseded',
+            supersededBy: [2],
+          }),
+          makeDecision(2, {
+            name: '20201016-use-the-slug',
+            file: 'docs/adr/20201016-use-the-slug.md',
+            title: 'Use the slug as its id',
+          }),
+        ],
+      }
+    )
+    render(<Controlled report={report} />)
+    expect(screen.getByText('2020-09-26')).toBeTruthy()
+    expect(screen.queryByText(/ADR-000/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: /Use the number/ }))
+    expect(screen.getByRole('article', { name: '2020-09-26' })).toBeTruthy()
+    expect(screen.getByText('2020-10-16 replaces this decision')).toBeTruthy()
+  })
+
   it('names the folder it read when the repository has no decision', () => {
     render(<Controlled report={makeReport({ adrDir: 'docs/decisions' })} />)
     expect(

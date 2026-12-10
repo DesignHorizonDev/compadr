@@ -6,7 +6,7 @@ import type {
 } from '@compadr/format'
 import { shortCommit } from '../format.ts'
 import type { ReportSource } from '../reports.ts'
-import { decisionLabel, formatDate } from './signals.ts'
+import { decisionLabelIn, formatDate } from './signals.ts'
 
 type Loaded =
   | { state: 'loading' }
@@ -112,7 +112,11 @@ function FindingsBody({
       ) : (
         <ul className="findings-list">
           {findings.findings.map((finding, index) => (
-            <FindingItem key={index} finding={finding} />
+            <FindingItem
+              key={index}
+              finding={finding}
+              label={decisionLabelIn(report.decisions)}
+            />
           ))}
         </ul>
       )}
@@ -120,7 +124,13 @@ function FindingsBody({
   )
 }
 
-function FindingItem({ finding }: { finding: SemanticFinding }) {
+function FindingItem({
+  finding,
+  label,
+}: {
+  finding: SemanticFinding
+  label: (number: number) => string
+}) {
   const verdict = VERDICTS[finding.verdict]
   const place =
     finding.line === null
@@ -130,7 +140,7 @@ function FindingItem({ finding }: { finding: SemanticFinding }) {
     <li className="finding">
       <p className="finding-title">
         <span className={`badge ${verdict.badge}`}>{verdict.label}</span>{' '}
-        <code>{decisionLabel(finding.decision)}</code> {finding.title}
+        <code>{label(finding.decision)}</code> {finding.title}
       </p>
       <blockquote className="finding-quote">{finding.quote}</blockquote>
       <p className="finding-place">

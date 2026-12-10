@@ -9,6 +9,8 @@ export const REVIEWS_API = '/api/reviews'
 /** A record that a branch adds or changes, with the status "proposed". */
 export interface ProposedRecord {
   number: number
+  /** Name of a record named by its date: its file name without `.md`. */
+  name?: string
   title: string
   /** Path of the record in the repository. */
   file: string

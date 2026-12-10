@@ -3,7 +3,6 @@ import { AnchorProposal } from '../anchor/AnchorProposal.tsx'
 import { count } from '../format.ts'
 import { useReveal } from '../ui/index.ts'
 import {
-  decisionLabel,
   formatDate,
   LEVELS,
   type ReportIndex,
@@ -110,7 +109,7 @@ function SignalFacts({ row, index }: { row: SignalRow; index: ReportIndex }) {
             </code>
           </Field>
           <Field label="Replaced by">
-            {signal.supersededBy.map(decisionLabel).join(', ')}
+            {signal.supersededBy.map(n => index.label(n)).join(', ')}
           </Field>
         </>
       )
@@ -159,7 +158,7 @@ export function SignalDetail({
       </p>
       <dl className="facts">
         <Field label="Decision">
-          {decisionLabel(signal.decision)}
+          {index.label(signal.decision)}
           {decision && ` · ${decision.title}`}
         </Field>
         {decision && <Field label="Status">{decision.rawStatus}</Field>}

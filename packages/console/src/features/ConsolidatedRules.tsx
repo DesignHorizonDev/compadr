@@ -16,8 +16,10 @@ type Loaded =
 
 type Rules = Pick<ValidatedRules, 'rules' | 'replaced' | 'conflicts'>
 
-const labels = (numbers: readonly number[]) =>
-  numbers.map(decisionLabel).join(', ')
+type Label = (number: number) => string
+
+const labels = (numbers: readonly number[], label: Label) =>
+  numbers.map(n => label(n)).join(', ')
 
 /**
  * The rules in force of a declared feature, consolidated along the
@@ -29,10 +31,13 @@ const labels = (numbers: readonly number[]) =>
 export function ConsolidatedRules({
   feature,
   consolidationOf,
+  label = decisionLabel,
 }: {
   feature: Feature
   /** Where the page reads the suggestion of the service, when it can. */
   consolidationOf?: { source: ReportSource; id: string }
+  /** The label of a decision of the report, by its number. */
+  label?: Label
 }) {
   const headingId = useId()
   const main = feature.source === 'declared' ? feature.main : null
@@ -80,16 +85,21 @@ export function ConsolidatedRules({
           <p className="tab-hint">
             A person validated these rules on {validated.validated}.{' '}
             {validated.model} ({validated.promptVersion}) consolidated them
-            along {labels(validated.chain.map(c => c.decision))}, and the guard
-            of Compadr checked each quote.
+            along{' '}
+            {labels(
+              validated.chain.map(c => c.decision),
+              label
+            )}
+            , and the guard of Compadr checked each quote.
           </p>
           {stale.length > 0 && (
             <p className="tab-hint findings-stale">
-              {labels(stale)} changed since the validation: these rules may be
-              out of date. Consolidate them again, then validate the new rules.
+              {labels(stale, label)} changed since the validation: these rules
+              may be out of date. Consolidate them again, then validate the new
+              rules.
             </p>
           )}
-          <RuleList rules={validated} />
+          <RuleList rules={validated} label={label} />
         </>
       )}
       {wanted &&
@@ -104,12 +114,13 @@ export function ConsolidatedRules({
               {loaded.value === null
                 ? 'No consolidation yet.'
                 : `The consolidation of the folder holds the rules validated on ${validated!.validated}.`}{' '}
-              The assist service can read the chain of {decisionLabel(main)} and
-              state the rules in force:
+              The assist service can read the chain of {label(main)} and state
+              the rules in force:
             </p>
           </LocalCommand>
         ) : (
           <Suggestion
+            label={label}
             feature={feature}
             suggestion={loaded.value}
             file={file}
@@ -153,9 +164,11 @@ function Suggestion({
   suggestion,
   file,
   replaces,
+  label,
 }: {
   feature: Feature
   suggestion: ConsolidateSuggestion
+  label: Label
   file: string
   /** Whether rules validated before stand in features.yml. */
   replaces: boolean
@@ -173,7 +186,7 @@ function Suggestion({
       {suggestion.rules.length === 0 ? (
         <p className="empty">The model states no rule.</p>
       ) : (
-        <RuleList rules={suggestion} />
+        <RuleList rules={suggestion} label={label} />
       )}
       {suggestion.rules.length === 0 ? null : draft ? (
         <div className="notice">
@@ -206,7 +219,7 @@ function Suggestion({
   )
 }
 
-function RuleList({ rules }: { rules: Rules }) {
+function RuleList({ rules, label }: { rules: Rules; label: Label }) {
   return (
     <>
       <ul className="findings-list" aria-label="Rules">
@@ -214,7 +227,7 @@ function RuleList({ rules }: { rules: Rules }) {
           <li key={index} className="finding">
             <p className="finding-title">
               {rule.rule}{' '}
-              <span className="muted">({labels(rule.sources)})</span>
+              <span className="muted">({labels(rule.sources, label)})</span>
             </p>
             <blockquote className="finding-quote">{rule.quote}</blockquote>
           </li>
@@ -228,8 +241,7 @@ function RuleList({ rules }: { rules: Rules }) {
               <li key={index}>
                 {point.rule}{' '}
                 <span className="muted">
-                  ({decisionLabel(point.record)}, replaced by{' '}
-                  {decisionLabel(point.replacedBy)})
+                  ({label(point.record)}, replaced by {label(point.replacedBy)})
                 </span>
               </li>
             ))}
@@ -243,7 +255,9 @@ function RuleList({ rules }: { rules: Rules }) {
             {rules.conflicts.map((conflict, index) => (
               <li key={index}>
                 {conflict.point}{' '}
-                <span className="muted">({labels(conflict.records)})</span>
+                <span className="muted">
+                  ({labels(conflict.records, label)})
+                </span>
               </li>
             ))}
           </ul>
