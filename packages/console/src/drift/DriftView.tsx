@@ -45,6 +45,12 @@ export function LevelBadge({ level }: { level: DriftLevel }) {
   )
 }
 
+/** The decisions that the Drift view shows alone, such as those of a feature. */
+export interface DriftScope {
+  label: string
+  decisions: readonly number[]
+}
+
 /**
  * Drift of one report: a card of numbers per level, which filters the
  * signals, their detail, then the findings of a semantic check when the
@@ -54,18 +60,30 @@ export function DriftView({
   report,
   findingsOf,
   initialLevel,
+  scope,
+  onShowAll,
   onOpenDecision,
 }: {
   report: DriftReport
   /** The level that the view opens on, broken by default. */
   initialLevel?: DriftLevel
+  /** The decisions that the view shows alone, all of them by default. */
+  scope?: DriftScope
+  /** Shows the signals of every decision again. */
+  onShowAll?: () => void
   /** Where to read the findings of the report; absent when the source has none. */
   findingsOf?: { source: ReportSource; id: string }
   /** Opens the page of a decision, where a person checks its links. */
   onOpenDecision?: (number: number) => void
 }) {
   const index = useMemo(() => indexReport(report), [report])
-  const rows = useMemo(() => driftRows(index), [index])
+  const rows = useMemo(
+    () =>
+      driftRows(index).filter(
+        row => scope?.decisions.includes(row.signal.decision) ?? true
+      ),
+    [index, scope]
+  )
   const levels = summarizeLevels(rows)
   const links = anchoring(report)
   const citationsInCode = report.citations.filter(c => c.inCode).length
@@ -114,6 +132,14 @@ export function DriftView({
           {numbers.format(links.paths)} path links ·{' '}
           {numbers.format(citationsInCode)} citations in code
         </p>
+        {scope !== undefined && (
+          <p className="content-note">
+            Signals of the decisions of the feature {scope.label}.{' '}
+            <button type="button" className="link-button" onClick={onShowAll}>
+              Show all the signals
+            </button>
+          </p>
+        )}
 
         <Tallies
           label="Signal levels"

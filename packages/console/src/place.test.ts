@@ -135,4 +135,23 @@ describe('the address of a feature', () => {
     })
     expect(placeAddress(readPlace('/features', ''))).toBe('/feature-map')
   })
+
+  it('reads and writes the feature that the Drift view shows alone', () => {
+    const place = readPlace('/drift', '?feature=proposed/vfs&repository=pebble')
+    expect(place).toEqual({
+      view: 'drift',
+      repository: 'pebble',
+      feature: { id: 'vfs', proposed: true },
+    })
+    expect(placeAddress(place)).toBe(
+      '/drift?repository=pebble&feature=proposed%2Fvfs'
+    )
+    expect(readPlace('/drift', '?feature=Not%20an%20id')).toEqual({
+      view: 'drift',
+    })
+    // Another view leaves the parameter out.
+    expect(placeAddress(readPlace('/decisions', '?feature=trash'))).toBe(
+      '/decisions'
+    )
+  })
 })
