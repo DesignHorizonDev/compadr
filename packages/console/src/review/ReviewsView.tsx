@@ -217,17 +217,11 @@ function BehindNote({ base }: { base: ReviewBase }) {
             <code>{base.upstream}</code>
           </>
         }
-        fine={
-          <>
-            The console reads <code>{base.ref}</code> and runs no git command.
-            The list compares the branches again once <code>{base.ref}</code>{' '}
-            holds these commits.
-          </>
-        }
       >
         <p>
-          The branches below are compared with <code>{base.ref}</code>. They can
-          show changes that <code>{base.upstream}</code> already holds.
+          The branches below can show changes that <code>{base.upstream}</code>{' '}
+          already holds. Run <code>git pull</code> on <code>{base.ref}</code> to
+          compare them with these commits.
         </p>
       </ActionBanner>
     </div>
