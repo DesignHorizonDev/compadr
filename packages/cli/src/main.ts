@@ -983,6 +983,19 @@ async function checkOutFile(repository: string, out: string): Promise<void> {
   }
 }
 
+/**
+ * The name of the repository that holds `path`: the last folder of its top
+ * level, as the engine names it. A path in a subfolder then gives the name of
+ * the repository, not the name of the subfolder.
+ */
+async function repositoryName(path: string): Promise<string> {
+  const bare =
+    (await runGit(path, 'rev-parse', ['--is-bare-repository'])).trim() ===
+    'true'
+  if (bare) return basename(path)
+  return basename((await runGit(path, 'rev-parse', ['--show-toplevel'])).trim())
+}
+
 async function drift(
   args: readonly string[],
   output: Output,
@@ -1026,7 +1039,9 @@ async function drift(
     adrDir: values['adr-dir'],
     name:
       values.name ??
-      (values.draft === undefined ? undefined : basename(repository)),
+      (values.draft === undefined
+        ? undefined
+        : await repositoryName(repository)),
     generatorVersion: packageJson.version,
     locateWasm: options.locateWasm,
   })
@@ -1531,11 +1546,12 @@ async function correctionTarget(
   opened?: DraftStore
 ): Promise<CorrectionTarget> {
   const ref = values.ref ?? 'HEAD'
+  const reportName = await repositoryName(repository)
   const report = (at: string, ref: string) => () =>
     createDriftReport(at, {
       ref,
       adrDir: values['adr-dir'],
-      name: basename(repository),
+      name: reportName,
       generatorVersion: packageJson.version,
       locateWasm: options.locateWasm,
     })
@@ -2722,7 +2738,7 @@ async function assist(
   const report = await createDriftReport(recordsRepository, {
     ref: existing === null ? ref : existing.branch,
     adrDir: values['adr-dir'],
-    name: basename(repository),
+    name: await repositoryName(repository),
     generatorVersion: packageJson.version,
     locateWasm: options.locateWasm,
   })

@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { fakeAssistClient, type FakeAnswer } from '@compadr/assist'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import {
@@ -246,6 +246,25 @@ describe('compadr assist', () => {
       JSON.parse(readFileSync(out, 'utf8'))
     )
     expect(request).toMatchObject({ kind: 'plain', record: { number: 1 } })
+  })
+
+  it('names the repository, not the subfolder, in the request', async () => {
+    const out = join(outside, 'request-from-subfolder.json')
+    const { code } = await run([
+      'assist',
+      'plain',
+      join(fixture.path, 'server'),
+      '--decision',
+      '1',
+      '--request',
+      '--out',
+      out,
+    ])
+    expect(code).toBe(0)
+    const request = AssistRequestSchema.parse(
+      JSON.parse(readFileSync(out, 'utf8'))
+    )
+    expect(request.repository.name).toBe(basename(fixture.path))
   })
 
   it('drafts the first record of a folder without records, and refuses the other kinds', async () => {

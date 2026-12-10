@@ -264,7 +264,12 @@ export async function runConsole(
         output.err(`compadr-console: ${ref} is not a commit of ${repository}`)
         return 1
       }
-      repositories.push(repository)
+      // The top level names the repository, its drafts and its address,
+      // even when the command names a subfolder. The root keeps the path
+      // that the command gave.
+      repositories.push(
+        realpathSync(repository) === realpathSync(root) ? repository : root
+      )
     }
     const findingsDir =
       values['findings-dir'] === undefined
