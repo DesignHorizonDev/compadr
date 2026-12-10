@@ -692,6 +692,21 @@ The drift report lists the features in its `features` field. When a record or th
 
 A decision linked to no other stays out of the features. The proposal is a starting point: edit it as a plan, as the next section explains.
 
+A repository without a record has no relation and no cited file to group. The engine then proposes features from its code:
+
+1. Each folder with a package manifest (`package.json`, `go.mod`, `pyproject.toml` or `Cargo.toml`) gives a feature, when it holds source files. A package inside another one owns its files. The package of the root owns the source files at the root only, and needs five of them, as a zone does: the root of a workspace often holds a few configuration files only.
+2. The source files outside every package are grouped by zone, as the coverage groups them (see [Coverage of the code](#coverage-of-the-code)). A zone of five source files or more gives a feature. A smaller zone joins the nearest zone above it, if there is one, so that `vfs` keeps the files of `vfs/errorfs`.
+
+The source files are the files of code (TypeScript, JavaScript, Vue, Svelte, Python, Go, Rust, Java, Kotlin, Swift, Ruby, PHP, C#, Scala, Elixir, Dart). The engine leaves out the folders of tests, fixtures, examples, documentation, dependencies and builds, and the folders of test helpers and benchmarks (`testutil`, `testutils`, `testdata`, `bench`, `benchmarks`). A folder of tools or scripts stays, since it can be the product. A test file (`.test.`, `.spec.`, `.stories.`) is not counted.
+
+The proposed features come by number of source files, the largest first. Each one lists no decision. Its `basis` gives what it groups: the kind (`package` or `zone`), the folder, the name of the package in its `package.json` or its `go.mod`, and the number of source files.
+
+- The identifier comes from the path of the folder without its generic parts (`src`, `lib`, `app`, `packages`): `sstable/block` gives `sstable-block`, and `packages/billing` gives `billing`. The package of the root takes the last part of its name.
+- The label is the name of the package, or the path of the folder for a zone and a package without a name. A Go module is labelled by the last part of its path, without its major version: `github.com/acme/pebble/v2` gives `pebble`. `basis` keeps the full name.
+- `paths` covers the source files of the feature and no other, so that a source file belongs to one proposal only. A feature that holds every source file of its folder has `<folder>/**` (`packages/billing/**`). Otherwise `paths` lists the files of the folder itself (`sstable/*`) and the subfolders that hold only its files: a zone with proposed zones below it, the package of the root (`*`), and a package with packages inside it.
+
+The proposal asks no service and changes nothing in the repository. `compadr features` lists these features as comments after the plan, since the plan holds features with a main decision only.
+
 The console shows the features in its Feature map view. Each card counts the details of a feature and shows the drift state of each decision. A card opens the page of the feature. The page reads the rules in force in order: the main decision first, then its details in number order. Each decision shows its relations, the rules it replaces, and the subsections of its `Decision` section. It also names the newer decisions of other features that change it, so that a chain of amendments stays complete from its main decision. A rule that a later decision replaces is struck through where the engine found it, followed by the number of that decision. The console renders the Markdown of the records as text: it runs no HTML and opens no link of a record.
 
 `featureProblems` lists the declarations that the engine left out, with the reason: an invalid identifier, a glossary entry that is not a map, a main decision that the folder does not hold, an item of `paths` or `decisions` that the glossary cannot read, or a decision that an entry lists and that stays out of its feature.

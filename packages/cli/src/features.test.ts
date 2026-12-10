@@ -247,3 +247,39 @@ describe('compadr features', () => {
     expect(missing.err).toMatch(/^compadr features: cannot read /)
   })
 })
+
+describe('compadr features on a repository without a record', () => {
+  let empty: FixtureRepo
+  beforeAll(() => {
+    empty = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'packages/billing/package.json': '{"name": "@atlas/billing"}',
+          ...Object.fromEntries(
+            Array.from({ length: 6 }, (_, i) => [
+              `packages/billing/src/invoice-${i}.ts`,
+              'export {}\n',
+            ])
+          ),
+        },
+      },
+    ])
+  })
+  afterAll(() => empty.remove())
+
+  it('lists the features proposed from the code as comments, outside the plan', async () => {
+    const { code, out } = await run(['features', empty.path])
+    expect(code).toBe(0)
+    expect(out.split('\n').slice(3)).toEqual([
+      'features: {}',
+      '',
+      '# Without a main decision, so not in the plan. A first record of the',
+      '# feature gives it one; the console declares it in the glossary.',
+      '#   billing: @atlas/billing (package @atlas/billing, 6 source files, paths packages/billing/**)',
+    ])
+    expect(out.split('\n')[0]).toContain(
+      'proposed by Compadr from the packages and the zones of the code'
+    )
+  })
+})

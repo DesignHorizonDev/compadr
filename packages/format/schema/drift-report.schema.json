@@ -1637,7 +1637,7 @@
             "type": "string"
           },
           "paths": {
-            "description": "Paths of the code of the feature, from features.yml",
+            "description": "Paths of the code of the feature, from features.yml, or from the folder of a feature proposed from the code",
             "type": "array",
             "items": {
               "type": "string"
@@ -1649,7 +1649,7 @@
               "declared",
               "proposed"
             ],
-            "description": "declared: read in compadr.feature and the glossary; proposed: computed from the relations and the cited code files"
+            "description": "declared: read in compadr.feature and the glossary; proposed: computed from the relations and the cited code files, or from the packages and the zones of a repository without a record"
           },
           "decisions": {
             "type": "array",
@@ -1799,6 +1799,40 @@
               "rules",
               "replaced",
               "conflicts"
+            ],
+            "additionalProperties": false
+          },
+          "basis": {
+            "description": "What a feature proposed from the code of a repository without a record groups",
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "package",
+                  "zone"
+                ],
+                "description": "package: a folder with a package manifest; zone: a zone of the code outside the packages"
+              },
+              "path": {
+                "type": "string",
+                "description": "Folder of the package or of the zone"
+              },
+              "name": {
+                "description": "Name of the package in its manifest, when it has one",
+                "type": "string"
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "Source files of the folder"
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "files"
             ],
             "additionalProperties": false
           },
