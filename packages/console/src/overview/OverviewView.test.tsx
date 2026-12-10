@@ -805,7 +805,15 @@ describe('OverviewView first record', () => {
         }}
       >
         <OverviewView
-          overview={{ ...OVERVIEW, repositories: [OVERVIEW.repositories[0]!] }}
+          overview={{
+            ...OVERVIEW,
+            repositories: [
+              {
+                ...OVERVIEW.repositories[0]!,
+                decisions: { total: 0, inForce: 0, proposed: 0 },
+              },
+            ],
+          }}
           portal={fakePortal({ queue: () => Promise.resolve({ rows: [] }) })}
           onOpenRepository={() => {}}
           onOpenDecision={() => {}}
@@ -831,6 +839,38 @@ describe('OverviewView first record', () => {
       within(card).getByRole('button', { name: 'Open the draft' })
     ).toBeTruthy()
     expect(screen.queryByRole('button', { name: /first record/ })).toBeNull()
+    expect(
+      screen.getByText(
+        'The draft console holds the first record of billing-api, ADR-0001. The repository holds it once a person publishes the draft.',
+        { exact: false }
+      )
+    ).toBeTruthy()
+    expect(screen.queryByText(/has no record yet/)).toBeNull()
+  })
+
+  it('says that the steps of a repository without records wait for the list of its documents', () => {
+    render(
+      <OverviewView
+        overview={{
+          ...OVERVIEW,
+          repositories: [
+            {
+              ...OVERVIEW.repositories[0]!,
+              decisions: { total: 0, inForce: 0, proposed: 0 },
+            },
+          ],
+        }}
+        portal={fakePortal({ queue: () => Promise.resolve({ rows: [] }) })}
+        onOpenRepository={() => {}}
+        onOpenDecision={() => {}}
+        loadSteps={() => new Promise(() => {})}
+      />
+    )
+    expect(
+      screen.getByText(
+        'Compadr is listing the documents of this repository to find its decisions. On a large repository, this can take a minute.'
+      )
+    ).toBeTruthy()
   })
 
   it('offers no template without the action', async () => {

@@ -101,7 +101,9 @@ function repositoryLines(
   state: StepsState,
   draft: DraftAcceptance | undefined,
   served: (view: ViewId) => boolean,
-  fold: boolean
+  fold: boolean,
+  /** The repository has no record: its steps wait for the inventory. */
+  withoutRecords = false
 ): StepLine[] {
   const line = (step: StepText, i = 0, alert?: true): StepLine => ({
     key: `${reportId}:${i}`,
@@ -113,7 +115,9 @@ function repositoryLines(
   if (state.state === 'loading') {
     return [
       line({
-        text: 'Compadr is reading the steps of this repository.',
+        text: withoutRecords
+          ? 'Compadr is listing the documents of this repository to find its decisions. On a large repository, this can take a minute.'
+          : 'Compadr is reading the steps of this repository.',
         action: null,
         blocking: false,
         pill: { tone: 'info', label: 'Loading' },
@@ -241,7 +245,8 @@ export function NextStepsSection({
         steps[r.reportId] ?? { state: 'loading' },
         draftOf(draft, r.reportId),
         served,
-        firstRecord !== undefined
+        firstRecord !== undefined,
+        r.decisions.total === 0
       )
     ),
     ...overview.problems.map((p): StepLine => ({

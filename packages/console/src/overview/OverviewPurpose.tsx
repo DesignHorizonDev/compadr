@@ -46,6 +46,15 @@ function title(
   return `The code departs from ${decisions(departs)} in ${numbers.format(departing)} of ${numbers.format(repositories.length)} repositories`
 }
 
+/** A draft that holds the first record of a repository without records. */
+export interface FirstRecordInDraft {
+  draft: string
+  /** The name of the repository. */
+  repository: string
+  /** The number of the record. */
+  record: number
+}
+
 /**
  * The top band of the Overview: what Compadr found in the repositories, how
  * a correction reaches them, and the terms of the page in a folded list.
@@ -53,10 +62,13 @@ function title(
 export function OverviewPurpose({
   repositories,
   drafts,
+  firstInDraft,
 }: {
   repositories: readonly RepositoryOverview[]
   /** The console keeps drafts: a correction goes to a draft. */
   drafts: boolean
+  /** The first record of a repository without records, in its draft. */
+  firstInDraft?: FirstRecordInDraft
 }) {
   const withRecords = repositories.filter(r => r.decisions.total > 0)
   const withoutRecords = repositories.filter(r => r.decisions.total === 0)
@@ -106,10 +118,13 @@ export function OverviewPurpose({
         <p>
           Compadr reads the decision records of a repository and compares each
           decision with the code that cites it.{' '}
-          {several
-            ? 'None of these repositories has a record yet.'
-            : 'This repository has no record yet.'}
+          {firstInDraft !== undefined
+            ? `The draft ${firstInDraft.draft} holds the first record of ${firstInDraft.repository}, ADR-${String(firstInDraft.record).padStart(4, '0')}. The repository holds it once a person publishes the draft.`
+            : several
+              ? 'None of these repositories has a record yet.'
+              : 'This repository has no record yet.'}
           {drafts &&
+            firstInDraft === undefined &&
             ' Once a first record exists, each correction adds a commit to the draft, and a person publishes the draft as one pull request.'}
         </p>
       ) : (

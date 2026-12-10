@@ -3,7 +3,7 @@ import { useDraft } from '../drafts/draft-context.tsx'
 import { LicenseNote } from '../license/LicenseNote.tsx'
 import { UnservedNote } from './UnservedNote.tsx'
 import type { NextStepList } from '@compadr/format'
-import { OverviewPurpose } from './OverviewPurpose.tsx'
+import { OverviewPurpose, type FirstRecordInDraft } from './OverviewPurpose.tsx'
 import { DriftByDecision } from './DriftByDecision.tsx'
 import {
   CitedWithoutRecord,
@@ -17,7 +17,10 @@ import {
   type StepAction,
   type StepText,
 } from './next-step-text.ts'
-import { useAcceptedInDraft } from '../decisions/DecisionsView.tsx'
+import {
+  useAcceptedInDraft,
+  type AcceptedInDraft,
+} from '../decisions/DecisionsView.tsx'
 import type { ReportSource } from '../reports.ts'
 import {
   draftOf,
@@ -44,6 +47,23 @@ type Loadable<T> =
   | { state: 'error'; message: string }
 
 const numbers = new Intl.NumberFormat('en-US')
+
+/** The draft that holds the first record of a repository without records. */
+function firstInDraftOf(
+  repositories: readonly RepositoryOverview[],
+  draft: AcceptedInDraft | undefined
+): FirstRecordInDraft | undefined {
+  if (draft === undefined || draft.records.size === 0) return undefined
+  const repository = repositories.find(
+    r => r.reportId === draft.baseReportId && r.decisions.total === 0
+  )
+  if (repository === undefined) return undefined
+  return {
+    draft: draft.name,
+    repository: repository.name,
+    record: Math.min(...draft.records),
+  }
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -133,6 +153,7 @@ export function OverviewView({
       <OverviewPurpose
         repositories={overview.repositories}
         drafts={drafts.actions.size > 0}
+        firstInDraft={firstInDraftOf(overview.repositories, accepted)}
       />
       <UnservedNote repositories={overview.unserved ?? []} />
       <p className="content-note overview-meta">
