@@ -355,11 +355,10 @@ describe('ReviewsView', () => {
       name: 'develop is 134 commits behind origin/develop',
     })
     expect(banner.parentElement?.getAttribute('role')).toBe('status')
-    expect(banner.textContent).toContain(
-      'The branches below are compared with develop. They can show changes that origin/develop already holds.'
-    )
-    expect(banner.textContent).toContain(
-      'The console reads develop and runs no git command.'
+    // Two sentences, without a command: the person who reads the page does
+    // not always have a hand on the repository.
+    expect(banner.textContent).toBe(
+      'develop is 134 commits behind origin/developThe branches below can show changes that origin/develop already holds. Compadr compares them again once develop holds these commits.'
     )
     unmount()
     for (const bases of [
