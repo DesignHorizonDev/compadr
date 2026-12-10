@@ -26,15 +26,13 @@ const SKIPPED_FOLDERS = new Set([
   'fixtures',
   'examples',
   'docs',
-  // Tooling, which a team rarely calls a feature.
+  // Helpers of the tests and benchmarks. A folder of tools or scripts can
+  // be the product, and stays.
   'testutil',
   'testutils',
   'testdata',
   'bench',
   'benchmarks',
-  'tools',
-  'devtools',
-  'scripts',
 ])
 
 /** Folders that name no feature: `packages/billing` is the feature `billing`. */
@@ -148,16 +146,17 @@ export function proposeFeaturesFromCode(
   const sources = [...files].filter(isSourceFile)
   // The deepest package first, so that a nested package owns its files.
   const byDepth = [...packages].sort((a, b) => depth(b.dir) - depth(a.dir))
-  const owned = new Map<string, number>()
+  const owners = new Map<string, Set<string>>()
   const outside: string[] = []
   for (const file of sources) {
     const owner = byDepth.find(p => inside(p.dir, file))
     if (owner === undefined) outside.push(file)
-    else owned.set(owner.dir, (owned.get(owner.dir) ?? 0) + 1)
+    else owners.set(owner.dir, (owners.get(owner.dir) ?? new Set()).add(file))
   }
+  const ownedBy = (dir: string) => owners.get(dir) ?? new Set<string>()
   const groups: Group[] = []
   for (const pkg of packages) {
-    const count = owned.get(pkg.dir) ?? 0
+    const count = ownedBy(pkg.dir).size
     const root = pkg.dir === ROOT
     // The root of a workspace often holds a few configuration files only.
     if (count === 0 || (root && count < MIN_ZONE_FILES)) continue
@@ -168,26 +167,23 @@ export function proposeFeaturesFromCode(
         ...(pkg.name === null ? {} : { name: pkg.name }),
         files: count,
       },
-      // The package of the root holds the files at the root only.
-      paths: [root ? '*' : `${pkg.dir}/**`],
+      paths: coverOf(pkg.dir, ownedBy(pkg.dir), sources),
       id: root ? featureId(lastPart(pkg.name ?? 'root')) : folderId(pkg.dir),
       label: pkg.name ?? (root ? 'Root of the repository' : pkg.dir),
     })
   }
-  const zones = new Map<string, number>()
+  const zoneFiles = new Map<string, Set<string>>()
   for (const file of outside) {
     const root = zoneRoot(file)
     if (root === ROOT) continue
-    zones.set(root, (zones.get(root) ?? 0) + 1)
+    zoneFiles.set(root, (zoneFiles.get(root) ?? new Set()).add(file))
   }
-  const zonePaths = [...zones.keys()]
-  for (const [path, count] of zones) {
+  for (const [path, members] of zoneFiles) {
+    const count = members.size
     if (count < MIN_ZONE_FILES) continue
-    // A zone with zones below it holds the files of its own folder only.
-    const parent = zonePaths.some(other => other.startsWith(`${path}/`))
     groups.push({
       basis: { kind: 'zone', path, files: count },
-      paths: [parent ? `${path}/*` : `${path}/**`],
+      paths: coverOf(path, zoneFiles.get(path)!, sources),
       id: folderId(path),
       label: path,
     })
@@ -212,6 +208,42 @@ export function proposeFeaturesFromCode(
       basis,
     }
   })
+}
+
+/**
+ * The paths that cover the files of a feature and no other source file, so
+ * that a file belongs to one proposal only: `<dir>/**` when the feature owns
+ * every source file of its folder, else `<dir>/*` for the files of the
+ * folder itself, and the same for each subfolder that holds some of its
+ * files.
+ */
+function coverOf(
+  dir: string,
+  owned: ReadonlySet<string>,
+  sources: readonly string[]
+): string[] {
+  const under = sources.filter(file => dir === ROOT || inFolder(dir, file))
+  if (dir !== ROOT && under.every(file => owned.has(file))) return [`${dir}/**`]
+  const prefix = dir === ROOT ? '' : `${dir}/`
+  const paths: string[] = []
+  const children = new Set<string>()
+  let direct = false
+  for (const file of under) {
+    if (!owned.has(file)) continue
+    const rest = file.slice(prefix.length)
+    const slash = rest.indexOf('/')
+    if (slash === -1) direct = true
+    else children.add(`${prefix}${rest.slice(0, slash)}`)
+  }
+  if (direct) paths.push(`${prefix}*`)
+  for (const child of [...children].sort()) {
+    paths.push(...coverOf(child, owned, under))
+  }
+  return paths
+}
+
+function inFolder(dir: string, file: string): boolean {
+  return file.startsWith(`${dir}/`)
 }
 
 function depth(dir: string): number {

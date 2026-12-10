@@ -24,6 +24,8 @@ describe('isSourceFile', () => {
     expect(isSourceFile('Makefile')).toBe(false)
     expect(isSourceFile('internal/testutils/fake.go')).toBe(false)
     expect(isSourceFile('bench/read.go')).toBe(false)
+    // A folder of tools or scripts can be the product.
+    expect(isSourceFile('tools/release.ts')).toBe(true)
   })
 })
 
@@ -38,7 +40,7 @@ describe('packageFolders and packageName', () => {
         'internal/devtools/go.mod',
         'packages/billing/src/a.ts',
       ])
-    ).toEqual(['.', 'packages/billing', 'services/tax'])
+    ).toEqual(['.', 'internal/devtools', 'packages/billing', 'services/tax'])
   })
 
   it('reads the name of a package or of a Go module, if any', () => {
@@ -73,7 +75,8 @@ describe('proposeFeaturesFromCode', () => {
         id: 'billing',
         label: '@atlas/billing',
         main: null,
-        paths: ['packages/billing/**'],
+        // The nested package owns its folder: the paths leave it out.
+        paths: ['packages/billing/src/**'],
         source: 'proposed',
         decisions: [],
         basis: {
@@ -91,6 +94,15 @@ describe('proposeFeaturesFromCode', () => {
         source: 'proposed',
         decisions: [],
         basis: { kind: 'zone', path: 'src/invoices', files: 11 },
+      },
+      {
+        id: 'scripts',
+        label: 'scripts',
+        main: null,
+        paths: ['scripts/**'],
+        source: 'proposed',
+        decisions: [],
+        basis: { kind: 'zone', path: 'scripts', files: 6 },
       },
       {
         id: 'billing-plugins-pdf',
@@ -125,8 +137,27 @@ describe('proposeFeaturesFromCode', () => {
         ['pebble', 'github.com/acme/pebble', ['*'], 40],
         ['sstable-block', 'sstable/block', ['sstable/block/**'], 7],
         ['sstable', 'sstable', ['sstable/*'], 6],
+        ['internal-devtools', 'internal/devtools', ['internal/devtools/**'], 3],
       ]
     )
+  })
+
+  it('gives no feature to the root of a monorepo without code at the root', () => {
+    const features = proposeFeaturesFromCode(
+      [
+        ...sources('packages/billing/src', 6),
+        ...sources('packages/tax/src', 5),
+      ],
+      [
+        { dir: '.', name: 'atlas' },
+        { dir: 'packages/billing', name: '@atlas/billing' },
+        { dir: 'packages/tax', name: '@atlas/tax' },
+      ]
+    )
+    expect(features.map(f => [f.id, f.paths])).toEqual([
+      ['billing', ['packages/billing/**']],
+      ['tax', ['packages/tax/**']],
+    ])
   })
 
   it('leaves out a root with a few files, as a zone', () => {
