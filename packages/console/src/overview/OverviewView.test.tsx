@@ -390,6 +390,20 @@ describe('OverviewView drift by decision', () => {
     expect(onOpenDecision).toHaveBeenCalledWith('api', 7)
   })
 
+  it('says that the first computation of the drift can take a few minutes', () => {
+    renderView(
+      fakePortal({
+        overview: () => Promise.resolve(OVERVIEW),
+        queue: () => new Promise(() => {}),
+      })
+    )
+    expect(
+      screen.getByText(
+        'Loading the drift… The first computation of a repository can take a few minutes.'
+      )
+    ).toBeTruthy()
+  })
+
   it('says when the drift cannot be loaded', async () => {
     renderView(
       fakePortal({

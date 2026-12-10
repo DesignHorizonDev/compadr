@@ -179,7 +179,10 @@ export function OverviewView({
       </div>
 
       {queue.state === 'loading' ? (
-        <p className="empty">Loading the drift…</p>
+        <p className="empty">
+          Loading the drift… The first computation of a repository can take a
+          few minutes.
+        </p>
       ) : queue.state === 'error' ? (
         <p className="empty" role="alert">
           The drift cannot be loaded: {queue.message}

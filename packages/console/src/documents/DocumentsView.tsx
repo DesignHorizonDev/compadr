@@ -542,7 +542,7 @@ export function DocumentsView({
         onOpenDraft={onOpenDraft}
       />
       {loaded.state === 'loading' && (
-        <p className="muted">Reading the documents of the repository…</p>
+        <p className="muted">Loading the documents of the repository…</p>
       )}
       {loaded.state === 'error' && (
         <Card>

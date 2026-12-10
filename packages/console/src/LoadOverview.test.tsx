@@ -23,7 +23,7 @@ function show(overview: () => Promise<PortalOverview | null>) {
 describe('LoadOverview', () => {
   it('says that it reads the reports, then shows the overview', async () => {
     show(() => Promise.resolve(OVERVIEW))
-    expect(screen.getByText('Reading the reports…')).toBeTruthy()
+    expect(screen.getByText('Loading the reports…')).toBeTruthy()
     expect(await screen.findByText('0 repositories')).toBeTruthy()
   })
 

@@ -1023,7 +1023,7 @@ describe('DecisionsView', () => {
 
     const { rerender } = render(view(draftAt('shop--draft.1', 1)))
     // The page shows no step while it reads the draft.
-    expect(screen.getByText('Reading the draft…')).toBeTruthy()
+    expect(screen.getByText('Loading the draft…')).toBeTruthy()
     expect(
       screen.queryByText('The code already applies this decision')
     ).toBeNull()
