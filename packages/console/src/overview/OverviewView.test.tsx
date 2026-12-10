@@ -8,7 +8,7 @@ import {
   type DraftContextValue,
 } from '../drafts/draft-context.tsx'
 import type { DraftState } from '../drafts.ts'
-import { DraftLine, OverviewView } from './OverviewView.tsx'
+import { OverviewView, proposedCaption } from './OverviewView.tsx'
 import { fakePortal } from '../testing/portal.ts'
 
 afterEach(cleanup)
@@ -700,7 +700,7 @@ describe('OverviewView first record', () => {
     expect(init).toHaveBeenCalledWith('api', { kind: 'template' })
   })
 
-  it('says on the card how many proposed decisions the draft accepts', async () => {
+  it('counts on the card the proposed decisions that the draft accepts', async () => {
     const proposed = stepList('billing-api', [
       {
         kind: 'accept-proposed',
@@ -751,11 +751,12 @@ describe('OverviewView first record', () => {
       </DraftContext.Provider>
     )
     const card = await screen.findByRole('region', { name: 'billing-api' })
-    // The card keeps the number of the reference, and names the draft.
-    expect(within(card).getByText('proposed').textContent).toBe('2proposed')
-    expect((await within(card).findByText(/The draft/)).textContent).toBe(
-      'The draft console accepts 1 of them. It stays proposed until a person publishes the draft.'
-    )
+    // The card keeps the number of the reference, and counts in its caption
+    // the decisions that the draft accepts: here 1 of 2.
+    expect(
+      (await within(card).findByText(/accepted in the draft/)).textContent
+    ).toBe('2proposed · 1 accepted in the draft')
+    expect(within(card).queryByText(/stays? proposed/)).toBeNull()
   })
 
   it('gives the card and the banner the same step once the draft holds the first record', async () => {
@@ -825,21 +826,11 @@ describe('OverviewView first record', () => {
   })
 })
 
-describe('the line of the draft on a repository card', () => {
-  it('fits the number of the proposed decisions that the draft accepts', () => {
-    const line = (count: number, proposed: number) => {
-      const view = render(
-        <DraftLine name="console" count={count} proposed={proposed} />
-      )
-      const text = view.container.textContent
-      view.unmount()
-      return text
-    }
-    expect(line(1, 1)).toBe(
-      'The draft console accepts it. It stays proposed until a person publishes the draft.'
-    )
-    expect(line(2, 3)).toBe(
-      'The draft console accepts 2 of them. They stay proposed until a person publishes the draft.'
-    )
+describe('the caption of the proposed decisions on a repository card', () => {
+  it('counts the proposed decisions that the draft accepts', () => {
+    expect(proposedCaption(2, 0)).toBe('proposed')
+    expect(proposedCaption(2, 1)).toBe('proposed · 1 accepted in the draft')
+    expect(proposedCaption(2, 2)).toBe('proposed · all accepted in the draft')
+    expect(proposedCaption(1, 1)).toBe('proposed · all accepted in the draft')
   })
 })

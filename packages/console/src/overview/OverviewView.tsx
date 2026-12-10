@@ -280,25 +280,14 @@ function acceptedOnCard(
   return count === 0 ? undefined : { name: draft.name, count }
 }
 
-/** The line of a card that says which proposed decisions the draft accepts. */
-export function DraftLine({
-  name,
-  count,
-  proposed,
-}: {
-  name: string
-  count: number
-  proposed: number
-}) {
-  const accepts =
-    proposed === 1 && count === 1 ? 'accepts it' : `accepts ${count} of them`
-  return (
-    <p className="repository-draft muted">
-      The draft <code>{name}</code> {accepts}.{' '}
-      {count === 1 ? 'It stays' : 'They stay'} proposed until a person publishes
-      the draft.
-    </p>
-  )
+/**
+ * The caption of the number of proposed decisions on a card, with how many
+ * of them the draft accepts.
+ */
+export function proposedCaption(proposed: number, accepted: number): string {
+  if (accepted === 0) return 'proposed'
+  if (accepted >= proposed) return 'proposed · all accepted in the draft'
+  return `proposed · ${numbers.format(accepted)} accepted in the draft`
 }
 
 function RepositoryCard({
@@ -342,7 +331,8 @@ function RepositoryCard({
           {inForce(r) === 1 ? 'decision in force' : 'decisions in force'}
         </div>
         <div>
-          <b>{numbers.format(r.decisions.proposed)}</b>proposed
+          <b>{numbers.format(r.decisions.proposed)}</b>
+          {proposedCaption(r.decisions.proposed, inDraft?.count ?? 0)}
         </div>
         <div>
           <b>
@@ -353,13 +343,6 @@ function RepositoryCard({
           zones covered
         </div>
       </div>
-      {inDraft && (
-        <DraftLine
-          name={inDraft.name}
-          count={inDraft.count}
-          proposed={r.decisions.proposed}
-        />
-      )}
       {next?.action && (
         <p className="repository-next">
           <span>Next: {next.text}</span>
