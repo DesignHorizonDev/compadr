@@ -20,6 +20,11 @@ export {
   CheckedCommandError,
 } from './checked-command.ts'
 export {
+  buildFeatureCorrection,
+  FeatureCommandError,
+  type FeatureCorrection,
+} from './feature-command.ts'
+export {
   buildInitCorrection,
   firstRecordFile,
   INIT_FILES,

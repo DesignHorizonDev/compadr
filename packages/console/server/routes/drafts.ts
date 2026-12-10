@@ -6,6 +6,7 @@ import {
   AnchorCommandError,
   CheckedCommandError,
   DraftError,
+  FeatureCommandError,
   InitCommandError,
   RulesCommandError,
 } from '@compadr/cli/drafts'
@@ -117,6 +118,18 @@ const HANDLERS: { [A in DraftActionName]: DraftActionHandler<A> } = {
     run: (drafts, id, request, actor) =>
       drafts.validateRules(id, request, actor),
     refusals: [RulesCommandError],
+  },
+  features: {
+    read: body => ({
+      feature: body.feature as string,
+      label: body.label as string,
+      description: body.description as string,
+      paths: body.paths as string[],
+      main: (body.main ?? null) as number | null,
+      draft: body.draft as string | undefined,
+    }),
+    run: (drafts, id, request, actor) => drafts.feature(id, request, actor),
+    refusals: [FeatureCommandError],
   },
   init: {
     read: body => ({

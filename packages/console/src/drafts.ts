@@ -6,7 +6,8 @@
 // - `POST /api/drafts/:id/anchors` anchors references on their symbol;
 // - `POST /api/drafts/:id/accepts` accepts a proposed decision;
 // - `POST /api/drafts/:id/rules` validates the rules in force of a feature;
-// - `POST /api/drafts/:id/init` writes the first record of a repository.
+// - `POST /api/drafts/:id/init` writes the first record of a repository;
+// - `POST /api/drafts/:id/features` declares or corrects a feature.
 //
 // The publication stays an explicit command of the command line. The
 // development server has no drafts: the routes answer 404, and the console
@@ -95,6 +96,19 @@ export interface InitDraftRequest {
   draft?: string
 }
 
+/**
+ * The entry of a feature in features.yml, as a person writes it: a proposed
+ * feature becomes declared, a declared one is corrected.
+ */
+export interface FeatureRequest {
+  feature: string
+  label: string
+  description: string
+  paths: string[]
+  main: number | null
+  draft?: string
+}
+
 export interface ValidateRulesRequest {
   /** Identifier of the feature. The server reads the consolidation itself. */
   feature: string
@@ -114,6 +128,7 @@ export interface DraftActionRequests {
   accepts: AcceptDecisionRequest
   rules: ValidateRulesRequest
   init: InitDraftRequest
+  features: FeatureRequest
 }
 
 export type DraftActionName = keyof DraftActionRequests
@@ -130,6 +145,7 @@ export const DRAFT_ACTIONS: Readonly<
   accepts: { origin: 'person' },
   rules: { origin: 'person' },
   init: { origin: 'person' },
+  features: { origin: 'person' },
 }
 
 export interface DraftSource {
@@ -147,6 +163,8 @@ export interface DraftSource {
   ): Promise<DraftState>
   /** Writes the first record of a repository without records. */
   init(reportId: string, request: InitDraftRequest): Promise<DraftState>
+  /** Declares or corrects a feature in features.yml. */
+  feature(reportId: string, request: FeatureRequest): Promise<DraftState>
 }
 
 async function answer<T>(response: Response, route: string): Promise<T> {
@@ -200,6 +218,7 @@ export function httpDraftSource(
     accept: (reportId, request) => act(reportId, 'accepts', request),
     validateRules: (reportId, request) => act(reportId, 'rules', request),
     init: (reportId, request) => act(reportId, 'init', request),
+    feature: (reportId, request) => act(reportId, 'features', request),
   }
 }
 

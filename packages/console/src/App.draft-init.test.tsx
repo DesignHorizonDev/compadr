@@ -71,6 +71,7 @@ const drafts: DraftSource = {
   anchor: unused,
   accept: unused,
   validateRules: unused,
+  feature: unused,
   init: reportId => Promise.resolve(state(reportId, 1)),
 }
 

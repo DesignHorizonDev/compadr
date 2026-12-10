@@ -241,6 +241,7 @@ describe('DecisionsView', () => {
           init: reject,
           actions: new Set(),
           validateRules: reject,
+          feature: reject,
           accept: request => {
             sent.push(request)
             return Promise.resolve({
@@ -661,6 +662,7 @@ describe('DecisionsView', () => {
           init: reject,
           accept: reject,
           validateRules: reject,
+          feature: reject,
           actions: new Set(['accepts'] as const),
           showReport: () => {},
           selectDraft: () => {},
@@ -800,6 +802,7 @@ describe('DecisionsView', () => {
       init: reject,
       actions,
       validateRules: reject,
+      feature: reject,
       accept: (request: AcceptDecisionRequest) => {
         sent.push(request)
         return Promise.resolve({
@@ -885,6 +888,7 @@ describe('DecisionsView', () => {
       init: reject,
       accept: reject,
       validateRules: reject,
+      feature: reject,
       actions: new Set(['accepts'] as const),
       showReport: () => {},
       selectDraft: () => {},
@@ -973,6 +977,7 @@ describe('DecisionsView', () => {
           init: reject,
           accept: reject,
           validateRules: reject,
+          feature: reject,
           actions: new Set(['accepts'] as const),
           showReport: () => {},
           selectDraft: () => {},
@@ -1140,6 +1145,7 @@ describe('DecisionsView', () => {
           accept: reject,
           actions: new Set(['checks']),
           validateRules: reject,
+          feature: reject,
           showReport: () => {},
           selectDraft: () => {},
         }}

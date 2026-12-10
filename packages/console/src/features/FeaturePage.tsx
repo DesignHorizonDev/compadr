@@ -1,10 +1,12 @@
 // The page of a feature: its decisions, its rules in force, the files of its
 // paths and its facts, in cards. A proposal from the code explains its
 // grouping.
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { Decision, DriftReport, Feature } from '@compadr/format'
+import { FEATURE_GLOSSARY } from '@compadr/format'
 import type { DriftLevel } from '../drift/signals.ts'
 import { decisionLabelIn } from '../drift/signals.ts'
+import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
 import { count } from '../format.ts'
 import type { ReportSource } from '../reports.ts'
 import {
@@ -25,6 +27,7 @@ import {
   type FeatureDecisionRow,
 } from './feature-page.ts'
 import { RulesInForce, StateBadge } from './FeaturesView.tsx'
+import { FeatureForm } from './FeatureForm.tsx'
 import { Markdown } from './markdown.tsx'
 
 export interface FeaturePageProps {
@@ -48,10 +51,27 @@ export function FeaturePage(props: FeaturePageProps) {
   const origin = featureOrigin(report, feature)
   const label = useMemo(() => decisionLabelIn(report.decisions), [report])
   const decisions = feature.decisions.length
+  const { actions } = useDraft()
+  const [editing, setEditing] = useState(false)
+  // Without a link to fix, the correction is the main action of the page.
+  const links = featureLinks(report, feature)
+  const quiet = links.broken === 0 && links.review === 0
   return (
     <article className="feature-page" aria-label={feature.label}>
       <PageHeader
         title={feature.label}
+        actions={
+          !proposed &&
+          actions.has('features') &&
+          !editing && (
+            <Button
+              variant={quiet ? 'primary' : 'secondary'}
+              onClick={() => setEditing(true)}
+            >
+              Edit the feature
+            </Button>
+          )
+        }
         meta={
           <>
             <StatusPill tone={proposed ? 'info' : 'in-sync'}>
@@ -89,7 +109,18 @@ export function FeaturePage(props: FeaturePageProps) {
       {proposed && feature.decisions.length === 0 ? (
         <ProposedFeature {...props} />
       ) : (
-        <FeatureCards {...props} />
+        <FeatureCards
+          {...props}
+          form={
+            editing && (
+              <FeatureForm
+                report={report}
+                feature={feature}
+                onClose={() => setEditing(false)}
+              />
+            )
+          }
+        />
       )}
     </article>
   )
@@ -102,7 +133,8 @@ function FeatureCards({
   onOpenDecision,
   onOpenDrift,
   onFirstRecord,
-}: FeaturePageProps) {
+  form,
+}: FeaturePageProps & { form: ReactNode }) {
   const links = useMemo(() => featureLinks(report, feature), [report, feature])
   const rows = useMemo(
     () => featureDecisionRows(report, feature),
@@ -190,6 +222,7 @@ function FeatureCards({
           )}
         </div>
         <aside className="feature-aside" aria-label="About the feature">
+          {form}
           <PathsCard feature={feature} />
           <Card title="Facts">
             <dl className="facts">
@@ -238,11 +271,30 @@ function FeatureCards({
 function ProposedFeature({ report, feature, onFirstRecord }: FeaturePageProps) {
   const basis = feature.basis
   const origin = featureOrigin(report, feature)
+  const { actions, feature: declare } = useDraft()
+  const glossary = `${report.repository.adrDir}/${FEATURE_GLOSSARY}`
   return (
     <>
       <ActionBanner
         tone="info"
         kicker="Proposed feature"
+        actions={
+          actions.has('features') && (
+            <AddToDraftButton
+              primary
+              label="Declare in the draft"
+              add={() =>
+                declare({
+                  feature: feature.id,
+                  label: feature.label,
+                  description: feature.description ?? '',
+                  paths: feature.paths ?? [],
+                  main: null,
+                })
+              }
+            />
+          )
+        }
         title={
           basis === undefined ? (
             <>Compadr proposes the feature {feature.label}</>
@@ -272,8 +324,15 @@ function ProposedFeature({ report, feature, onFirstRecord }: FeaturePageProps) {
         }
       >
         <p>
-          The repository does not declare this feature. Nothing changes in the
-          repository until a person declares it.
+          {actions.has('features') ? (
+            <>
+              The declaration adds the feature to <code>{glossary}</code> in the
+              draft. Nothing changes in the repository before a person publishes
+              the draft.
+            </>
+          ) : (
+            'The repository does not declare this feature. Nothing changes in the repository until a person declares it.'
+          )}
         </p>
       </ActionBanner>
       <div className="feature-columns">

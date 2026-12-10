@@ -245,6 +245,7 @@ describe('the consolidated rules of a feature', () => {
           init: reject,
           actions: new Set(),
           accept: reject,
+          feature: reject,
           validateRules: request => {
             sent.push(request)
             return Promise.resolve({

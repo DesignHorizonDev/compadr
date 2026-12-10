@@ -61,6 +61,7 @@ describe('localCapabilities', () => {
       'draft:accepts',
       'draft:rules',
       'draft:init',
+      'draft:features',
     ])
   })
 

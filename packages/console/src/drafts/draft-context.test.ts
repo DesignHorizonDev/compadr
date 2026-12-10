@@ -30,6 +30,7 @@ function source(
     anchor: unused,
     accept: unused,
     validateRules: unused,
+    feature: unused,
     init: (reportId, request) => {
       sent.push([reportId, request])
       return Promise.resolve(state(reportId))

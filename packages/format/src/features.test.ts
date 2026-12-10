@@ -71,6 +71,59 @@ describe('writeFeatureGlossary', () => {
     ])
   })
 
+  it('writes the description and the paths, and keeps the other keys', () => {
+    const existing = [
+      'trash:',
+      '  label: Trash',
+      '  main: 35',
+      '  description: Old text.',
+      '  paths: [src/old/**]',
+      '  decisions: [36]',
+      '',
+    ].join('\n')
+    const entry = { id: 'trash', label: 'Trash and restore', main: 35 }
+    const written = writeFeatureGlossary(existing, [
+      {
+        ...entry,
+        description: 'Deleted items go to a trash.',
+        paths: ['src/trash/**'],
+      },
+    ])
+    expect(parseFeatureGlossary(written).features).toEqual([
+      {
+        ...entry,
+        description: 'Deleted items go to a trash.',
+        paths: ['src/trash/**'],
+        decisions: [{ number: 36 }],
+      },
+    ])
+    // Empty values remove the keys; absent ones keep them.
+    const cleared = writeFeatureGlossary(written, [
+      { ...entry, description: '', paths: [] },
+    ])
+    expect(cleared).not.toMatch(/description|paths/)
+    expect(writeFeatureGlossary(written, [entry])).toBe(written)
+    expect(
+      parseFeatureGlossary(
+        writeFeatureGlossary(null, [
+          {
+            id: 'billing',
+            label: 'Billing',
+            main: null,
+            paths: ['packages/billing/**'],
+          },
+        ])
+      ).features
+    ).toEqual([
+      {
+        id: 'billing',
+        label: 'Billing',
+        main: null,
+        paths: ['packages/billing/**'],
+      },
+    ])
+  })
+
   it('refuses an invalid identifier', () => {
     expect(() =>
       writeFeatureGlossary(null, [{ id: 'Billing', label: 'B', main: 1 }])

@@ -8,6 +8,7 @@ import {
   type DraftActionName,
   type DraftSource,
   type DraftState,
+  type FeatureRequest,
   type InitDraftRequest,
   type ValidateRulesRequest,
 } from '../drafts.ts'
@@ -20,6 +21,8 @@ export interface DraftContextValue {
   anchor: (request: AnchorRequest) => Promise<DraftState>
   accept: (request: AcceptDecisionRequest) => Promise<DraftState>
   validateRules: (request: ValidateRulesRequest) => Promise<DraftState>
+  /** Declares or corrects a feature in features.yml. */
+  feature: (request: FeatureRequest) => Promise<DraftState>
   /**
    * Writes the first record of the repository of report `reportId`, which
    * need not be the report on screen, into the selected draft.
@@ -43,6 +46,7 @@ const NO_DRAFT: DraftContextValue = {
   anchor: () => Promise.reject(new Error('The console keeps no draft')),
   accept: () => Promise.reject(new Error('The console keeps no draft')),
   validateRules: () => Promise.reject(new Error('The console keeps no draft')),
+  feature: () => Promise.reject(new Error('The console keeps no draft')),
   init: () => Promise.reject(new Error('The console keeps no draft')),
   actions: new Set(),
   showReport: () => {},

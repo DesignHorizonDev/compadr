@@ -10,6 +10,7 @@ import {
   buildCorrection,
   buildInitCorrection,
   buildRulesCorrection,
+  buildFeatureCorrection,
   checkDraftName,
   DraftStore,
   runCommand,
@@ -35,6 +36,7 @@ import type {
   DraftState,
   InitDraftRequest,
   ValidateRulesRequest,
+  FeatureRequest,
 } from '../src/drafts.ts'
 
 export interface DraftRepository {
@@ -125,6 +127,12 @@ export interface ConsoleDrafts {
   init(
     reportId: string,
     request: InitDraftRequest,
+    actor?: DraftActor
+  ): Promise<DraftState>
+  /** Declares or corrects a feature: only its entry of features.yml changes. */
+  feature(
+    reportId: string,
+    request: FeatureRequest,
     actor?: DraftActor
   ): Promise<DraftState>
   /**
@@ -685,6 +693,31 @@ export function consoleDrafts(
               ? {}
               : { start: await readStart(start, report, read) }),
           })
+      )
+    },
+
+    feature: (reportId, request, actor) => {
+      const { feature, label, description, paths, main } = request
+      if (
+        typeof feature !== 'string' ||
+        typeof label !== 'string' ||
+        typeof description !== 'string' ||
+        !Array.isArray(paths) ||
+        !paths.every(path => typeof path === 'string') ||
+        (main !== null && !Number.isInteger(main))
+      ) {
+        throw new DraftRequestError(
+          'a feature needs its identifier, label, description, paths and main decision'
+        )
+      }
+      return add(
+        reportId,
+        request.draft,
+        authorOf(actor),
+        (repository, _d, report, read) =>
+          buildFeatureCorrection(repository.repository, report, request, file =>
+            read(file).catch(() => null)
+          )
       )
     },
 

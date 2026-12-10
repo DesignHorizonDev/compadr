@@ -258,7 +258,9 @@ function mainOf(feature: FeatureEntry): number | string | null {
 
 /**
  * Writes `features` into the glossary `existing` (or a new one). Other
- * features and the comments of the file are kept.
+ * features and the comments of the file are kept. A description or paths
+ * given replace those of the entry, and an empty one removes them; the
+ * other keys of the entry stay.
  */
 export function writeFeatureGlossary(
   existing: string | null,
@@ -290,12 +292,19 @@ export function writeFeatureGlossary(
             : { label: feature.label, main: mainOf(feature) }
         )
       )
-      continue
+    } else {
+      document.setIn([feature.id, 'label'], feature.label)
+      const main = mainOf(feature)
+      if (main === null) document.deleteIn([feature.id, 'main'])
+      else document.setIn([feature.id, 'main'], main)
     }
-    document.setIn([feature.id, 'label'], feature.label)
-    const main = mainOf(feature)
-    if (main === null) document.deleteIn([feature.id, 'main'])
-    else document.setIn([feature.id, 'main'], main)
+    const { description, paths } = feature
+    if (description === '') document.deleteIn([feature.id, 'description'])
+    else if (description !== undefined)
+      document.setIn([feature.id, 'description'], description)
+    if (paths?.length === 0) document.deleteIn([feature.id, 'paths'])
+    else if (paths !== undefined)
+      document.setIn([feature.id, 'paths'], document.createNode(paths))
   }
   const yaml = document.toString({
     lineWidth: 0,

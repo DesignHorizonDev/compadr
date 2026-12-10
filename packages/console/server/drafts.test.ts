@@ -562,6 +562,25 @@ describe('the drafts of the console server', () => {
     expect((await fetch(`${url}/api/drafts/unknown`)).status).toBe(404)
   })
 
+  it('refuses a feature that the report does not have, and a bad body', async () => {
+    const feature = {
+      feature: 'nothing',
+      label: 'Nothing',
+      description: '',
+      paths: [],
+      main: null,
+    }
+    const unknown = await post(`/api/drafts/${id}/features`, feature)
+    expect(unknown.status).toBe(400)
+    expect(await unknown.json()).toEqual({
+      error: 'the report has no feature nothing',
+    })
+    expect(
+      (await post(`/api/drafts/${id}/features`, { ...feature, paths: 'x' }))
+        .status
+    ).toBe(400)
+  })
+
   it('refuses a first record in a folder that holds one, and an unknown kind', async () => {
     const held = await post(`/api/drafts/${id}/init`, { kind: 'template' })
     expect(held.status).toBe(400)

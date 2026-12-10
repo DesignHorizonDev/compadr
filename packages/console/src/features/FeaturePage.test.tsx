@@ -2,6 +2,11 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { DriftReport, Feature } from '@compadr/format'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  DraftContext,
+  type DraftContextValue,
+} from '../drafts/draft-context.tsx'
+import type { DraftState } from '../drafts.ts'
 import { makeFeatureReport, makeReport } from '../testing/report.ts'
 import {
   featureDecisionRows,
@@ -289,5 +294,91 @@ describe('the page of a proposed feature', () => {
     expect(
       screen.getByText(/Compadr proposes the feature atlas/).textContent
     ).toBe('Compadr proposes the feature atlas from the root of the repository')
+  })
+})
+
+describe('the correction of a feature in the draft', () => {
+  const DRAFT = { name: 'main', commits: [] } as unknown as DraftState
+  function withDraft(
+    report: DriftReport,
+    open: { id: string; proposed: boolean }
+  ) {
+    const feature = vi.fn(() => Promise.resolve(DRAFT))
+    const draft = {
+      draft: DRAFT,
+      actions: new Set(['features']),
+      feature,
+    } as unknown as DraftContextValue
+    render(
+      <DraftContext.Provider value={draft}>
+        <FeaturesView
+          report={report}
+          open={open}
+          onOpen={vi.fn()}
+          onOpenDecision={vi.fn()}
+          onOpenDrift={vi.fn()}
+          onFirstRecord={vi.fn()}
+        />
+      </DraftContext.Provider>
+    )
+    return feature
+  }
+
+  it('corrects a declared feature from a form in the draft', async () => {
+    const user = userEvent.setup()
+    const report = declaredReport()
+    const billing = report.features![0]!
+    const feature = withDraft(report, { id: 'billing', proposed: false })
+    await user.click(screen.getByRole('button', { name: 'Edit the feature' }))
+    const form = within(
+      screen.getByRole('region', { name: 'Correct the feature' })
+    )
+    const label = form.getByLabelText('Label')
+    await user.clear(label)
+    await user.type(label, 'Invoices')
+    await user.type(form.getByLabelText('Paths, one per line'), '\nsrc/pdf/**')
+    await user.click(
+      form.getByRole('button', { name: 'Add the correction to the draft' })
+    )
+    expect(feature).toHaveBeenCalledWith({
+      feature: 'billing',
+      label: 'Invoices',
+      description: billing.description,
+      paths: ['src/billing/**', 'src/legacy/**', 'src/pdf/**'],
+      main: billing.main,
+    })
+    await user.click(form.getByRole('button', { name: 'Cancel' }))
+    expect(
+      screen.queryByRole('region', { name: 'Correct the feature' })
+    ).toBeNull()
+  })
+
+  it('declares a proposal from the code with its paths', async () => {
+    const user = userEvent.setup()
+    const feature = withDraft(
+      makeReport({}, { decisions: [], features: [PROPOSAL] }),
+      { id: 'billing', proposed: true }
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Declare in the draft' })
+    )
+    expect(feature).toHaveBeenCalledWith({
+      feature: 'billing',
+      label: '@atlas/billing',
+      description: '',
+      paths: ['packages/billing/**'],
+      main: null,
+    })
+    // A proposal is declared as it stands: it has no form.
+    expect(
+      screen.queryByRole('button', { name: 'Edit the feature' })
+    ).toBeNull()
+  })
+
+  it('offers no correction without a draft', () => {
+    view(declaredReport(), { id: 'billing', proposed: false })
+    expect(
+      screen.queryByRole('button', { name: 'Edit the feature' })
+    ).toBeNull()
   })
 })

@@ -14,6 +14,7 @@ export const ACTIONS = [
   'draft:accepts',
   'draft:rules',
   'draft:init',
+  'draft:features',
   'draft:publish',
   'assist:plain',
   'assist:draft',
