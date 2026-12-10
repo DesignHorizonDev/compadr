@@ -142,4 +142,67 @@ describe('the button of a first record', () => {
       within(card).queryByRole('button', { name: 'Open Documents' })
     ).toBeNull()
   })
+
+  it('keeps the documents of a repository whose first record is not the main step', async () => {
+    const [shop] = OVERVIEW.repositories
+    const onAction = vi.fn()
+    render(
+      <Section
+        overview={{
+          ...OVERVIEW,
+          repositories: [
+            {
+              ...shop!,
+              reportId: 'api',
+              name: 'api',
+              decisions: { total: 3, inForce: 3, proposed: 0, accepted: 3 },
+              signals: { broken: 1, review: 0, order: 0 },
+              steps: [
+                {
+                  kind: 'fix-broken',
+                  target: { kind: 'repository' },
+                  method: 'automatic',
+                  verification: 'no-broken-signal',
+                  data: { broken: 1 },
+                },
+              ],
+            },
+            {
+              ...shop!,
+              steps: [
+                {
+                  kind: 'candidate-documents',
+                  target: { kind: 'repository' },
+                  method: 'automatic',
+                  verification: 'has-decision',
+                  data: {
+                    probableDecisions: 2,
+                    drafts: 1,
+                    citations: 4,
+                    citingFiles: 2,
+                  },
+                },
+                ...(shop!.steps ?? []),
+              ],
+            },
+          ],
+        }}
+        onAction={onAction}
+        firstRecord={{ init: () => Promise.resolve({} as DraftState) }}
+      />
+    )
+    const user = userEvent.setup()
+    const card = screen.getByRole('region', { name: /^Next steps/ })
+    expect(card.querySelector('.ui-banner-kicker')?.textContent).toBe(
+      'Next step\u00a0· api'
+    )
+    await user.click(within(card).getByText('1 other step'))
+    await user.click(
+      within(card).getByRole('button', { name: 'See the 3 documents of shop' })
+    )
+    expect(onAction).toHaveBeenCalledWith('shop', {
+      view: 'documents',
+      label: 'Open Documents',
+    })
+  })
 })

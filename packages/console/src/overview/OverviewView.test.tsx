@@ -738,6 +738,63 @@ describe('OverviewView first record', () => {
     )
   })
 
+  it('gives the card and the banner the same step once the draft holds the first record', async () => {
+    const reject = () => Promise.reject(new Error('not in this test'))
+    const drafted = {
+      decisions: [{ number: 1, status: 'proposed' }],
+    } as unknown as DriftReport
+    render(
+      <DraftContext.Provider
+        value={{
+          draft: {
+            name: 'console',
+            repository: '/repo',
+            baseReportId: 'api',
+            reportId: 'api--draft.1',
+            base: 'c'.repeat(40),
+            baseBranch: 'main',
+            commits: [],
+            drafts: [],
+          },
+          check: reject,
+          anchor: reject,
+          init: vi.fn(),
+          accept: reject,
+          validateRules: reject,
+          actions: new Set(['init'] as const),
+          showReport: () => {},
+          selectDraft: () => {},
+        }}
+      >
+        <OverviewView
+          overview={{ ...OVERVIEW, repositories: [OVERVIEW.repositories[0]!] }}
+          portal={fakePortal({ queue: () => Promise.resolve({ rows: [] }) })}
+          onOpenRepository={() => {}}
+          onOpenDecision={() => {}}
+          loadSteps={() => Promise.resolve(EMPTY)}
+          reports={{ get: () => Promise.resolve(drafted) }}
+        />
+      </DraftContext.Provider>
+    )
+    const banner = await screen.findByRole('region', {
+      name: /^In the draft: The draft console holds the first record/,
+    })
+    const card = screen.getByRole('region', { name: 'billing-api' })
+    const step = within(banner)
+      .getByRole('heading', { level: 2 })
+      .textContent.replace(/^In the draft:\s*/, '')
+    expect(card.querySelector('.repository-next span')?.textContent).toBe(
+      `Next: ${step}`
+    )
+    expect(
+      within(banner).getByRole('button', { name: /^Open the draft/ })
+    ).toBeTruthy()
+    expect(
+      within(card).getByRole('button', { name: 'Open the draft' })
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /first record/ })).toBeNull()
+  })
+
   it('offers no template without the action', async () => {
     renderWithDrafts(null)
     // The step shows in the list and on the card of the repository.

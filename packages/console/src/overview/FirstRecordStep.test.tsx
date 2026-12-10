@@ -116,6 +116,31 @@ describe('the step of a first record', () => {
     expect(init).toHaveBeenCalledWith('shop', undefined)
   })
 
+  it('asks for another start when the server refuses the chosen one', async () => {
+    const init = vi.fn(() =>
+      Promise.reject(
+        new Error(
+          'docs/architecture/mail.md holds more than 200000 characters, and a first record copies a shorter document'
+        )
+      )
+    )
+    const { user, onAction } = renderStep(init)
+    await screen.findByRole('option', { name: /mail\.md/ })
+    await user.click(
+      screen.getByRole('button', { name: 'Write the first record' })
+    )
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'The record cannot be written: docs/architecture/mail.md holds more than 200000 characters, and a first record copies a shorter document. Choose another start, or an empty record from the template.'
+    )
+    expect(onAction).not.toHaveBeenCalled()
+    // The button writes again from the start that the person chooses then.
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Write the first record',
+      }).disabled
+    ).toBe(false)
+  })
+
   it('links to the documents and to the way to start', async () => {
     const { user, onAction } = renderStep()
     await user.click(

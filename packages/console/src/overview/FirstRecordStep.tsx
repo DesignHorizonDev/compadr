@@ -197,7 +197,11 @@ export function FirstRecordStep({
         </select>
       </label>
       {state.state === 'failed' && (
-        <p role="alert">The record cannot be written: {state.message}</p>
+        <p role="alert">
+          The record cannot be written: {state.message}
+          {selected.start !== undefined &&
+            `${state.message.endsWith('.') ? '' : '.'} Choose another start, or an empty record from the template.`}
+        </p>
       )}
     </ActionBanner>
   )

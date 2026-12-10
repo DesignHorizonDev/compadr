@@ -418,6 +418,7 @@ function StepActions({
   onAction: (reportId: string, action: StepAction) => void
 }) {
   const writes = line.step.firstRecord && firstRecord
+  const documents = line.step.candidates?.documents
   if (!line.step.action && !writes) return null
   return (
     <div className="next-step-actions">
@@ -448,6 +449,29 @@ function StepActions({
           onClick={() => onAction(line.reportId, line.step.action!)}
         >
           {line.step.action.label}
+        </Button>
+      )}
+      {documents !== undefined && documents > 0 && (
+        // The documents folded into the step of a first record, which only
+        // the banner lists as its starts.
+        <Button
+          size="small"
+          variant="secondary"
+          aria-label={
+            severalRepositories
+              ? `See the ${documents} documents of ${line.repository}`
+              : undefined
+          }
+          onClick={() =>
+            onAction(line.reportId, {
+              view: 'documents',
+              label: 'Open Documents',
+            })
+          }
+        >
+          {documents === 1
+            ? 'See the document'
+            : `See the ${documents} documents`}
         </Button>
       )}
     </div>
