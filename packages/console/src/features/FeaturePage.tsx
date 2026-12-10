@@ -42,39 +42,35 @@ export interface FeaturePageProps {
   onOpenDraft?: () => void
 }
 
-/** Whether the report of the draft declares the feature: undefined until read. */
-function useDeclaredInDraft(
-  reports: Pick<ReportSource, 'get'> | undefined,
-  id: string
-): boolean | undefined {
+/**
+ * The features that the report of the draft declares, by identifier:
+ * undefined until read.
+ */
+export function useDeclaredInDraft(
+  reports: Pick<ReportSource, 'get'> | undefined
+): ReadonlySet<string> | undefined {
   const { draft } = useDraft()
   const reportId = draft?.reportId ?? null
-  const [read, setRead] = useState<{
-    reportId: string
-    id: string
-    declared: boolean
-  }>()
+  const [read, setRead] = useState<{ reportId: string; ids: Set<string> }>()
   useEffect(() => {
     if (reports === undefined || reportId === null) return
     let active = true
     reports.get(reportId).then(
       report => {
         if (!active) return
-        const declared = (report.features ?? []).some(
-          feature => feature.id === id && feature.source !== 'proposed'
-        )
-        setRead({ reportId, id, declared })
+        const ids = (report.features ?? [])
+          .filter(feature => feature.source !== 'proposed')
+          .map(feature => feature.id)
+        setRead({ reportId, ids: new Set(ids) })
       },
       () => {}
     )
     return () => {
       active = false
     }
-  }, [reports, reportId, id])
-  // A reading of another report or of another feature says nothing here.
-  return read?.reportId === reportId && read.id === id
-    ? read.declared
-    : undefined
+  }, [reports, reportId])
+  // A reading of another report says nothing here.
+  return read?.reportId === reportId ? read.ids : undefined
 }
 
 function statusText(decision: Decision): string {
@@ -317,7 +313,7 @@ function ProposedFeature({
   const origin = featureOrigin(report, feature)
   const { draft, actions, feature: declare } = useDraft()
   // Once the draft declares the feature, the page offers the draft instead.
-  const declared = useDeclaredInDraft(draftReports, feature.id) === true
+  const declared = useDeclaredInDraft(draftReports)?.has(feature.id) === true
   const glossary = `${report.repository.adrDir}/${FEATURE_GLOSSARY}`
   return (
     <>

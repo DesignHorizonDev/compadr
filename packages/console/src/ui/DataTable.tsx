@@ -215,10 +215,11 @@ export function DataTable<Row extends RowData>({
   })
   const align = new Map(columns.map(c => [c.id, c.align ?? 'start']))
   // The selection counts the rows that the table shows: a row hidden by a
-  // filter, or gone from the rows, is not given to the actions.
+  // filter, gone from the rows or no longer selectable is not given to the
+  // actions.
   const selected = table
     .getFilteredRowModel()
-    .rows.filter(row => rowSelection[row.id])
+    .rows.filter(row => rowSelection[row.id] && row.getCanSelect())
     .map(row => row.id)
   const shown = table.getFilteredRowModel().rows.length
   const page = table.state.pagination

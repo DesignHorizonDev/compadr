@@ -1,27 +1,9 @@
 /* Styles of the feature map and the page of a feature. The layout of the shell and the classes that
    several views share are in styles/shell.css. */
 
-.feature-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
-  margin: 16px 0;
-  padding: 0;
-  list-style: none;
-}
-.feature-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
-  background: var(--compadr-surface);
-  border: 1px solid var(--compadr-border);
-  border-radius: var(--compadr-radius-xl);
-}
-.feature-card-title {
+.feature-map-title {
   padding: 0;
   font: inherit;
-  font-size: 14px;
   font-weight: 600;
   text-align: left;
   color: var(--compadr-text);
@@ -29,28 +11,12 @@
   border: 0;
   cursor: pointer;
 }
-.feature-card-title:hover {
+.feature-map-title:hover {
   color: var(--compadr-cobalt);
 }
-.feature-card-title:focus-visible {
+.feature-map-title:focus-visible {
   outline: 2px solid var(--compadr-cobalt);
   outline-offset: 2px;
-}
-.feature-card-meta {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--compadr-text-secondary);
-}
-.state-dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 2px 0;
-}
-.state-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: var(--compadr-radius-full);
 }
 .unassigned {
   margin-top: 8px;

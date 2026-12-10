@@ -569,18 +569,6 @@ button.nav-item {
   margin: 0;
   padding-left: 18px;
 }
-.state-dot-in-sync {
-  background: var(--compadr-state-in-sync);
-}
-.state-dot-broken {
-  background: var(--compadr-state-broken-text);
-}
-.state-dot-review {
-  background: var(--compadr-state-review-text);
-}
-.state-dot-order {
-  background: var(--compadr-state-order-text);
-}
 .feature-title {
   margin: 16px 0 4px;
   font-size: 20px;
