@@ -43,6 +43,23 @@ function citedNumbers(rows: readonly QueueRow[]): CitedNumber[] {
     .sort((a, b) => b.citations - a.citations || a.decision - b.decision)
 }
 
+/** The numbers that the code cites without a record, by report. */
+export function citedByReport(
+  rows: readonly QueueRow[]
+): Record<string, { decision: number; citations: number }[]> {
+  const byReport: Record<string, QueueRow[]> = {}
+  for (const row of rows) {
+    if (row.title !== SIGNAL_TITLES['unknown-decision-cited']) continue
+    ;(byReport[row.reportId] ??= []).push(row)
+  }
+  return Object.fromEntries(
+    Object.entries(byReport).map(([reportId, cited]) => [
+      reportId,
+      citedNumbers(cited),
+    ])
+  )
+}
+
 /**
  * The decision numbers that the code of a repository without a record cites,
  * in place of the drift by decision: no record holds these numbers yet.

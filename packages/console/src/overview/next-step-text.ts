@@ -36,6 +36,11 @@ export interface StepText {
   detail?: string
   /** True for the step that a template in a draft can close. */
   firstRecord?: true
+  /**
+   * The documents that look like decisions, and their citations in the code,
+   * for the step that names them before a first record.
+   */
+  candidates?: { documents: number; citations: number }
   /** How the step is done, as the server gives it. */
   method?: NextStep['method']
   /** The kind of the step, on a pill before its text. */
@@ -229,6 +234,7 @@ export function nextStepText(
             : '.') +
           ` A first record can start from ${one ? 'it' : 'them'}.`,
         action: { view: 'documents', label: 'Open Documents' },
+        candidates: { documents, citations },
         blocking: false,
         pill: { tone: 'info', label: 'Documents' },
         // The server gives this step before the first record.

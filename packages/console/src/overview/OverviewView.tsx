@@ -5,7 +5,12 @@ import { UnservedNote } from './UnservedNote.tsx'
 import type { NextStepList } from '@compadr/format'
 import { OverviewPurpose } from './OverviewPurpose.tsx'
 import { DriftByDecision } from './DriftByDecision.tsx'
-import { CitedWithoutRecord, withoutRecords } from './CitedWithoutRecord.tsx'
+import {
+  CitedWithoutRecord,
+  citedByReport,
+  withoutRecords,
+} from './CitedWithoutRecord.tsx'
+import type { FirstRecordStart } from './FirstRecordButton.tsx'
 import {
   proposedInDraft,
   type DraftAcceptance,
@@ -84,7 +89,13 @@ export function OverviewView({
   // The server accepts the action of a first record: the step offers it.
   const firstRecord = drafts.actions.has('init')
     ? {
-        init: (reportId: string) => drafts.init(reportId, { kind: 'template' }),
+        init: (reportId: string, start?: FirstRecordStart) =>
+          drafts.init(
+            reportId,
+            start === undefined
+              ? { kind: 'template' }
+              : { kind: 'template', start }
+          ),
       }
     : undefined
   const [queue, setQueue] = useState<Loadable<QueueRow[]>>({
@@ -142,6 +153,7 @@ export function OverviewView({
         steps={steps}
         firstRecord={firstRecord}
         draft={accepted}
+        cited={queue.state === 'ready' ? citedByReport(queue.value) : {}}
         onAction={openStep}
       />
 

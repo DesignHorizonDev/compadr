@@ -76,11 +76,9 @@ describe('the button of a first record', () => {
     const init = vi.fn(() => Promise.resolve({} as DraftState))
     const { user, onAction, card } = renderSection(init)
     await user.click(
-      within(card).getByRole('button', {
-        name: 'Write a first record from a template',
-      })
+      within(card).getByRole('button', { name: 'Write the first record' })
     )
-    expect(init).toHaveBeenCalledWith('shop')
+    expect(init).toHaveBeenCalledWith('shop', undefined)
     await vi.waitFor(() =>
       expect(onAction).toHaveBeenCalledWith('shop', {
         view: 'draft',
@@ -95,13 +93,53 @@ describe('the button of a first record', () => {
     )
     const { user, onAction, card } = renderSection(init)
     await user.click(
-      within(card).getByRole('button', {
-        name: 'Write a first record from a template',
-      })
+      within(card).getByRole('button', { name: 'Write the first record' })
     )
     expect((await within(card).findByRole('alert')).textContent).toBe(
       'The record cannot be written: docs/adr already holds 1 decision record'
     )
     expect(onAction).not.toHaveBeenCalled()
+  })
+
+  it('folds the documents that look like decisions into the step of the first record', () => {
+    const [shop] = OVERVIEW.repositories
+    render(
+      <Section
+        overview={{
+          ...OVERVIEW,
+          repositories: [
+            {
+              ...shop!,
+              steps: [
+                {
+                  kind: 'candidate-documents',
+                  target: { kind: 'repository' },
+                  method: 'automatic',
+                  verification: 'has-decision',
+                  data: {
+                    probableDecisions: 2,
+                    drafts: 1,
+                    citations: 4,
+                    citingFiles: 2,
+                  },
+                },
+                ...(shop!.steps ?? []),
+              ],
+            },
+          ],
+        }}
+        onAction={() => {}}
+        firstRecord={{ init: () => Promise.resolve({} as DraftState) }}
+      />
+    )
+    const card = screen.getByRole('region', { name: /^Next steps/ })
+    expect(
+      within(card).getByRole('button', { name: 'See the 3 documents' })
+    ).toBeTruthy()
+    // The step of the documents is not listed a second time.
+    expect(within(card).queryByText(/other step/)).toBeNull()
+    expect(
+      within(card).queryByRole('button', { name: 'Open Documents' })
+    ).toBeNull()
   })
 })

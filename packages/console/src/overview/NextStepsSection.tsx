@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { parseNextSteps, type NextStepList } from '@compadr/format'
 import type { PortalOverview, RepositoryOverview } from '../portal.ts'
 import { ActionBanner, Button, Card, StatusPill } from '../ui/index.ts'
+import { FirstRecordStep, type CitedNumber } from './FirstRecordStep.tsx'
 import {
   FirstRecordButton,
   type FirstRecordAction,
@@ -70,6 +71,8 @@ export interface NextStepsSectionProps {
   firstRecord?: FirstRecordAction
   /** The decisions that the current draft accepts, for its repository. */
   draft?: AcceptedInDraft
+  /** The numbers that the code cites without a record, by report. */
+  cited?: Record<string, readonly CitedNumber[]>
 }
 
 /** The acceptances of the draft, when it starts from this report. */
@@ -221,9 +224,10 @@ export function NextStepsSection({
   onAction,
   firstRecord,
   draft,
+  cited = {},
 }: NextStepsSectionProps) {
   const served = useServedView()
-  const lines = [
+  const listed = [
     ...overview.repositories.flatMap(r =>
       repositoryLines(
         r.reportId,
@@ -248,6 +252,7 @@ export function NextStepsSection({
   ]
     // The sort keeps the order of the server within one rank.
     .sort((a, b) => a.step.rank - b.step.rank)
+  const lines = firstRecord ? withFirstRecord(listed) : listed
   const severalRepositories =
     overview.repositories.length + overview.problems.length > 1
   const acts = (line: StepLine) =>
@@ -294,36 +299,46 @@ export function NextStepsSection({
     )
   }
 
-  const banner = (
-    <ActionBanner
-      tone={primary.step.pill.tone}
-      kicker={
-        severalRepositories
-          ? `Next step\u00a0· ${primary.repository}`
-          : 'Next step'
-      }
-      title={
-        <>
-          {/* The edge of the banner shows the state of the step: its
+  const kicker = severalRepositories
+    ? `Next step\u00a0· ${primary.repository}`
+    : 'Next step'
+  const banner =
+    primary.step.firstRecord && firstRecord ? (
+      <FirstRecordStep
+        reportId={primary.reportId}
+        repository={primary.repository}
+        step={primary.step}
+        cited={cited[primary.reportId] ?? []}
+        kicker={kicker}
+        action={firstRecord}
+        onAction={action => onAction(primary.reportId, action)}
+      />
+    ) : (
+      <ActionBanner
+        tone={primary.step.pill.tone}
+        kicker={kicker}
+        title={
+          <>
+            {/* The edge of the banner shows the state of the step: its
               label gives it to a screen reader. */}
-          <span className="visually-hidden">{primary.step.pill.label}:</span>{' '}
-          {primary.step.text}
-        </>
-      }
-      actions={
-        <StepActions
-          line={primary}
-          primary
-          firstRecord={firstRecord}
-          severalRepositories={severalRepositories}
-          onAction={onAction}
-        />
-      }
-    >
-      {primary.step.context && <p>{primary.step.context}</p>}
-      {primary.step.detail && <p>{primary.step.detail}</p>}
-    </ActionBanner>
-  )
+            <span className="visually-hidden">{primary.step.pill.label}:</span>{' '}
+            {primary.step.text}
+          </>
+        }
+        actions={
+          <StepActions
+            line={primary}
+            primary
+            firstRecord={firstRecord}
+            severalRepositories={severalRepositories}
+            onAction={onAction}
+          />
+        }
+      >
+        {primary.step.context && <p>{primary.step.context}</p>}
+        {primary.step.detail && <p>{primary.step.detail}</p>}
+      </ActionBanner>
+    )
 
   return (
     <section className="next-steps" aria-label="Next steps">
@@ -360,6 +375,40 @@ export function NextStepsSection({
       )}
     </section>
   )
+}
+
+/**
+ * The lines with the documents that look like decisions folded into the step
+ * of the first record of their repository: the step offers them as its
+ * starting points, and links to them.
+ */
+function withFirstRecord(lines: readonly StepLine[]): StepLine[] {
+  const firstRecords = new Map(
+    lines.filter(l => l.step.firstRecord).map(l => [l.reportId, l])
+  )
+  const folded = new Map<string, StepLine>()
+  for (const line of lines) {
+    const record = firstRecords.get(line.reportId)
+    if (record !== undefined && line.step.candidates !== undefined) {
+      folded.set(line.reportId, line)
+    }
+  }
+  return lines
+    .filter(
+      line => !(line.step.candidates && folded.get(line.reportId) === line)
+    )
+    .map(line => {
+      const documents = folded.get(line.reportId)
+      if (!line.step.firstRecord || documents === undefined) return line
+      return {
+        ...line,
+        step: {
+          ...line.step,
+          candidates: documents.step.candidates,
+          rank: Math.min(line.step.rank, documents.step.rank),
+        },
+      }
+    })
 }
 
 /** The lines by repository, in the order of the first line of each. */

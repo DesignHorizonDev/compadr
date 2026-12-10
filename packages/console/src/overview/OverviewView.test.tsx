@@ -650,9 +650,7 @@ describe('OverviewView first record', () => {
     const init = vi.fn(() => Promise.resolve({} as DraftState))
     const user = renderWithDrafts({ init, actions: new Set(['init'] as const) })
     await user.click(
-      await screen.findByRole('button', {
-        name: 'Write a first record from a template',
-      })
+      await screen.findByRole('button', { name: 'Write the first record' })
     )
     expect(init).toHaveBeenCalledWith('api', { kind: 'template' })
   })
