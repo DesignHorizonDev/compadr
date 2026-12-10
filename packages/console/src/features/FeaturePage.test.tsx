@@ -301,11 +301,12 @@ describe('the correction of a feature in the draft', () => {
   const DRAFT = { name: 'main', commits: [] } as unknown as DraftState
   function withDraft(
     report: DriftReport,
-    open: { id: string; proposed: boolean }
+    open: { id: string; proposed: boolean },
+    tip?: DriftReport
   ) {
     const feature = vi.fn(() => Promise.resolve(DRAFT))
     const draft = {
-      draft: DRAFT,
+      draft: { ...DRAFT, reportId: tip === undefined ? null : 'tip' },
       actions: new Set(['features']),
       feature,
     } as unknown as DraftContextValue
@@ -318,6 +319,8 @@ describe('the correction of a feature in the draft', () => {
           onOpenDecision={vi.fn()}
           onOpenDrift={vi.fn()}
           onFirstRecord={vi.fn()}
+          draftReports={{ get: () => Promise.resolve(tip!) }}
+          onOpenDraft={vi.fn()}
         />
       </DraftContext.Provider>
     )
@@ -398,6 +401,22 @@ describe('the correction of a feature in the draft', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit the feature' })
     ).toBeNull()
+  })
+
+  it('opens the draft once the draft declares the proposal', async () => {
+    const declared = { ...PROPOSAL, source: 'declared' as const }
+    withDraft(
+      makeReport({}, { decisions: [], features: [PROPOSAL] }),
+      { id: 'billing', proposed: true },
+      makeReport({}, { decisions: [], features: [declared] })
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Open the draft' })
+    ).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: 'Declare in the draft' })
+    ).toBeNull()
+    expect(screen.getByText(/declares this feature in/)).toBeTruthy()
   })
 
   it('offers no correction without a draft', () => {
