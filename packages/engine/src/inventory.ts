@@ -123,7 +123,7 @@ const SUPERSEDED = words(
  * instructions only says what to do. "Must" and "rules" are not among them.
  */
 const DELIBERATION_WORDS = new RegExp(
-  `${NOT_LETTER_BEFORE}(?:d[ée]cisions?|decided|we (?:will|chose|decided)|nous avons (?:choisi|d[ée]cid[ée])|rationale|motivation|trade-?offs?|alternatives?|options? considered|consequences|cons[ée]quences|supersedes?|remplace|amendements?|amendments?|fait autorit[ée]|authoritative|proposal|proposition|context|contexte)${NOT_LETTER_AFTER}`,
+  `${NOT_LETTER_BEFORE}(?:d[ée]cisions?|decided|we (?:will|chose|decided)|nous avons (?:choisi|d[ée]cid[ée])|rationale|motivation|trade-?offs?|alternatives?|options? considered|consequences|cons[ée]quences|supersedes?|remplace|amendements?|amendments?|fait autorit[ée]|authoritative|proposal|proposition)${NOT_LETTER_AFTER}`,
   'giu'
 )
 /** Words that a decision uses. */

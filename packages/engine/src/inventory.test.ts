@@ -626,6 +626,15 @@ describe('documents that look like decisions and are not', () => {
     })
   })
 
+  it('does not take the word "context" as weighing a choice', () => {
+    const text = imperative(0).replace(
+      /(Read the diff\.\n){6}/,
+      'Read the context of the store.\n'.repeat(6)
+    )
+    expect(text.match(/context/g)).toHaveLength(6)
+    expect(classify('docs/ai/agents/audit.md', text).class).toBe('guide')
+  })
+
   it('keeps a folder of instructions for coding agents out of the candidates', async () => {
     const agents = createFixtureRepo([
       {
