@@ -62,8 +62,9 @@ const GUIDE_PATH =
   /(?:^|[/_.-])(?:tutorials?|tutoriels?|guides?|how-?tos?|runbooks?|getting[-_]started|quick[-_]?start|faq)(?:[/_.-]|$)/i
 
 /** Folders where teams keep their design documents. */
-const DESIGN_FOLDER =
-  /(?:^|\/)(?:rfcs?|designs?|design[-_]docs?|proposals?|decisions|specs?|keps|enhancements)\//i
+const DESIGN_FOLDER_NAMES =
+  'rfcs?|designs?|design[-_]docs?|proposals?|decisions|specs?|keps|enhancements'
+const DESIGN_FOLDER = new RegExp(`(?:^|/)(?:${DESIGN_FOLDER_NAMES})/`, 'i')
 
 /** Folders of tests, whose documents are inputs of the tests. */
 const TEST_FOLDER =
@@ -75,6 +76,19 @@ const TEST_FOLDER =
  * `0012-template-literals.md`, is not one.
  */
 const TEMPLATE_NAME = /^_|(?:^|[_.-])template\.[^.]+$|yyyy/i
+
+/**
+ * File names of an input or an expected output of a test kept next to a
+ * specification: `test.md`, `test2.md`, `test3-curie.md`,
+ * `test1.expected.md`. A title such as `test-plan.md` is not one.
+ */
+const TEST_INPUT_NAME = /^test(?:\d+(?:[-_][^.]*)?)?(?:\.expected)?\.[^.]+$/i
+
+/** The index of a design folder: `rfcs/index.md`, not `rfcs/42/index.md`. */
+const DESIGN_FOLDER_INDEX = new RegExp(
+  `(?:^|/)(?:${DESIGN_FOLDER_NAMES})/index\\.[^/.]+$`,
+  'i'
+)
 
 /** File names of a draft. */
 const DRAFT_NAME = /(?:^|[/_.-])(?:draft|brouillon|wip)(?:[_.-])/i
@@ -97,13 +111,21 @@ const DECIDED = words(
 )
 /** A status that says that the document is not decided yet. */
 const DRAFTY = words(
-  'draft|brouillon|proposed|propos[ée]+s?|wip|under review|en cours|[àa] relire|pending|exploration|open|ouverte?s?|discussion'
+  'draft|brouillon|proposed|propos[ée]+s?|wip|under review|(?:in )?review|en cours|[àa] relire|pending|exploration|open|ouverte?s?|discussion|ideas?|id[ée]es?'
 )
 /** A status that says that the document no longer applies. */
 const SUPERSEDED = words(
   'superseded|remplac[ée]+s?|deprecated|obsol[eè]tes?|rejected|rejet[ée]+s?|withdrawn|abandonn[ée]+s?|replaced'
 )
 
+/**
+ * Words that weigh a choice: a decision record explains why, a set of
+ * instructions only says what to do. "Must" and "rules" are not among them.
+ */
+const DELIBERATION_WORDS = new RegExp(
+  `${NOT_LETTER_BEFORE}(?:d[ée]cisions?|decided|we (?:will|chose|decided)|nous avons (?:choisi|d[ée]cid[ée])|rationale|motivation|trade-?offs?|alternatives?|options? considered|consequences|cons[ée]quences|supersedes?|remplace|amendements?|amendments?|fait autorit[ée]|authoritative|proposal|proposition|context|contexte)${NOT_LETTER_AFTER}`,
+  'giu'
+)
 /** Words that a decision uses. */
 const DECISION_WORDS = new RegExp(
   `${NOT_LETTER_BEFORE}(?:d[ée]cisions?|decided|amendements?|amendments?|r[èe]gles?|rules?|fait autorit[ée]|authoritative|supersedes?|remplace|we will|we chose|nous avons choisi|must not|ne doit|doit|must|invariants?|rationale|trade-?offs?|alternatives? considered|options? considered|consequences|cons[ée]quences)${NOT_LETTER_AFTER}`,
@@ -146,6 +168,14 @@ const FRONT_MATTER_STATUS = /^(?:status|statut|state):[ \t]*(.+)$/im
 
 /** Decision words per hundred lines above which a document looks decided. */
 const DENSE_DECISION_WORDS = 4
+/**
+ * Deliberation words per hundred lines below which a document without a
+ * status, outside a design folder, is not a probable decision. Measured on
+ * public repositories, long guides and instructions for coding agents, which
+ * use "must" and "rules" as densely as a decision, stay between 1.2 and 1.9.
+ * A record that explains its choice writes more of these words.
+ */
+const DELIBERATE_DOCUMENT = 3
 /** Numbered headings from which a document looks like a design document. */
 const MANY_NUMBERED_HEADINGS = 3
 /** Lines below which a document without a status is not a probable decision. */
@@ -164,6 +194,8 @@ export interface DocumentTraits {
   lines: number
   /** Decision words per hundred lines. */
   decisionDensity: number
+  /** Deliberation words per hundred lines. */
+  deliberationDensity: number
   numberedHeadings: number
 }
 
@@ -275,6 +307,7 @@ export function documentTraits(path: string, text: string): DocumentTraits {
   }
   const lines = text.split('\n').length
   const decisionWords = body.match(DECISION_WORDS)?.length ?? 0
+  const deliberationWords = body.match(DELIBERATION_WORDS)?.length ?? 0
   const ruleDefinition =
     syntax === 'adoc' ? ADOC_RULE_DEFINITION : RULE_DEFINITION
   return {
@@ -285,6 +318,7 @@ export function documentTraits(path: string, text: string): DocumentTraits {
     rules: [...new Set([...body.matchAll(ruleDefinition)].map(m => m[1]!))],
     lines,
     decisionDensity: (decisionWords / Math.max(1, lines)) * 100,
+    deliberationDensity: (deliberationWords / Math.max(1, lines)) * 100,
     numberedHeadings,
   }
 }
@@ -310,7 +344,8 @@ export function classifyDocument(traits: DocumentTraits): {
   if (GUIDE_PATH.test(designed ? folders : path)) {
     return { class: 'guide', marks: [] }
   }
-  if (TEMPLATE_NAME.test(path.slice(path.lastIndexOf('/') + 1))) {
+  const fileName = path.slice(path.lastIndexOf('/') + 1)
+  if (TEMPLATE_NAME.test(fileName) || TEST_INPUT_NAME.test(fileName)) {
     return { class: 'guide', marks: [] }
   }
 
@@ -321,14 +356,15 @@ export function classifyDocument(traits: DocumentTraits): {
   const decided = status !== null && DECIDED.test(status) && !undecided
   const drafty =
     undecided || (status !== null && DRAFTY.test(status) && !decided)
-  const fileName = path.slice(path.lastIndexOf('/') + 1)
   if (DRAFT_NAME.test(fileName) || drafty) return { class: 'draft', marks }
 
   const shaped =
     traits.numberedHeadings >= MANY_NUMBERED_HEADINGS ||
     traits.rules.length > 0 ||
     traits.decisionDensity >= DENSE_DECISION_WORDS
-  const readme = /^readme\.[^/]+$/i.test(fileName)
+  // A design folder's own README or index lists its documents.
+  const readme =
+    /^readme\.[^/]+$/i.test(fileName) || DESIGN_FOLDER_INDEX.test(path)
   if (designed && !readme) {
     return {
       class: 'probable-decision',
@@ -339,7 +375,9 @@ export function classifyDocument(traits: DocumentTraits): {
     return { class: 'probable-decision', marks }
   }
   // Without a status, a document needs the structure of a decision record
-  // as well as its words: a guide about decisions uses the words alone.
+  // as well as its words: a guide about decisions uses the words alone. It
+  // also needs words that weigh a choice: a set of instructions for coding
+  // agents has the structure and the word "must", and weighs nothing.
   const structured =
     traits.numberedHeadings >= MANY_NUMBERED_HEADINGS || traits.rules.length > 0
   if (
@@ -347,6 +385,7 @@ export function classifyDocument(traits: DocumentTraits): {
     !readme &&
     structured &&
     traits.decisionDensity >= DENSE_DECISION_WORDS &&
+    traits.deliberationDensity >= DELIBERATE_DOCUMENT &&
     traits.lines >= LONG_DOCUMENT_LINES
   ) {
     return { class: 'probable-decision', marks: ['no-status'] }

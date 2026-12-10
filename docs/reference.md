@@ -108,9 +108,9 @@ Each document gets one class, tried in this order:
 | Class | Documents |
 |---|---|
 | `working-rules` | `CONTRIBUTING`, `CODE_OF_CONDUCT`, `SECURITY`, `AGENTS.md` and the like, at the root or in `docs/`, and the documents of a folder whose name starts with a dot at the root, such as `.github/` |
-| `guide` | A path that names a guide, a tutorial, a how-to or a runbook |
-| `draft` | A file name with `draft` or `wip`, or a status that is not decided yet, such as proposed or exploration |
-| `probable-decision` | A decided or superseded status, with numbered headings, named rules such as `**R6a**`, or many words of decision. A document of a design folder (`rfcs/`, `design/`, `proposals/`, `specs/`, `decisions/`, `keps/`). A document without a status that has both the structure and the words of a decision, on 60 lines or more |
+| `guide` | A path that names a guide, a tutorial, a how-to or a runbook. A template, and an input or an expected output of a test next to a specification (`test.md`, `test2.md`, `test1.expected.md`) |
+| `draft` | A file name with `draft` or `wip`, or a status that is not decided yet, such as proposed, exploration, idea or review |
+| `probable-decision` | A decided or superseded status, with numbered headings, named rules such as `**R6a**`, or many words of decision. A document of a design folder (`rfcs/`, `design/`, `proposals/`, `specs/`, `decisions/`, `keps/`), except the README or the index of the folder itself. A document without a status that has both the structure and the words of a decision, on 60 lines or more, and at least 3 words per hundred lines that weigh a choice (decision, rationale, alternatives, consequences, trade-off). A set of instructions for coding agents uses "must" and numbered steps, but weighs no choice, and stays a guide |
 | `guide` | Every other document |
 
 Three marks complete the class. `copy` marks a document with the same text as another one, and `copyOf` names the original: a document under `docs/` first, then the shortest path. `superseded` marks a status that says that the document was replaced, deprecated or rejected. `no-status` marks a probable decision that writes no status.

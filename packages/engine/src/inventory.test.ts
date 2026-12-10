@@ -597,3 +597,91 @@ describe('cited subsections', () => {
     }
   })
 })
+
+describe('documents that look like decisions and are not', () => {
+  const classify = (path: string, text: string) =>
+    classifyDocument(documentTraits(path, text))
+
+  /**
+   * A document of one hundred lines, without a status, with the structure
+   * and the words of a decision ("must" on ten lines), and as many lines
+   * that weigh a choice as asked.
+   */
+  const imperative = (deliberation: number) => {
+    const lines = ['# Review steps', '']
+    for (let i = 1; i <= 4; i++) lines.push(`## ${i}. Step ${i}`)
+    for (let i = 0; i < 10; i++) lines.push('The agent must run the tests.')
+    for (let i = 0; i < deliberation; i++) {
+      lines.push('The rationale stays short.')
+    }
+    while (lines.length < 100) lines.push('Read the diff.')
+    return lines.join('\n')
+  }
+
+  it('needs three words that weigh a choice in a hundred lines, without a status', () => {
+    expect(classify('docs/review.md', imperative(2)).class).toBe('guide')
+    expect(classify('docs/review.md', imperative(3))).toEqual({
+      class: 'probable-decision',
+      marks: ['no-status'],
+    })
+  })
+
+  it('keeps a folder of instructions for coding agents out of the candidates', async () => {
+    const agents = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/ai/agents/review.md': imperative(1),
+          'docs/ai/agents/release.md': imperative(0),
+          'docs/storage.md': imperative(5),
+          'src/store.ts': 'export {}\n',
+        },
+      },
+    ])
+    try {
+      const inventory = await createInventory(agents.path, {
+        generatorVersion: '0.0.0',
+      })
+      expect(inventory.documents.map(d => [d.path, d.class])).toEqual([
+        ['docs/storage.md', 'probable-decision'],
+        ['docs/ai/agents/release.md', 'guide'],
+        ['docs/ai/agents/review.md', 'guide'],
+      ])
+    } finally {
+      agents.remove()
+    }
+  })
+
+  it('takes the inputs of a test next to a specification as guides', () => {
+    const spec = `# Spec\n\n${numbered(4)}`
+    for (const name of [
+      'test.md',
+      'test2.md',
+      'test3-curie.md',
+      'test1.expected.md',
+    ]) {
+      expect(classify(`docs/specs/links/${name}`, spec).class).toBe('guide')
+    }
+    expect(classify('docs/specs/test-plan.md', spec).class).toBe(
+      'probable-decision'
+    )
+  })
+
+  it('takes the index of a design folder as a list, and keeps the index of one design', () => {
+    const spec = `# Specs\n\n${numbered(4)}`
+    expect(classify('docs/specs/index.md', spec).class).toBe('guide')
+    expect(classify('docs/specs/links/index.md', spec).class).toBe(
+      'probable-decision'
+    )
+  })
+
+  it.each(['Idea', 'Review', 'In review'])(
+    'takes the status "%s" as a draft',
+    status => {
+      expect(
+        classify('docs/specs/links/index.md', `# Links\n\nStatus: ${status}\n`)
+          .class
+      ).toBe('draft')
+    }
+  )
+})
