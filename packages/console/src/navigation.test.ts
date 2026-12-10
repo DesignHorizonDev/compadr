@@ -87,6 +87,15 @@ describe('navCounts', () => {
     expect(navCounts(proposals, undefined)['feature-map']).toBeUndefined()
   })
 
+  it('counts the declared features of a repository without a decision', () => {
+    const report = makeFeatureReport()
+    const withoutRecords = { ...report, decisions: [] }
+    expect(navCounts(withoutRecords, 1)).toEqual({
+      'feature-map': { value: 1, label: 'declared feature' },
+      draft: { value: 1, label: 'commit in the draft' },
+    })
+  })
+
   it('counts only the draft of a repository without a decision', () => {
     const report = makeReport(
       {},
