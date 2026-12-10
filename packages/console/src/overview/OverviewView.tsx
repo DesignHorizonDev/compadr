@@ -165,7 +165,8 @@ export function OverviewView({
             next={firstStep(
               steps[r.reportId],
               draftOf(accepted, r.reportId),
-              served
+              served,
+              firstRecord !== undefined
             )}
             inDraft={acceptedOnCard(
               steps[r.reportId],

@@ -12,6 +12,7 @@ import { useServedView } from '../served-views.ts'
 import type { ViewId } from '../views.ts'
 import type { AcceptedInDraft } from '../decisions/DecisionsView.tsx'
 import {
+  foldFirstRecord,
   nextStepTexts,
   noStepText,
   type DraftAcceptance,
@@ -99,7 +100,8 @@ function repositoryLines(
   repository: string,
   state: StepsState,
   draft: DraftAcceptance | undefined,
-  served: (view: ViewId) => boolean
+  served: (view: ViewId) => boolean,
+  fold: boolean
 ): StepLine[] {
   const line = (step: StepText, i = 0, alert?: true): StepLine => ({
     key: `${reportId}:${i}`,
@@ -145,7 +147,8 @@ function repositoryLines(
       }),
     ]
   }
-  const texts = nextStepTexts(state.list, draft, served)
+  const listed = nextStepTexts(state.list, draft, served)
+  const texts = fold ? foldFirstRecord(listed) : listed
   return (texts.length === 0 ? [noStepText()] : texts).map((step, i) =>
     line(step, i)
   )
@@ -210,10 +213,13 @@ export function useRepositorySteps(
 export function firstStep(
   state: StepsState | undefined,
   draft?: DraftAcceptance,
-  served?: (view: ViewId) => boolean
+  served?: (view: ViewId) => boolean,
+  /** True when the page writes first records: as the list, it folds the documents into that step. */
+  fold = false
 ): StepText | undefined {
   if (state?.state !== 'ready' || state.list === null) return undefined
-  return nextStepTexts(state.list, draft, served)
+  const texts = nextStepTexts(state.list, draft, served)
+  return (fold ? foldFirstRecord(texts) : texts)
     .filter(step => step.action !== null)
     .sort((a, b) => a.rank - b.rank)[0]
 }
@@ -227,14 +233,15 @@ export function NextStepsSection({
   cited = {},
 }: NextStepsSectionProps) {
   const served = useServedView()
-  const listed = [
+  const lines = [
     ...overview.repositories.flatMap(r =>
       repositoryLines(
         r.reportId,
         r.name,
         steps[r.reportId] ?? { state: 'loading' },
         draftOf(draft, r.reportId),
-        served
+        served,
+        firstRecord !== undefined
       )
     ),
     ...overview.problems.map((p): StepLine => ({
@@ -252,7 +259,6 @@ export function NextStepsSection({
   ]
     // The sort keeps the order of the server within one rank.
     .sort((a, b) => a.step.rank - b.step.rank)
-  const lines = firstRecord ? withFirstRecord(listed) : listed
   const severalRepositories =
     overview.repositories.length + overview.problems.length > 1
   const acts = (line: StepLine) =>
@@ -375,40 +381,6 @@ export function NextStepsSection({
       )}
     </section>
   )
-}
-
-/**
- * The lines with the documents that look like decisions folded into the step
- * of the first record of their repository: the step offers them as its
- * starting points, and links to them.
- */
-function withFirstRecord(lines: readonly StepLine[]): StepLine[] {
-  const firstRecords = new Map(
-    lines.filter(l => l.step.firstRecord).map(l => [l.reportId, l])
-  )
-  const folded = new Map<string, StepLine>()
-  for (const line of lines) {
-    const record = firstRecords.get(line.reportId)
-    if (record !== undefined && line.step.candidates !== undefined) {
-      folded.set(line.reportId, line)
-    }
-  }
-  return lines
-    .filter(
-      line => !(line.step.candidates && folded.get(line.reportId) === line)
-    )
-    .map(line => {
-      const documents = folded.get(line.reportId)
-      if (!line.step.firstRecord || documents === undefined) return line
-      return {
-        ...line,
-        step: {
-          ...line.step,
-          candidates: documents.step.candidates,
-          rank: Math.min(line.step.rank, documents.step.rank),
-        },
-      }
-    })
 }
 
 /** The lines by repository, in the order of the first line of each. */

@@ -116,6 +116,8 @@ export function proposedInDraft(
 export interface DraftAcceptance {
   name: string
   decisions: ReadonlySet<number>
+  /** Every record of the draft, whatever its status. */
+  records?: ReadonlySet<number>
 }
 
 /** The coverage of a zone, in words. */
@@ -182,6 +184,17 @@ export function nextStepText(
         rank: 3,
       }
     : undefined
+  // The first record that the draft holds, for a repository without a record.
+  const firstInDraft: StepText | undefined =
+    draft?.records !== undefined && draft.records.size > 0
+      ? {
+          text: `The draft ${draft.name} holds the first record, ${decisionName(Math.min(...draft.records))}. A person fills in its sections, then publishes the draft.`,
+          action: { view: 'draft', label: 'Open the draft' },
+          blocking: false,
+          pill: { tone: 'info', label: 'In the draft' },
+          rank: 4,
+        }
+      : undefined
   // The decisions that a step on proposed decisions names under its text.
   const proposedContext =
     waiting !== undefined
@@ -222,6 +235,8 @@ export function nextStepText(
         rank: 0,
       })
     case NEXT_STEP_KINDS.candidateDocuments: {
+      // The step of the first record names the record of the draft.
+      if (firstInDraft) return null
       const documents = count('probableDecisions') + count('drafts')
       const citations = count('citations')
       const files = count('citingFiles')
@@ -242,6 +257,7 @@ export function nextStepText(
       }
     }
     case NEXT_STEP_KINDS.writeFirstDecision: {
+      if (firstInDraft) return firstInDraft
       const named = step.data.decisionsDir ?? list.repository.decisionsDir
       const dir =
         typeof named === 'string' && named !== ''
@@ -346,6 +362,28 @@ export function nextStepTexts(
   // A blocking step hides the others, which come from an older report.
   const blocking = texts.filter(text => text.blocking)
   return blocking.length > 0 ? blocking : texts
+}
+
+/**
+ * The steps with the documents that look like decisions folded into the step
+ * of the first record: that step offers them as its starting points, and
+ * links to them.
+ */
+export function foldFirstRecord(texts: readonly StepText[]): StepText[] {
+  const record = texts.find(text => text.firstRecord)
+  const documents = texts.find(text => text.candidates !== undefined)
+  if (record === undefined || documents === undefined) return [...texts]
+  return texts
+    .filter(text => text !== documents)
+    .map(text =>
+      text === record
+        ? {
+            ...text,
+            candidates: documents.candidates,
+            rank: Math.min(text.rank, documents.rank),
+          }
+        : text
+    )
 }
 
 /** The step of a repository that needs nothing. */

@@ -611,14 +611,17 @@ describe('OverviewView first record', () => {
     },
   ])
 
-  function renderWithDrafts(drafts: Partial<DraftContextValue> | null) {
+  function renderWithDrafts(
+    drafts: Partial<DraftContextValue> | null,
+    steps: NextStepList = EMPTY
+  ) {
     const view = (
       <OverviewView
         overview={{ ...OVERVIEW, repositories: [OVERVIEW.repositories[0]!] }}
         portal={fakePortal({ queue: () => Promise.resolve({ rows: [] }) })}
         onOpenRepository={() => {}}
         onOpenDecision={() => {}}
-        loadSteps={() => Promise.resolve(EMPTY)}
+        loadSteps={() => Promise.resolve(steps)}
       />
     )
     render(
@@ -645,6 +648,28 @@ describe('OverviewView first record', () => {
     )
     return userEvent.setup()
   }
+
+  it('gives the card the step of the banner, with the documents folded into it', async () => {
+    const steps = stepList('billing-api', [
+      {
+        kind: 'candidate-documents',
+        target: { kind: 'repository' },
+        method: 'automatic',
+        verification: 'has-decision',
+        data: { probableDecisions: 3, drafts: 0, citations: 4, citingFiles: 2 },
+      },
+      ...EMPTY.steps,
+    ])
+    renderWithDrafts({ actions: new Set(['init'] as const) }, steps)
+    expect(
+      await screen.findByRole('button', { name: 'See the 3 documents' })
+    ).toBeTruthy()
+    const card = screen.getByRole('region', { name: 'billing-api' })
+    expect(card.querySelector('.repository-next')?.textContent).toBe(
+      'Next: This repository has no decision record in docs/adr. Write a first record in this folder, or create one from a template.See how to start'
+    )
+    expect(screen.queryByRole('button', { name: 'Open Documents' })).toBeNull()
+  })
 
   it('offers the template when the server accepts the action, for the repository of the step', async () => {
     const init = vi.fn(() => Promise.resolve({} as DraftState))

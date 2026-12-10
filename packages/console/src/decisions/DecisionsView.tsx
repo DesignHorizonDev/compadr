@@ -278,7 +278,11 @@ export function useAcceptedInDraft(
 ): AcceptedInDraft | undefined {
   const { draft } = useDraft()
   const id = draft?.reportId ?? null
-  const [read, setRead] = useState<{ id: string; accepted: Set<number> }>()
+  const [read, setRead] = useState<{
+    id: string
+    accepted: Set<number>
+    records: Set<number>
+  }>()
   useEffect(() => {
     if (reports === undefined || id === null) return
     let active = true
@@ -292,6 +296,7 @@ export function useAcceptedInDraft(
               .filter(decision => decision.status === 'accepted')
               .map(decision => decision.number)
           ),
+          records: new Set(report.decisions.map(decision => decision.number)),
         })
       },
       () => {}
@@ -307,6 +312,7 @@ export function useAcceptedInDraft(
     name: draft.name,
     baseReportId: draft.baseReportId,
     decisions: read.accepted,
+    records: read.records,
   }
 }
 
@@ -315,6 +321,8 @@ export interface AcceptedInDraft {
   name: string
   baseReportId: string
   decisions: ReadonlySet<number>
+  /** Every record of the draft, whatever its status. */
+  records: ReadonlySet<number>
 }
 
 /** Days from a date to today, in whole days. */
