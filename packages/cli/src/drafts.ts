@@ -21,11 +21,13 @@ export {
 } from './checked-command.ts'
 export {
   buildInitCorrection,
+  firstRecordFile,
   INIT_FILES,
   InitCommandError,
   templateZone,
   type InitKind,
   type InitRequest,
+  type InitStart,
 } from './init-command.ts'
 export {
   buildProposeCorrection,

@@ -573,6 +573,15 @@ describe('the drafts of the console server', () => {
     expect(await unknown.json()).toEqual({
       error: 'kind must be template or classic',
     })
+    // The route gives the start to the drafts, which check it.
+    const start = await post(`/api/drafts/${id}/init`, {
+      kind: 'classic',
+      start: { number: 3 },
+    })
+    expect(start.status).toBe(400)
+    expect(await start.json()).toEqual({
+      error: 'only a template takes a start',
+    })
   })
 })
 

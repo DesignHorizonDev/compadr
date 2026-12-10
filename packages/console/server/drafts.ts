@@ -17,6 +17,7 @@ import {
   type CommitAuthor,
   type Draft,
   type FollowedRecommendation,
+  type InitStart,
 } from '@compadr/cli/drafts'
 import {
   createDriftReport,
@@ -239,6 +240,75 @@ function strings(value: unknown, field: string): string[] {
     throw new DraftRequestError(`${field} must be a list of identifiers`)
   }
   return value as string[]
+}
+
+/** The start of a first template, as a request names it. */
+type RequestedStart = { document: string } | { number: number }
+
+/** The largest document that a first template copies, in characters. */
+const MAX_START_DOCUMENT = 200_000
+
+const DOCUMENT_EXTENSION = /\.(md|markdown|mdx|txt|adoc|rst)$/i
+
+/** The start of a request, checked field by field; none when absent. */
+function initStart(kind: string, value: unknown): RequestedStart | undefined {
+  if (value === undefined || value === null) return undefined
+  if (kind !== 'template') {
+    throw new DraftRequestError('only a template takes a start')
+  }
+  const r = value as Record<string, unknown>
+  if (typeof value === 'object' && typeof r.document === 'string') {
+    const path = r.document
+    const segments = path.split('/')
+    if (
+      path.startsWith('/') ||
+      path.includes('\\') ||
+      segments.some(s => s === '' || s === '.' || s === '..') ||
+      !DOCUMENT_EXTENSION.test(path)
+    ) {
+      throw new DraftRequestError(
+        'start.document must be the path of a text document of the repository'
+      )
+    }
+    return { document: path }
+  }
+  if (
+    typeof value === 'object' &&
+    typeof r.number === 'number' &&
+    Number.isInteger(r.number) &&
+    r.number >= 1 &&
+    r.number <= 9999
+  ) {
+    return { number: r.number }
+  }
+  throw new DraftRequestError('start must name a document or a decision number')
+}
+
+/** The start of a template, with the text of its document read at the tip. */
+async function readStart(
+  start: RequestedStart,
+  report: DriftReport,
+  read: (file: string) => Promise<string>
+): Promise<InitStart> {
+  if ('number' in start) return { kind: 'number', number: start.number }
+  const path = start.document
+  if (path.startsWith(`${report.repository.adrDir}/`)) {
+    throw new DraftRequestError(
+      `${path} is in the folder of the records, and a first record starts from a document outside it`
+    )
+  }
+  let text: string
+  try {
+    text = await read(path)
+  } catch {
+    throw new DraftRequestError(`${path} is not a file of the repository`)
+  }
+  if (text.length > MAX_START_DOCUMENT) {
+    throw new DraftRequestError(
+      `${path} holds more than ${MAX_START_DOCUMENT} characters, and a first record copies a shorter document`
+    )
+  }
+  return { kind: 'document', path, text }
 }
 
 export function consoleDrafts(
@@ -602,17 +672,19 @@ export function consoleDrafts(
       if (kind !== 'template' && kind !== 'classic') {
         throw new DraftRequestError('kind must be template or classic')
       }
+      const start = initStart(kind, request.start)
       return add(
         reportId,
         request.draft,
         authorOf(actor),
-        (repository, _draft, report) =>
-          Promise.resolve(
-            buildInitCorrection(repository.repository, report, {
-              kind,
-              today: localDay(options.now?.() ?? new Date()),
-            })
-          )
+        async (repository, _draft, report, read) =>
+          buildInitCorrection(repository.repository, report, {
+            kind,
+            today: localDay(options.now?.() ?? new Date()),
+            ...(start === undefined
+              ? {}
+              : { start: await readStart(start, report, read) }),
+          })
       )
     },
 
