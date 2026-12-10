@@ -28,7 +28,7 @@ export interface DriftReportOptions {
    * compadr.yml at the root and the usual folders give it.
    */
   adrDir?: string
-  /** Name shown in the report. Defaults to the last folder of the path. */
+  /** Name shown in the report. Defaults to the last folder of the root of the repository. */
   name?: string
   /** Version of the tool that produces the report. */
   generatorVersion: string
@@ -75,7 +75,7 @@ export async function createDriftReport(
     schemaVersion: REPORT_SCHEMA_VERSION,
     generator: { name: 'compadr', version: options.generatorVersion },
     repository: {
-      name: options.name ?? lastFolder(path),
+      name: options.name ?? lastFolder(repo.path),
       ref: repo.ref,
       commit: repo.commit,
       adrDir: corpus.adrDir,
@@ -157,7 +157,7 @@ export async function readDecisionRecords(
   const corpus = await readCorpus(repo, options.adrDir)
   return DecisionRecordsSchema.parse({
     repository: {
-      name: options.name ?? lastFolder(path),
+      name: options.name ?? lastFolder(repo.path),
       ref: repo.ref,
       commit: repo.commit,
       adrDir: corpus.adrDir,

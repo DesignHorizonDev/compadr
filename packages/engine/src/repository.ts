@@ -109,23 +109,29 @@ export class Repository {
     return this.foldersByName.get(name) ?? []
   }
 
-  /** Opens the repository at `path` on the commit named by `ref`. */
+  /**
+   * Opens the repository that holds `path` on the commit named by `ref`. A
+   * folder inside the working tree opens the whole repository from its root:
+   * `ls-tree`, `grep`, `log` and `blame` read their paths from the folder
+   * where they run, and `show` reads them from the root.
+   */
   static async open(path: string, ref = 'HEAD'): Promise<Repository> {
+    const root = (await runGit(path, 'rev-parse', ['--show-toplevel'])).trim()
     const commit = (
-      await runGit(path, 'rev-parse', [
+      await runGit(root, 'rev-parse', [
         '--verify',
         '--end-of-options',
         `${ref}^{commit}`,
       ])
     ).trim()
-    const listing = await runGit(path, 'ls-tree', [
+    const listing = await runGit(root, 'ls-tree', [
       '-r',
       '--name-only',
       '-z',
       commit,
     ])
     const files = new Set(listing.split('\0').filter(Boolean))
-    return new Repository(path, ref, commit, files)
+    return new Repository(root, ref, commit, files)
   }
 
   /** Content of a tracked file at the commit. */

@@ -17,8 +17,10 @@ node packages/cli/dist/cli.js drift ../my-repo --ref main --adr-dir docs/adr --o
 |---|---|---|
 | `--ref` | Git reference to analyse | `HEAD` |
 | `--adr-dir` | Folder of the decision records | See [Folder of the records](#folder-of-the-records) |
-| `--name` | Name shown in the report | Folder name |
+| `--name` | Name shown in the report | Name of the root folder of the repository |
 | `--out` | File to write, outside the analysed repository | Standard output |
+
+A command can name any folder inside the repository. Compadr then reads the whole repository from its root, as if the command named the root. `--adr-dir`, `compadr.yml` and the file paths of the commands and of the report are relative to the root.
 
 The command exits with 1 when git fails, and with 2 on a usage error. When the folder holds no decision record, the command writes the report all the same and exits with 0. It then prints on the standard error where Compadr looked, how to name another folder, and how to write a first record with `compadr init`. The other commands that read an empty folder print the same lines, except `compadr assist draft`, which can draft the first record. `compadr check`, the other kinds of `compadr assist` and the commands that write or check records (`index`, `map`, `agents`, `anchor`, `mark-checked`, `rules`, `features --plan`) then exit with 1. `compadr coverage`, `compadr decisions`, `compadr next` and `compadr features` without `--plan` go on and exit with 0.
 
