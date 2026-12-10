@@ -8,6 +8,7 @@ import {
   FEATURE_GLOSSARY,
   proposedApplied,
 } from '@compadr/format'
+import { decisionLabels } from './decisions-folder.ts'
 import {
   AGENTS_FILES,
   findAgentsExcerpt,
@@ -82,6 +83,14 @@ export interface CheckProblem {
 
 const pad = (n: number) => String(n).padStart(4, '0')
 
+/**
+ * The label of a decision in a message: `ADR 0012`, or the date of a record
+ * named by its date. The keys of the problems keep the number, which the
+ * baseline of the check reads.
+ */
+const adrLabels = (report: DriftReport) =>
+  decisionLabels(report.decisions, n => `ADR ${pad(n)}`)
+
 function referenceProblem(
   rule: string,
   reference: CodeReference,
@@ -103,11 +112,12 @@ function signalProblems(
   decisions: ReadonlyMap<number, Decision>
 ): CheckProblem[] {
   const references = new Map(report.references.map(r => [r.id, r]))
+  const label = adrLabels(report)
   const problems: CheckProblem[] = []
   for (const signal of report.signals) {
     if (signal.level !== 'broken') continue
     const decision = decisions.get(signal.decision)
-    const adr = `ADR ${pad(signal.decision)}`
+    const adr = label(signal.decision)
     switch (signal.type) {
       case 'path-missing':
       case 'cited-line-out-of-range':
@@ -131,7 +141,7 @@ function signalProblems(
           decision: signal.decision,
           file: signal.file,
           line: signal.line,
-          message: `This file cites ${adr}, superseded by ${signal.supersededBy.map(n => `ADR ${pad(n)}`).join(', ')}`,
+          message: `This file cites ${adr}, superseded by ${signal.supersededBy.map(label).join(', ')}`,
           key: `${signal.type}:${pad(signal.decision)}:${signal.file}`,
         })
         break
@@ -182,8 +192,9 @@ function ruleProblems(
   const problems: CheckProblem[] = []
   const declared = (report.features ?? []).filter(f => f.source === 'declared')
   const grouped = new Set(declared.flatMap(feature => feature.decisions))
+  const label = adrLabels(report)
   for (const decision of report.decisions) {
-    const adr = `ADR ${pad(decision.number)}`
+    const adr = label(decision.number)
     if (decision.status === 'unknown') {
       problems.push(
         decisionProblem(
@@ -211,7 +222,7 @@ function ruleProblems(
           ...decisionProblem(
             'successor-missing',
             decision,
-            `${adr} is superseded by ADR ${pad(successor)}, which is not in ${report.repository.adrDir}`
+            `${adr} is superseded by ${label(successor)}, which is not in ${report.repository.adrDir}`
           ),
           key: `successor-missing:${pad(decision.number)}:${pad(successor)}`,
         })
@@ -262,7 +273,7 @@ function ruleProblems(
         decisionProblem(
           'rule-missing',
           decision,
-          `ADR ${pad(decision.number)} declares no rule: add compadr.rule to its record (rules.policy is required)`
+          `${label(decision.number)} declares no rule: add compadr.rule to its record (rules.policy is required)`
         )
       )
     }
@@ -281,9 +292,10 @@ function ruleProblems(
 export function checkNotices(report: DriftReport): CheckProblem[] {
   const policy = report.rulePolicy ?? DEFAULT_RULE_POLICY
   const notices: CheckProblem[] = []
+  const label = adrLabels(report)
   for (const decision of report.decisions) {
     if (decision.status !== 'accepted') continue
-    const adr = `ADR ${pad(decision.number)}`
+    const adr = label(decision.number)
     // The length of a record matters whatever the rule policy.
     if (decision.lineCount > MAX_RECORD_LINES) {
       notices.push(
@@ -330,7 +342,7 @@ export function checkNotices(report: DriftReport): CheckProblem[] {
   // Proposed decisions that the code cites: a person may have forgotten to
   // accept them.
   for (const { decision, files } of proposedApplied(report)) {
-    const adr = `ADR ${pad(decision.number)}`
+    const adr = label(decision.number)
     notices.push(
       decisionProblem(
         'proposed-applied',
@@ -348,7 +360,7 @@ export function checkNotices(report: DriftReport): CheckProblem[] {
       decision: feature.rules.decision,
       file: `${report.repository.adrDir}/${FEATURE_GLOSSARY}`,
       line: null,
-      message: `The rules in force of ${feature.label} were validated on ${feature.rules.validated}, and ${stale.map(n => `ADR ${pad(n)}`).join(', ')} changed since: consolidate them again (compadr assist consolidate, then compadr rules)`,
+      message: `The rules in force of ${feature.label} were validated on ${feature.rules.validated}, and ${stale.map(label).join(', ')} changed since: consolidate them again (compadr assist consolidate, then compadr rules)`,
       key: `consolidated-rule-stale:${feature.id}`,
     })
   }

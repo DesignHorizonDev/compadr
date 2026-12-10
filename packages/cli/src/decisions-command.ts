@@ -1,7 +1,8 @@
 // `compadr decisions`: the decisions that apply to a file, as text.
+import { decisionLabels } from '@compadr/engine'
 import type { DriftReport, FileDecision, FileDecisions } from '@compadr/format'
 
-const label = (n: number) => `ADR-${String(n).padStart(4, '0')}`
+const numbered = (n: number) => `ADR-${String(n).padStart(4, '0')}`
 
 function lines(span: { start: number; end: number } | null): string {
   if (span === null) return ''
@@ -11,7 +12,11 @@ function lines(span: { start: number; end: number } | null): string {
 }
 
 /** One line per kind of link: what the record cites, where the file cites it. */
-function describe(entry: FileDecision, path: string): string[] {
+function describe(
+  entry: FileDecision,
+  path: string,
+  label: (n: number) => string
+): string[] {
   const counts = new Map<string, number>()
   for (const link of entry.links) {
     if (link.source === 'record-cites-symbol') {
@@ -60,12 +65,17 @@ function describe(entry: FileDecision, path: string): string[] {
   return out
 }
 
-function group(title: string, entries: FileDecision[], path: string): string[] {
+function group(
+  title: string,
+  entries: FileDecision[],
+  path: string,
+  label: (n: number) => string
+): string[] {
   if (entries.length === 0) return []
   const block = (list: FileDecision[]) =>
     list.flatMap(entry => [
       `  ${label(entry.decision)}  ${entry.title}`,
-      ...describe(entry, path).map(line => `      ${line}`),
+      ...describe(entry, path, label).map(line => `      ${line}`),
     ])
   const folder = entries.filter(entry => entry.scope === 'folder')
   return [
@@ -84,10 +94,11 @@ export function formatFileDecisions(
   answer: FileDecisions
 ): string {
   const head = `${answer.path} at ${report.repository.ref} (${report.repository.commit.slice(0, 8)})`
+  const label = decisionLabels(report.decisions, numbered)
   const body = [
-    ...group('In force', answer.inForce, answer.path),
-    ...group('Context, not binding', answer.context, answer.path),
-    ...group('No longer in force', answer.outOfForce, answer.path),
+    ...group('In force', answer.inForce, answer.path, label),
+    ...group('Context, not binding', answer.context, answer.path, label),
+    ...group('No longer in force', answer.outOfForce, answer.path, label),
   ]
   return body.length === 0
     ? `${head}\n\nNo decision is linked to this file.`

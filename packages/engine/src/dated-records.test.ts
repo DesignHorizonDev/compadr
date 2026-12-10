@@ -7,7 +7,9 @@ import {
   type DriftReport,
 } from '@compadr/format'
 import { buildDraftRequest } from './assist.ts'
-import { numberDatedRecords } from './decisions-folder.ts'
+import { checkReport } from './check.ts'
+import { renderIndex } from './generated.ts'
+import { decisionLabels, numberDatedRecords } from './decisions-folder.ts'
 import { nextSteps } from './next-steps.ts'
 import { draftDecision, nextRecord } from './propose.ts'
 import { citedDecisions } from './read-corpus.ts'
@@ -218,6 +220,7 @@ describe('a repository of records named by their date', () => {
             '# Stream the jobs\n\n- Status: accepted\n- Date: 2024-06-01\n',
           'server/pool.ts':
             'export function createPool() {}\n// @adr 20240110-pool-the-connections\n// ADR-2 is not a citation here.\n',
+          'server/queue.ts': '// @adr 20240302-queue-the-jobs\nexport {}\n',
         },
       },
     ])
@@ -251,7 +254,22 @@ describe('a repository of records named by their date', () => {
         line,
         decision,
       }))
-    ).toEqual([{ file: 'server/pool.ts', line: 2, decision: 1 }])
+    ).toEqual([
+      { file: 'server/pool.ts', line: 2, decision: 1 },
+      { file: 'server/queue.ts', line: 1, decision: 2 },
+    ])
+  })
+
+  it('names the records by their date in the messages of the check', () => {
+    expect(checkReport(report).map(problem => problem.message)).toContain(
+      'This file cites 2024-03-02, superseded by 2024-06-01'
+    )
+  })
+
+  it('names the records by their date in INDEX.md', () => {
+    expect(renderIndex(report)).toContain(
+      '- [2024-01-10](20240110-pool-the-connections.md) Pool the connections'
+    )
   })
 
   it('asks for no first decision', () => {
@@ -309,5 +327,26 @@ describe('a repository of numbered records', () => {
       )
     )
     expect(withoutCommits(report)).toStrictEqual(withoutCommits(expected))
+  })
+})
+
+describe('decisionLabels', () => {
+  it('labels a dated record by its date, and adds its slug when the day is shared', () => {
+    const label = decisionLabels(
+      [
+        { number: 1, name: '20201016-use-log4brains' },
+        { number: 2, name: '2020-10-16-use-the-adr-slug-as-its-unique-id' },
+        { number: 3, name: '20201020-use-markdown' },
+        { number: 4 },
+      ],
+      n => `ADR ${n}`
+    )
+    expect([1, 2, 3, 4, 9].map(label)).toEqual([
+      '2020-10-16 use-log4brains',
+      '2020-10-16 use-the-adr-slug-as-its-unique-id',
+      '2020-10-20',
+      'ADR 4',
+      'ADR 9',
+    ])
   })
 })

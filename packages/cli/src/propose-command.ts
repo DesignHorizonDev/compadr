@@ -9,23 +9,26 @@ import {
 } from '@compadr/engine'
 import type { DraftSuggestion, DriftReport } from '@compadr/format'
 import type { Correction } from './publish.ts'
+import { recordName } from './record-name.ts'
 
 export class ProposeCommandError extends Error {}
 
 const pad = (n: number) => String(n).padStart(4, '0')
 
+type Named = { number: number; name?: string }
+
 const TEXTS = {
   en: {
-    title: (n: number) => `docs(adr): propose ADR ${pad(n)}`,
-    body: (n: number, change: string, model: string, prompt: string) =>
-      `The assist service drafted ADR ${pad(n)} from ${change} (${model}, ${prompt}). The record stays proposed: a person reviews it, and accepts the decision later.`,
+    title: (record: Named) => `docs(adr): propose ${recordName(record)}`,
+    body: (record: Named, change: string, model: string, prompt: string) =>
+      `The assist service drafted ${recordName(record)} from ${change} (${model}, ${prompt}). The record stays proposed: a person reviews it, and accepts the decision later.`,
     change: (base: string, head: string) => `the change ${base}...${head}`,
     diff: (head: string) => `a diff on commit ${head}`,
   },
   fr: {
-    title: (n: number) => `docs(adr): proposer l'ADR ${pad(n)}`,
-    body: (n: number, change: string, model: string, prompt: string) =>
-      `Le service d'assistance a rédigé l'ADR ${pad(n)} à partir ${change} (${model}, ${prompt}). L'ADR reste proposé : une personne le relit, puis accepte la décision plus tard.`,
+    title: (record: Named) => `docs(adr): proposer ${recordName(record, true)}`,
+    body: (record: Named, change: string, model: string, prompt: string) =>
+      `Le service d'assistance a rédigé ${recordName(record, true)} à partir ${change} (${model}, ${prompt}). L'ADR reste proposé : une personne le relit, puis accepte la décision plus tard.`,
     change: (base: string, head: string) => `du changement ${base}...${head}`,
     diff: (head: string) => `d'un diff sur le commit ${head}`,
   },
@@ -75,9 +78,9 @@ export function buildProposeCorrection(
       repository,
       commit,
       branch: `compadr/propose-${pad(record.number)}-${commit.slice(0, 8)}`,
-      title: texts.title(record.number),
+      title: texts.title(record),
       body: texts.body(
-        record.number,
+        record,
         change.base === null
           ? texts.diff(change.head.slice(0, 8))
           : texts.change(change.base.slice(0, 8), change.head.slice(0, 8)),

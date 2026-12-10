@@ -10,6 +10,7 @@ import {
   type AcceptRecommendation,
 } from '@compadr/format'
 import type { Correction } from './publish.ts'
+import { recordName } from './record-name.ts'
 
 export class AcceptCommandError extends Error {}
 
@@ -29,11 +30,13 @@ export interface AcceptRequest {
 
 const pad = (n: number) => String(n).padStart(4, '0')
 
+type Named = { number: number; name?: string }
+
 const TEXTS = {
   en: {
-    title: (n: number) => `docs(adr): accept ADR ${pad(n)}`,
-    body: (n: number, commit: string) =>
-      `A person accepts ADR ${pad(n)}, proposed until commit ${commit}.`,
+    title: (record: Named) => `docs(adr): accept ${recordName(record)}`,
+    body: (record: Named, commit: string) =>
+      `A person accepts ${recordName(record)}, proposed until commit ${commit}.`,
     cited: (files: number) =>
       files === 1
         ? '1 file of the code already cited it.'
@@ -42,9 +45,9 @@ const TEXTS = {
       `The assist service recommended it (${r.model}, ${r.promptVersion}).`,
   },
   fr: {
-    title: (n: number) => `docs(adr): accepter l'ADR ${pad(n)}`,
-    body: (n: number, commit: string) =>
-      `Une personne accepte l'ADR ${pad(n)}, proposé jusqu'au commit ${commit}.`,
+    title: (record: Named) => `docs(adr): accepter ${recordName(record, true)}`,
+    body: (record: Named, commit: string) =>
+      `Une personne accepte ${recordName(record, true)}, proposé jusqu'au commit ${commit}.`,
     cited: (files: number) =>
       files === 1
         ? '1 fichier du code le citait déjà.'
@@ -73,7 +76,7 @@ export async function buildAcceptCorrection(
   }
   if (decision.status !== 'proposed') {
     throw new AcceptCommandError(
-      `ADR ${pad(decision.number)} is ${decision.status}, not proposed`
+      `${recordName(decision)} is ${decision.status}, not proposed`
     )
   }
   if (
@@ -89,9 +92,7 @@ export async function buildAcceptCorrection(
     text = acceptRecordStatus(await readFile(decision.file), request.date)
   } catch (error) {
     if (error instanceof StatusEditError) {
-      throw new AcceptCommandError(
-        `ADR ${pad(decision.number)}: ${error.message}`
-      )
+      throw new AcceptCommandError(`${recordName(decision)}: ${error.message}`)
     }
     throw error
   }
@@ -104,9 +105,9 @@ export async function buildAcceptCorrection(
     repository,
     commit,
     branch: `compadr/accept-${pad(decision.number)}-${commit.slice(0, 8)}`,
-    title: texts.title(decision.number),
+    title: texts.title(decision),
     body: [
-      texts.body(decision.number, commit.slice(0, 8)),
+      texts.body(decision, commit.slice(0, 8)),
       ...(cited === 0 ? [] : [texts.cited(cited)]),
       ...(request.recommendation === undefined
         ? []
