@@ -78,6 +78,23 @@ describe('OverviewPurpose', () => {
     expect(screen.getByText(/Once a first record exists/)).toBeTruthy()
   })
 
+  it('names the first record that the draft holds', () => {
+    render(
+      <OverviewPurpose
+        repositories={[empty('atlas-web')]}
+        drafts
+        firstInDraft={{ draft: 'console', repository: 'atlas-web', record: 1 }}
+      />
+    )
+    expect(
+      screen.getByText(
+        /The draft console holds the first record of atlas-web, ADR-0001\. The repository holds it once a person publishes the draft\./
+      )
+    ).toBeTruthy()
+    expect(screen.queryByText(/has no record yet/)).toBeNull()
+    expect(screen.queryByText(/Once a first record exists/)).toBeNull()
+  })
+
   it('adds up several repositories and names the one without a record', () => {
     const { container } = render(
       <OverviewPurpose
