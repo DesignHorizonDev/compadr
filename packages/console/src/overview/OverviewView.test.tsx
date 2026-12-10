@@ -206,8 +206,32 @@ describe('OverviewView', () => {
         'Next: 3 broken signals mark decisions that no longer match the code.'
       )
     ).toBeTruthy()
-    await user.click(within(card).getByRole('button', { name: 'Open Drift' }))
+    const link = within(card).getByRole('button', { name: 'Open Drift' })
+    // The step of a card is a link: the banner of the steps holds the only
+    // primary button.
+    expect(link.className).toBe('repository-next-link')
+    await user.click(link)
     expect(onOpenRepository).toHaveBeenCalledWith('api')
+  })
+
+  it('names no repository in the steps of a single repository', async () => {
+    renderView(undefined, {
+      ...OVERVIEW,
+      repositories: OVERVIEW.repositories.slice(0, 1),
+      problems: [],
+    })
+    const banner = await screen.findByRole('region', {
+      name: /^3 broken signals/,
+    })
+    expect(banner.querySelector('.ui-banner-kicker')?.textContent).toBe(
+      'Next step'
+    )
+    expect(
+      within(banner).getByRole('button', { name: 'Open Drift' })
+    ).toBeTruthy()
+    const more = screen.getByText('1 other step').closest('details')!
+    expect(more.querySelector('h3')).toBeNull()
+    expect(more.textContent).not.toContain('billing-api')
   })
 })
 
@@ -346,30 +370,45 @@ describe('OverviewView next steps', () => {
       .getAllByRole('listitem')
       .map(item => item.textContent)
 
-  it('lists the steps of every repository in one list, the most useful first', async () => {
+  it('gives the most useful step a banner, and folds the others by repository', async () => {
     renderView()
-    await within(section()).findByText(/3 broken signals/)
+    const banner = await screen.findByRole('region', {
+      name: /^3 broken signals/,
+    })
+    expect(banner.querySelector('.ui-banner-kicker')?.textContent).toBe(
+      'Next step\u00a0· billing-api'
+    )
+    // The first action is the only primary button of the steps.
+    expect(
+      within(banner).getByRole('button', { name: 'Open Drift of billing-api' })
+        .className
+    ).toContain('ui-button-primary')
+    expect(section().querySelectorAll('.ui-button-primary').length).toBe(1)
     await within(section()).findByText(/No broken signal/)
-    // A report that cannot be read comes first: it hides the steps of its
+    // A report that cannot be read stays in sight: it hides the steps of its
     // repository.
     expect(items()).toEqual([
       '✗ Failed The report cannot be read, so Compadr cannot give its steps: no reportdocs',
-      '✗ Broken 3 broken signals mark decisions that no longer match the code.billing-apiAutomaticOpen Drift',
-      'Proposed 2 proposed decisions wait for acceptance.billing-api · ADR-0011AutomaticOpen ADR-0011',
-      '✓ In sync No broken signal and no signal to review.billing-web',
+      'Proposed 2 proposed decisions wait for acceptance.ADR-0011AutomaticOpen ADR-0011',
+      '✓ In sync No broken signal and no signal to review.',
     ])
-    // The first action is the main button of the list.
+    const more = within(section())
+      .getByText('2 other steps')
+      .closest('details')!
+    expect(more.open).toBe(false)
     expect(
-      within(section()).getByRole('button', {
-        name: 'Open Drift of billing-api',
-      }).className
-    ).toContain('ui-button-primary')
+      within(more)
+        .getAllByRole('heading', { level: 3, hidden: true })
+        .map(h => h.textContent)
+    ).toEqual(['billing-api', 'billing-web'])
   })
 
   it('opens the decision or the view that a step names', async () => {
     const { user, onOpenDecision, onOpenRepository } = renderView()
+    await screen.findByRole('region', { name: /^3 broken signals/ })
+    await user.click(within(section()).getByText('2 other steps'))
     await user.click(
-      await within(section()).findByRole('button', {
+      within(section()).getByRole('button', {
         name: 'Open ADR-0011 of billing-api',
       })
     )
@@ -385,8 +424,9 @@ describe('OverviewView next steps', () => {
   it('gives the view and its tab to the console when it opens any view', async () => {
     const onOpenStep = vi.fn()
     const { user } = renderView(undefined, undefined, undefined, onOpenStep)
+    await screen.findByRole('region', { name: /^3 broken signals/ })
     await user.click(
-      await within(section()).findByRole('button', {
+      within(section()).getByRole('button', {
         name: 'Open Drift of billing-api',
       })
     )

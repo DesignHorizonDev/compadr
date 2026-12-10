@@ -20,7 +20,7 @@ import {
   useRepositorySteps,
   type StepsState,
 } from './NextStepsSection.tsx'
-import { Button, Card } from '../ui/index.ts'
+import { Card } from '../ui/index.ts'
 import { formatDate } from '../drift/signals.ts'
 import { useServedView } from '../served-views.ts'
 import './overview.css'
@@ -331,12 +331,16 @@ function RepositoryCard({
         />
       )}
       {next?.action && (
-        <div className="repository-next">
+        <p className="repository-next">
           <span>Next: {next.text}</span>
-          <Button size="small" onClick={() => onStep(next.action!)}>
+          <button
+            type="button"
+            className="repository-next-link"
+            onClick={() => onStep(next.action!)}
+          >
             {next.action.label}
-          </Button>
-        </div>
+          </button>
+        </p>
       )}
       <p className="repository-checked muted">
         {r.refreshedAt

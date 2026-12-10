@@ -22,10 +22,13 @@ function errorMessage(error: unknown): string {
 export function FirstRecordButton({
   reportId,
   action,
+  variant = 'primary',
   onWritten,
 }: {
   reportId: string
   action: FirstRecordAction
+  /** Primary when the step is the next step of the page. */
+  variant?: 'primary' | 'secondary'
   /** Opens the draft that holds the record. */
   onWritten: () => void
 }) {
@@ -38,7 +41,7 @@ export function FirstRecordButton({
     <>
       <Button
         size="small"
-        variant="primary"
+        variant={variant}
         disabled={state.state === 'writing'}
         onClick={() => {
           setState({ state: 'writing' })
