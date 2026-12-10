@@ -1,7 +1,9 @@
 // Features group the decision records: each record declares its feature in
 // `compadr.feature`, and a detail decision names the main decision of its
 // feature in `compadr.parent`. The glossary of the repository, `features.yml`
-// in the ADR folder, gives each feature its label and its main decision.
+// in the ADR folder, gives each feature its label and its main decision. An
+// entry can also describe the feature, name the paths of its code, and list
+// its decisions without a change to their records.
 import { isMap } from 'yaml'
 import { z } from 'zod'
 import { parseYaml, parseYamlDocument } from './yaml.ts'
@@ -49,11 +51,29 @@ export const ValidatedRulesSchema = z.object({
 
 export type ValidatedRules = z.infer<typeof ValidatedRulesSchema>
 
+/**
+ * A decision that a glossary entry lists: its number, or the name of its
+ * record (the file name without `.md`), which a record named by its date
+ * needs, since its number is only its rank in the folder.
+ */
+export type FeatureMember = { number: number } | { name: string }
+
 export interface FeatureEntry {
   id: string
   label: string
-  /** Main decision of the feature. */
+  /** Main decision of the feature, when the entry gives its number. */
   main: number | null
+  /**
+   * Name of the record of the main decision, when the entry gives it by its
+   * file name, as a record named by its date needs.
+   */
+  mainName?: string
+  /** What the feature does, in the words of the team. */
+  description?: string
+  /** Paths of the code of the feature, files or folders, as written. */
+  paths?: string[]
+  /** Decisions of the feature, besides those whose record names it. */
+  decisions?: FeatureMember[]
   /** Rules in force that a person validated, when the glossary holds them. */
   rules?: ValidatedRules
 }
@@ -80,6 +100,55 @@ function readNumber(value: unknown): number | null {
     return Number(value.trim())
   }
   return null
+}
+
+/** A decision of a glossary entry, or null. */
+function readMember(value: unknown): FeatureMember | null {
+  const number = readNumber(value)
+  if (number !== null) return { number }
+  if (typeof value !== 'string') return null
+  // A name can come with its folder and its extension, as a link writes it.
+  const name = value
+    .trim()
+    .slice(value.trim().lastIndexOf('/') + 1)
+    .replace(/\.md$/i, '')
+  return /^[^\s/]+$/.test(name) ? { name } : null
+}
+
+/** A path of the code: relative to the repository, without `..`. */
+function readPath(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const path = value.trim()
+  if (path === '' || path.startsWith('/')) return null
+  return path.split('/').some(part => part === '..') ? null : path
+}
+
+/**
+ * A list of a glossary entry: each item that `read` accepts, and a problem
+ * for each other item, or for a value that is not a list.
+ */
+function readList<T>(
+  id: string,
+  key: string,
+  value: unknown,
+  read: (item: unknown) => T | null,
+  problems: string[]
+): T[] | undefined {
+  if (value === undefined || value === null) return undefined
+  if (!Array.isArray(value)) {
+    problems.push(`${id}: ${key} is not a list`)
+    return undefined
+  }
+  const items: T[] = []
+  for (const item of value) {
+    const found = read(item)
+    if (found === null) {
+      problems.push(
+        `${id}: ${key} holds ${JSON.stringify(item)}, which is left out`
+      )
+    } else items.push(found)
+  }
+  return items
 }
 
 /**
@@ -117,10 +186,21 @@ export function parseFeatureGlossary(text: string): FeatureGlossary {
       typeof entry.label === 'string' && entry.label.trim() !== ''
         ? entry.label.trim()
         : id
-    const main = readNumber(entry.main)
-    if (main === null && entry.main !== undefined && entry.main !== null) {
-      problems.push(`${id}: main is not a decision number`)
+    const mainMember =
+      entry.main === undefined || entry.main === null
+        ? null
+        : readMember(entry.main)
+    if (
+      mainMember === null &&
+      entry.main !== undefined &&
+      entry.main !== null
+    ) {
+      problems.push(`${id}: main is not a decision number or a record name`)
     }
+    const main =
+      mainMember !== null && 'number' in mainMember ? mainMember.number : null
+    const mainName =
+      mainMember !== null && 'name' in mainMember ? mainMember.name : undefined
     let rules: ValidatedRules | null = null
     if (entry.rules !== undefined && entry.rules !== null) {
       const parsed = ValidatedRulesSchema.safeParse(entry.rules)
@@ -132,7 +212,35 @@ export function parseFeatureGlossary(text: string): FeatureGlossary {
         )
       }
     }
-    features.push({ id, label, main, ...(rules === null ? {} : { rules }) })
+    const description =
+      typeof entry.description === 'string' && entry.description.trim() !== ''
+        ? entry.description.trim()
+        : undefined
+    if (
+      entry.description !== undefined &&
+      entry.description !== null &&
+      typeof entry.description !== 'string'
+    ) {
+      problems.push(`${id}: description is not a text`)
+    }
+    const paths = readList(id, 'paths', entry.paths, readPath, problems)
+    const decisions = readList(
+      id,
+      'decisions',
+      entry.decisions,
+      readMember,
+      problems
+    )
+    features.push({
+      id,
+      label,
+      main,
+      ...(mainName === undefined ? {} : { mainName }),
+      ...(description === undefined ? {} : { description }),
+      ...(paths === undefined ? {} : { paths }),
+      ...(decisions === undefined ? {} : { decisions }),
+      ...(rules === null ? {} : { rules }),
+    })
   }
   return { features, problems }
 }
@@ -142,6 +250,11 @@ const GLOSSARY_HEADER = [
   '# compadr.feature, and a detail decision names the main decision in',
   '# compadr.parent.',
 ].join('\n')
+
+/** The main decision that the glossary writes: its number or its name. */
+function mainOf(feature: FeatureEntry): number | string | null {
+  return feature.mainName ?? feature.main
+}
 
 /**
  * Writes `features` into the glossary `existing` (or a new one). Other
@@ -172,16 +285,17 @@ export function writeFeatureGlossary(
       document.set(
         feature.id,
         document.createNode(
-          feature.main === null
+          mainOf(feature) === null
             ? { label: feature.label }
-            : { label: feature.label, main: feature.main }
+            : { label: feature.label, main: mainOf(feature) }
         )
       )
       continue
     }
     document.setIn([feature.id, 'label'], feature.label)
-    if (feature.main === null) document.deleteIn([feature.id, 'main'])
-    else document.setIn([feature.id, 'main'], feature.main)
+    const main = mainOf(feature)
+    if (main === null) document.deleteIn([feature.id, 'main'])
+    else document.setIn([feature.id, 'main'], main)
   }
   const yaml = document.toString({
     lineWidth: 0,
