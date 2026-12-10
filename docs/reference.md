@@ -103,6 +103,8 @@ Compadr reads two conventions of file names.
 
 A dated record receives as its number its rank in the order of the dates, then of the names, from 1. In a folder that also holds numbered records, the dated records take the ranks after the highest number. The report gives the name of a dated record (its file name without `.md`) in the optional field `name` of its decision. A numbered record has no `name`.
 
+The messages of the command line, `INDEX.md` and `MAP.md` label a dated record by the date of its name (`2020-09-24`), and a pull request names it by its name. The keys of `compadr check` keep its number.
+
 The code and the other records cite a dated record by its name, as Log4brains writes it: `// @adr 20200927-avoid-default-exports`, or a link to its file in a `Superseded by` or `Amends` line. `ADR-0005` does not cite a dated record, since nobody writes its rank.
 
 The rank of a dated record can change. A record added later with an older date, or a second record of the same day whose name comes first, moves the ranks of the records after it. A numbered record added to a folder that holds dated records moves the rank of every dated record, since the dated records follow the highest number. The numbers of the report, the addresses of the console (`/decisions/5`) and the decisions that the local draft keeps by number then name other records.

@@ -7,6 +7,7 @@ import {
   type DriftReport,
 } from '@compadr/format'
 import type { Correction } from './publish.ts'
+import { recordName } from './record-name.ts'
 
 export class CheckedCommandError extends Error {}
 
@@ -21,8 +22,6 @@ export interface CheckedRequest {
   title?: string
   body?: string
 }
-
-const pad = (n: number) => String(n).padStart(4, '0')
 
 const TEXTS = {
   en: {
@@ -67,7 +66,7 @@ export async function buildCheckedCorrection(
       ...(request.by === undefined ? {} : { by: request.by }),
     })
     byFile.set(decision.file, checks)
-    lines.push(`- ADR ${pad(decision.number)}: \`${reference.text}\``)
+    lines.push(`- ${recordName(decision)}: \`${reference.text}\``)
   }
   const files = new Map<string, string>()
   for (const [file, checks] of byFile) {

@@ -53,6 +53,7 @@ import {
   changeBetween,
   createDriftReport,
   createInventory,
+  decisionLabels,
   nextStepList,
   AgentsExcerptError,
   generatedFilePaths,
@@ -1220,14 +1221,18 @@ async function check(
       ...target,
       client: options.assistClient,
     })
-    for (const line of formatSemanticCheck(result, checkFormat)) {
+    const label = decisionLabels(
+      report.decisions,
+      n => `ADR ${String(n).padStart(4, '0')}`
+    )
+    for (const line of formatSemanticCheck(result, checkFormat, label)) {
       if (line.startsWith('◇')) output.err(line)
       else output.out(line)
     }
     // A file that cannot be built or written is said, and the exit code
     // stays that of the check.
     const files: [string | undefined, () => string | null][] = [
-      [values.comment, () => semanticComment(result)],
+      [values.comment, () => semanticComment(result, label)],
       [values.findings, () => jsonText(semanticFindings(result, report, base))],
     ]
     for (const [file, build] of files) {

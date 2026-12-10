@@ -34,6 +34,8 @@ export interface Proposal {
 export interface ProposedRecord {
   path: string
   number: number
+  /** The name of a record named by its date. */
+  name?: string
   content: string
   notes: string[]
 }
@@ -268,7 +270,13 @@ export function draftDecision(
     `The number ${pad(number)} follows the last record of ${report.repository.ref}: a pull request still open may use it.`,
     'An agent proposes a decision; a person accepts it, by merging the pull request.'
   )
-  return { path, number, content, notes }
+  return {
+    path,
+    number,
+    ...(name === undefined ? {} : { name }),
+    content,
+    notes,
+  }
 }
 
 /** The proposal that a draft suggestion of the assist service makes. */

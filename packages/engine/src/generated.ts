@@ -3,7 +3,12 @@
 // their instructions. Each depends on the report only, so `compadr check` can
 // tell whether a committed copy is still up to date.
 import { posix } from 'node:path'
-import { isInForce, type Decision, type DriftReport } from '@compadr/format'
+import {
+  isInForce,
+  parseDatedFileName,
+  type Decision,
+  type DriftReport,
+} from '@compadr/format'
 
 export type RecordLanguage = 'en' | 'fr'
 
@@ -54,6 +59,14 @@ export const AGENTS_END = '<!-- compadr:end -->'
 export const AGENTS_FILES = ['AGENTS.md', 'CLAUDE.md'] as const
 
 const pad = (n: number) => String(n).padStart(4, '0')
+
+/**
+ * How the generated files name a decision: its number on four digits, or the
+ * date of a record named by its date, whose number is a rank.
+ */
+const tag = (d: { number: number; name?: string }) =>
+  (d.name === undefined ? null : parseDatedFileName(`${d.name}.md`)?.date) ??
+  pad(d.number)
 
 // A French title has an accented letter or a common French word.
 const FRENCH =
@@ -198,7 +211,7 @@ export function renderIndex(report: DriftReport): string {
       ]
       const link = posix.relative(adrDir, d.file)
       lines.push(
-        `- [${pad(d.number)}](${link}) ${d.title}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`
+        `- [${tag(d)}](${link}) ${d.title}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`
       )
     }
   }
@@ -233,13 +246,13 @@ export function renderMemoryCard(report: DriftReport): string {
       const main = feature.decisions.find(d => d.number === feature.main)
       const details = feature.decisions
         .filter(d => d !== main && d.status === 'accepted')
-        .map(d => pad(d.number))
+        .map(d => tag(d))
       // A proposed main decision binds nothing yet: no rule, and it says so.
       const proposed = main !== undefined && main.status !== 'accepted'
       const parts = [
         main === undefined
           ? `- ${feature.label}`
-          : `- ${feature.label}${words.colon} ${pad(main.number)} ${main.title}${proposed ? ` (${words.proposed})` : ''}.`,
+          : `- ${feature.label}${words.colon} ${tag(main)} ${main.title}${proposed ? ` (${words.proposed})` : ''}.`,
         ...(main?.rule && !proposed
           ? [
               `${words.mapRule}${words.colon} ${shorten(main.rule.text, MAP_RULE_LENGTH)}`,
@@ -280,7 +293,7 @@ export function renderMemoryCard(report: DriftReport): string {
       `## ${features.length > 0 ? words.mapOthers : words.mapAll}`,
       ''
     )
-    for (const d of others) lines.push(`- ${pad(d.number)} ${d.title}`)
+    for (const d of others) lines.push(`- ${tag(d)} ${d.title}`)
   }
   return `${lines.join('\n')}\n`
 }
@@ -304,7 +317,7 @@ export function renderAgentsExcerpt(report: DriftReport): string {
       lines.push(
         main === undefined
           ? `- ${feature.label}`
-          : `- ${feature.label}: ${pad(main.number)} ${main.title}`
+          : `- ${feature.label}: ${tag(main)} ${main.title}`
       )
     }
   }

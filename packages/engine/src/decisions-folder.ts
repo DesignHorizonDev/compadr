@@ -117,6 +117,25 @@ export function numberDatedRecords(
   return { byFile, byName }
 }
 
+/**
+ * The label of each decision of a report, by its number. A record named by
+ * its date is labelled by that date (`2020-09-24`), since its number is a
+ * rank that nobody writes; a numbered record by `numbered`, such as
+ * `ADR 0012`. A number that no decision carries takes the numbered form.
+ */
+export function decisionLabels(
+  decisions: readonly { number: number; name?: string }[],
+  numbered: (number: number) => string
+): (number: number) => string {
+  const dates = new Map<number, string>()
+  for (const decision of decisions) {
+    if (decision.name === undefined) continue
+    const dated = parseDatedFileName(`${decision.name}.md`)
+    if (dated !== null) dates.set(decision.number, dated.date)
+  }
+  return number => dates.get(number) ?? numbered(number)
+}
+
 function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }

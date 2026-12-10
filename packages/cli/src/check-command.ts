@@ -1,6 +1,6 @@
 // `compadr check`: the problems that fail a pipeline, as text or as GitHub
 // workflow commands.
-import type { CheckProblem } from '@compadr/engine'
+import { decisionLabels, type CheckProblem } from '@compadr/engine'
 import type { DriftReport } from '@compadr/format'
 import type { checkChange } from '@compadr/engine'
 import { oneLine, type SemanticCheck } from '@compadr/assist'
@@ -94,10 +94,11 @@ export function changeProblems(
 ): { problems: CheckProblem[]; reviews: CheckProblem[] } {
   const decisions = new Map(report.decisions.map(d => [d.number, d]))
   const references = new Map(report.references.map(r => [r.id, r]))
+  const label = decisionLabels(report.decisions, n => `ADR ${pad(n)}`)
   const problems: CheckProblem[] = []
   const reviews: CheckProblem[] = []
   for (const signal of change.signals) {
-    const adr = `ADR ${pad(signal.decision)}`
+    const adr = label(signal.decision)
     const key = `${signal.type}:${pad(signal.decision)}:${signal.path}`
     if (signal.type === 'cited-path-removed') {
       const moved =
@@ -130,7 +131,7 @@ export function changeProblems(
         message:
           signal.type === 'unknown-decision-cited'
             ? `The change cites ${adr}, which does not exist`
-            : `The change cites ${adr}, superseded by ${signal.supersededBy.map(n => `ADR ${pad(n)}`).join(', ') || 'another decision'}`,
+            : `The change cites ${adr}, superseded by ${signal.supersededBy.map(label).join(', ') || 'another decision'}`,
         key,
       })
     }
@@ -165,10 +166,13 @@ export function formatChangeCheck(
 }
 
 /** The findings of the semantic check as notices: they never fail the check. */
-export function semanticNotices(check: SemanticCheck): CheckProblem[] {
+export function semanticNotices(
+  check: SemanticCheck,
+  label: (number: number) => string = n => `ADR ${pad(n)}`
+): CheckProblem[] {
   if (check.status !== 'done') return []
   return check.findings.map(finding => {
-    const adr = `ADR ${pad(finding.decision)}`
+    const adr = label(finding.decision)
     const verdict =
       finding.verdict === 'violated' ? 'may be broken' : 'may be weakened'
     const unverified =
@@ -192,7 +196,8 @@ export function semanticNotices(check: SemanticCheck): CheckProblem[] {
 /** Lines of the answer for the semantic check, after those of the check. */
 export function formatSemanticCheck(
   check: SemanticCheck,
-  format: CheckFormat
+  format: CheckFormat,
+  label?: (number: number) => string
 ): string[] {
   if (check.status === 'skipped') {
     return [`◇ Semantic check skipped: ${oneLine(check.reason)}`]
@@ -202,7 +207,7 @@ export function formatSemanticCheck(
       `◇ Semantic check failed, the result above stands: ${oneLine(check.reason)}`,
     ]
   }
-  const notices = semanticNotices(check)
+  const notices = semanticNotices(check, label)
   const count = `${notices.length} possible break${notices.length === 1 ? '' : 's'}`
   const asides = [
     `${check.model}, ${check.promptVersion}`,
@@ -258,7 +263,10 @@ function fenced(text: string, language: string): string {
  * comment. At the cap of the AI credits, or at a limit of the service, the
  * comment says that the check did not run.
  */
-export function semanticComment(check: SemanticCheck): string | null {
+export function semanticComment(
+  check: SemanticCheck,
+  label: (number: number) => string = n => `ADR ${pad(n)}`
+): string | null {
   const heading = `${SEMANTIC_COMMENT_MARKER}\n### Compadr: semantic check`
   // At the cap, at a limit of the service, or when the hosted service
   // refuses the access, the team learns why the check did not run this time.
@@ -287,7 +295,7 @@ export function semanticComment(check: SemanticCheck): string | null {
       .map(line => `> ${line}`)
       .join('\n')
     return [
-      `#### ADR ${pad(finding.decision)} · ${plain(finding.title)} (${verdict})`,
+      `#### ${label(finding.decision)} · ${plain(finding.title)} (${verdict})`,
       '',
       quote,
       '',

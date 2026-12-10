@@ -1,8 +1,9 @@
 // `compadr coverage`: the zones of the code and how much the decisions in
 // force reach them, as text.
+import { decisionLabels } from '@compadr/engine'
 import type { DriftReport, Zone, ZoneCoverage } from '@compadr/format'
 
-const label = (n: number) => `ADR-${String(n).padStart(4, '0')}`
+const numbered = (n: number) => `ADR-${String(n).padStart(4, '0')}`
 
 const ORDER: Record<ZoneCoverage, number> = {
   strong: 0,
@@ -19,7 +20,7 @@ const SHOWN_UNCOVERED = 10
 
 const name = (zone: Zone) => (zone.own ? `${zone.path} (own files)` : zone.path)
 
-function decisions(zone: Zone): string {
+function decisions(zone: Zone, label: (n: number) => string): string {
   const shown = zone.decisions
     .slice(0, SHOWN_DECISIONS)
     .map(d => label(d.number))
@@ -30,6 +31,7 @@ function decisions(zone: Zone): string {
 /** Lines of the answer: a summary, the zones under decisions, the largest without. */
 export function formatCoverage(report: DriftReport): string[] {
   const zones = report.zones ?? []
+  const label = decisionLabels(report.decisions, numbered)
   const count = (coverage: ZoneCoverage) =>
     zones.filter(zone => zone.coverage === coverage).length
   const lines = [
@@ -49,7 +51,7 @@ export function formatCoverage(report: DriftReport): string[] {
     const width = Math.max(...covered.map(zone => name(zone).length))
     for (const zone of covered) {
       lines.push(
-        `  ${zone.coverage.padEnd(8)} ${name(zone).padEnd(width)}  ${zone.linkedFiles}/${zone.files} files, ${zone.crossChecked} cross-checked  ${decisions(zone)}`
+        `  ${zone.coverage.padEnd(8)} ${name(zone).padEnd(width)}  ${zone.linkedFiles}/${zone.files} files, ${zone.crossChecked} cross-checked  ${decisions(zone, label)}`
       )
     }
   }
