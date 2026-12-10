@@ -3,13 +3,15 @@ import logoUrl from '@compadr/tokens/logo-light.svg'
 import type { DriftReport } from '@compadr/format'
 import {
   DEFAULT_VIEW,
+  navCounts,
   navigation,
   viewLabel,
+  type NavCount,
   type ViewId,
 } from './navigation.ts'
 import { decisionLabel } from './drift/signals.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
-import { localView, portalView } from './views.ts'
+import { localView, NAV_LINKS, portalView } from './views.ts'
 import {
   OPTIONAL_VIEWS,
   ServedViewsContext,
@@ -178,7 +180,8 @@ export function App({
     id: string
     report: Loadable<DriftReport>
   }>()
-  // Until a view is chosen, a portal opens on its overview.
+  // Until a view is chosen, the console opens on its overview: the overview
+  // of a portal, or the one that a local console computes from its reports.
   const [chosenView, setView] = useState(initialPlace.view)
   // An address that names no view shows a page of its own until a view is
   // chosen.
@@ -217,7 +220,8 @@ export function App({
       ),
     [drafting]
   )
-  const view: ViewId = chosenView ?? (overview ? 'overview' : DEFAULT_VIEW)
+  const view: ViewId =
+    chosenView ?? (portal !== undefined ? 'overview' : DEFAULT_VIEW)
   // The decision open in the Decisions view, which the Files view can set.
   const [openDecision, setOpenDecision] = useState(initialPlace.decision)
   const [openFile, setOpenFile] = useState(initialPlace.file)
@@ -347,6 +351,10 @@ export function App({
     ? repositoryName
     : repositories[0]
   const refs = reports.filter(report => report.repository.name === repository)
+  // The Overview covers every repository: with more than one, the header
+  // names none of them and offers no reference.
+  const everyRepository =
+    view === 'overview' && unknown === undefined && repositories.length > 1
   const selectedId = (refs.find(report => report.id === reportId) ?? refs[0])
     ?.id
 
@@ -459,6 +467,20 @@ export function App({
     setOpenFile(undefined)
   }
 
+  /**
+   * Follows the choice of the repository list. "All repositories" opens the
+   * Overview. A repository chosen on the Overview of several repositories
+   * opens its Drift view, as its card does.
+   */
+  function chooseRepository(name: string) {
+    if (name === '') {
+      selectView('overview')
+      return
+    }
+    selectRepository(name)
+    if (everyRepository) selectView('drift')
+  }
+
   /** Shows the report of a repository, by its identifier. */
   function openReport(id: string) {
     const name = reports.find(r => r.id === id)?.repository.name
@@ -499,6 +521,11 @@ export function App({
   // Until the capabilities answer, the optional views stay out, and the
   // address of one waits rather than shows "Page not found".
   const shownViews = viewsRead ? optionalViews : []
+  const draftOnScreen = draftContext.draft
+  const counts = navCounts(
+    report?.state === 'ready' ? report.value : undefined,
+    draftOnScreen ? draftOnScreen.commits.length : undefined
+  )
   const served = (id: ViewId) => servedView(id, shownViews)
   const waiting = !viewsRead && OPTIONAL_VIEWS.includes(view)
   const refused =
@@ -560,10 +587,13 @@ export function App({
               <select
                 id={repositoryLabel}
                 className="select repository-select"
-                value={repository ?? ''}
+                value={everyRepository ? '' : (repository ?? '')}
                 disabled={repositories.length === 0}
-                onChange={event => selectRepository(event.target.value)}
+                onChange={event => chooseRepository(event.target.value)}
               >
+                {repositories.length > 1 && (
+                  <option value="">All repositories</option>
+                )}
                 {repositories.map(name => (
                   <option key={name} value={name}>
                     {name}
@@ -572,9 +602,15 @@ export function App({
               </select>
               <nav aria-label="Main">
                 {navigation(hosting === 'portal', served).map(
-                  ({ group, views, links }) => (
+                  ({ group, titled, views }) => (
                     <div key={group} className="nav-group">
-                      <h2 className="nav-group-title">{group}</h2>
+                      <h2
+                        className={
+                          titled ? 'nav-group-title' : 'visually-hidden'
+                        }
+                      >
+                        {group}
+                      </h2>
                       <ul>
                         {views.map(item => (
                           <li key={item.id}>
@@ -586,27 +622,20 @@ export function App({
                                   ? 'page'
                                   : undefined
                               }
+                              aria-describedby={
+                                counts[item.id] === undefined
+                                  ? undefined
+                                  : `${menuId}-count-${item.id}`
+                              }
                               onClick={() => selectView(item.id)}
                             >
-                              {item.label}
+                              <span>{item.label}</span>
+                              <NavCountPill count={counts[item.id]} />
                             </button>
-                          </li>
-                        ))}
-                        {links.map(link => (
-                          <li key={link.href}>
-                            <a
-                              className="nav-item nav-link"
-                              href={link.href}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {link.label}
-                              <span aria-hidden="true"> ↗</span>
-                              <span className="visually-hidden">
-                                {' '}
-                                (opens in a new tab)
-                              </span>
-                            </a>
+                            <NavCountLabel
+                              id={`${menuId}-count-${item.id}`}
+                              count={counts[item.id]}
+                            />
                           </li>
                         ))}
                       </ul>
@@ -614,6 +643,25 @@ export function App({
                   )
                 )}
               </nav>
+              <ul className="sidebar-links">
+                {NAV_LINKS.map(link => (
+                  <li key={link.href}>
+                    <a
+                      className="nav-item nav-link"
+                      href={link.href}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {link.label}
+                      <span aria-hidden="true"> ↗</span>
+                      <span className="visually-hidden">
+                        {' '}
+                        (opens in a new tab)
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
               {me && (
                 <AccountSummary
                   me={me}
@@ -646,11 +694,11 @@ export function App({
           <div className="main">
             <header className="topbar">
               <p className="breadcrumb">
-                {repository && (
-                  <>
+                {repository && !everyRepository && (
+                  <span className="breadcrumb-repository">
                     <span>{repository}</span>
                     <span aria-hidden="true">/</span>
-                  </>
+                  </span>
                 )}
                 {decisionOpen ? (
                   <>
@@ -672,10 +720,15 @@ export function App({
                   </span>
                 )}
               </p>
-              <label className="visually-hidden" htmlFor={refLabel}>
+              <label
+                className="visually-hidden"
+                htmlFor={refLabel}
+                hidden={everyRepository}
+              >
                 Git reference
               </label>
               <select
+                hidden={everyRepository}
                 id={refLabel}
                 className="select ref-select"
                 value={selectedId ?? ''}
@@ -812,5 +865,34 @@ function Status({
       {count(signals.length, 'signal')}. This view will be available in a later
       version.
     </p>
+  )
+}
+
+/** The count next to an entry of the sidebar, if any. */
+function NavCountPill({ count }: { count: NavCount | undefined }) {
+  if (count === undefined) return null
+  return (
+    <span
+      className={count.broken ? 'nav-count nav-count-broken' : 'nav-count'}
+      aria-hidden="true"
+    >
+      {count.value}
+    </span>
+  )
+}
+
+/** What the count of an entry says, as the description of the entry. */
+function NavCountLabel({
+  id,
+  count,
+}: {
+  id: string
+  count: NavCount | undefined
+}) {
+  if (count === undefined) return null
+  return (
+    <span id={id} hidden>
+      {count.value} {count.label}
+    </span>
   )
 }
