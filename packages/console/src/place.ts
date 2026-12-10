@@ -14,9 +14,28 @@ export interface Place {
   repository?: string
   report?: string
   decision?: number
+  /** The feature that the Feature map opens: declared, or proposed. */
+  feature?: FeaturePlace
   file?: string
   /** The path of an address that names no view, such as /nowhere. */
   unknown?: string
+}
+
+export interface FeaturePlace {
+  id: string
+  proposed: boolean
+}
+
+// The first part of the path of a feature: /features/trash, or
+// /features/proposed/billing for a proposal, which the repository does not
+// declare.
+const FEATURES = 'features'
+const FEATURE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+function featurePlace(parts: string[]): FeaturePlace | undefined {
+  const proposed = parts[0] === 'proposed' && parts.length === 2
+  const id = proposed ? parts[1] : parts.length === 1 ? parts[0] : undefined
+  return id !== undefined && FEATURE_ID.test(id) ? { id, proposed } : undefined
 }
 
 // The parameters of the query that the console owns. Others stay as they are.
@@ -41,7 +60,11 @@ export function readPlace(pathname: string, search: string): Place {
   const [given, number] = parts
   // An alias reads as its view: the console then writes the path of the view.
   const view = findView(given)
-  if (view !== undefined) {
+  const feature = given === FEATURES ? featurePlace(parts.slice(1)) : undefined
+  if (feature !== undefined) {
+    place.view = 'feature-map'
+    place.feature = feature
+  } else if (view !== undefined) {
     place.view = view
     if (viewEntry(view).item === 'decision')
       place.decision = decisionNumber(number)
@@ -67,7 +90,10 @@ export function readPlace(pathname: string, search: string): Place {
  */
 export function placeAddress(place: Place, search = ''): string {
   let path = '/'
-  if (place.view !== undefined) {
+  if (place.view === 'feature-map' && place.feature !== undefined) {
+    const { id, proposed } = place.feature
+    path = `/${FEATURES}/${proposed ? 'proposed/' : ''}${id}`
+  } else if (place.view !== undefined) {
     path = `/${place.view}`
     if (
       viewEntry(place.view).item === 'decision' &&

@@ -84,3 +84,48 @@ describe('placeAddress', () => {
     expect(readPlace(path!, `?${query}`)).toEqual(place)
   })
 })
+
+describe('the address of a feature', () => {
+  it('reads a declared feature and a proposed one', () => {
+    expect(readPlace('/features/trash', '')).toEqual({
+      view: 'feature-map',
+      feature: { id: 'trash', proposed: false },
+    })
+    expect(
+      readPlace('/features/proposed/billing', '?repository=atlas')
+    ).toEqual({
+      view: 'feature-map',
+      feature: { id: 'billing', proposed: true },
+      repository: 'atlas',
+    })
+  })
+
+  it('names no page for a path that is not a feature', () => {
+    expect(readPlace('/features', '')).toEqual({ unknown: '/features' })
+    expect(readPlace('/features/Trash', '')).toEqual({
+      unknown: '/features/Trash',
+    })
+    expect(readPlace('/features/proposed', '')).toEqual({
+      view: 'feature-map',
+      feature: { id: 'proposed', proposed: false },
+    })
+    expect(readPlace('/features/a/b', '')).toEqual({ unknown: '/features/a/b' })
+  })
+
+  it('writes the address of a feature, and of the map without one', () => {
+    expect(
+      placeAddress({
+        view: 'feature-map',
+        feature: { id: 'trash', proposed: false },
+        repository: 'atlas',
+      })
+    ).toBe('/features/trash?repository=atlas')
+    expect(
+      placeAddress({
+        view: 'feature-map',
+        feature: { id: 'billing', proposed: true },
+      })
+    ).toBe('/features/proposed/billing')
+    expect(placeAddress({ view: 'feature-map' })).toBe('/feature-map')
+  })
+})

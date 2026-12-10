@@ -10,6 +10,7 @@ import {
   type ViewId,
 } from './navigation.ts'
 import { decisionLabel, decisionLabelIn } from './drift/signals.ts'
+import { openedFeature } from './features/feature-page.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
 import { localView, NAV_LINKS, portalView } from './views.ts'
 import {
@@ -224,6 +225,8 @@ export function App({
     chosenView ?? (portal !== undefined ? 'overview' : DEFAULT_VIEW)
   // The decision open in the Decisions view, which the Files view can set.
   const [openDecision, setOpenDecision] = useState(initialPlace.decision)
+  // The feature open in the Feature map, at its own address.
+  const [openFeature, setOpenFeature] = useState(initialPlace.feature)
   const [openFile, setOpenFile] = useState(initialPlace.file)
   // The tab of the Drift view that a step of the Overview opens.
   const [openLevel, setOpenLevel] = useState<OpenItems['level']>()
@@ -236,6 +239,7 @@ export function App({
       repository: repositoryName,
       report: reportId,
       decision: openDecision,
+      feature: openFeature,
       file: openFile,
       unknown,
     },
@@ -263,6 +267,7 @@ export function App({
       setRepositoryName(place.repository)
       setReportId(place.report)
       setOpenDecision(place.decision)
+      setOpenFeature(place.feature)
       setOpenFile(place.file)
     }
     window.addEventListener('popstate', restore)
@@ -439,6 +444,7 @@ export function App({
     showReport: id => {
       setReportId(id)
       setOpenDecision(undefined)
+      setOpenFeature(undefined)
       setOpenFile(undefined)
     },
     selectDraft: setDraftName,
@@ -457,6 +463,11 @@ export function App({
     openDecision !== undefined &&
     report?.state === 'ready' &&
     report.value.decisions.some(d => d.number === openDecision)
+  // The page of a feature gives its own title too: the label of the feature.
+  const featureOpen =
+    unknown === undefined && view === 'feature-map' && report?.state === 'ready'
+      ? openedFeature(report.value, openFeature)
+      : undefined
 
   // A decision stays open only while its view and its report stay on screen.
   function selectRepository(name: string) {
@@ -464,6 +475,7 @@ export function App({
     setDraftName(undefined)
     setReportId(undefined)
     setOpenDecision(undefined)
+    setOpenFeature(undefined)
     setOpenFile(undefined)
   }
 
@@ -493,6 +505,7 @@ export function App({
     if (id === 'account') setAccountVersion(version => version + 1)
     setView(id)
     setOpenDecision(undefined)
+    setOpenFeature(undefined)
     setOpenFile(undefined)
     setMenuOpen(false)
     setOpenLevel(undefined)
@@ -500,6 +513,7 @@ export function App({
 
   function go(id: ViewId, items: OpenItems = {}) {
     if ('decision' in items) setOpenDecision(items.decision)
+    if ('feature' in items) setOpenFeature(items.feature)
     if ('file' in items) setOpenFile(items.file)
     setOpenLevel(items.level)
     setView(id)
@@ -550,8 +564,14 @@ export function App({
     signOutFailure,
     selectedId,
     report,
-    open: { decision: openDecision, file: openFile, level: openLevel },
+    open: {
+      decision: openDecision,
+      feature: openFeature,
+      file: openFile,
+      level: openLevel,
+    },
     selectDecision: setOpenDecision,
+    selectFeature: setOpenFeature,
     go,
     select: selectView,
     openReport,
@@ -700,7 +720,21 @@ export function App({
                     <span aria-hidden="true">/</span>
                   </span>
                 )}
-                {decisionOpen ? (
+                {featureOpen !== undefined ? (
+                  <>
+                    <button
+                      type="button"
+                      className="link-button breadcrumb-link"
+                      onClick={() => setOpenFeature(undefined)}
+                    >
+                      {viewLabel(view)}
+                    </button>
+                    <span aria-hidden="true">/</span>
+                    <span className="breadcrumb-current" aria-current="page">
+                      {featureOpen.label}
+                    </span>
+                  </>
+                ) : decisionOpen ? (
                   <>
                     <button
                       type="button"
@@ -738,6 +772,7 @@ export function App({
                 onChange={event => {
                   setReportId(event.target.value)
                   setOpenDecision(undefined)
+                  setOpenFeature(undefined)
                   setOpenFile(undefined)
                 }}
               >
@@ -750,7 +785,7 @@ export function App({
               </select>
             </header>
             <main className="content">
-              {!decisionOpen && (
+              {!decisionOpen && featureOpen === undefined && (
                 <PageHeader
                   title={refused === undefined ? viewLabel(view) : NOT_FOUND}
                 />

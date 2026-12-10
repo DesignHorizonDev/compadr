@@ -1,9 +1,11 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState, type ComponentProps } from 'react'
 import type { ConsolidateSuggestion, Feature } from '@compadr/format'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DraftState, ValidateRulesRequest } from '../drafts.ts'
 import { DraftContext } from '../drafts/draft-context.tsx'
+import type { FeaturePlace } from '../place.ts'
 import type { ReportSource } from '../reports.ts'
 import {
   makeDecision,
@@ -12,6 +14,17 @@ import {
 } from '../testing/report.ts'
 import { featureMap, featureReading } from './features.ts'
 import { FeaturesView } from './FeaturesView.tsx'
+
+type FeaturesProps = Omit<
+  ComponentProps<typeof FeaturesView>,
+  'open' | 'onOpen'
+>
+
+/** The view with the place of the open feature, as the console keeps it. */
+function Features(props: FeaturesProps) {
+  const [open, setOpen] = useState<FeaturePlace>()
+  return <FeaturesView {...props} open={open} onOpen={setOpen} />
+}
 
 afterEach(cleanup)
 
@@ -50,7 +63,7 @@ describe('featureReading', () => {
 describe('FeaturesView', () => {
   it('opens a feature and reads its rules in force', async () => {
     const user = userEvent.setup()
-    render(<FeaturesView report={makeFeatureReport()} />)
+    render(<Features report={makeFeatureReport()} />)
     expect(
       screen.getByText(
         'main at commit 4f1c2a9e · 1 feature · 1 decision in no feature'
@@ -82,15 +95,12 @@ describe('FeaturesView', () => {
     ).toBeTruthy()
     const empty = within(rules.getByRole('region', { name: 'ADR-0009' }))
     expect(empty.getByText('This record has no Decision section.')).toBeTruthy()
-
-    await user.click(screen.getByRole('button', { name: '← Feature map' }))
-    expect(screen.getByRole('button', { name: 'Billing' })).toBeTruthy()
   })
 
   it('offers to write a proposed grouping and says when there is none', () => {
     const report = makeFeatureReport()
     render(
-      <FeaturesView
+      <Features
         report={{
           ...report,
           features: report.features!.map(f => ({ ...f, source: 'proposed' })),
@@ -102,7 +112,7 @@ describe('FeaturesView', () => {
     ).toBeTruthy()
     cleanup()
     render(
-      <FeaturesView report={makeReport({}, { decisions: [makeDecision(1)] })} />
+      <Features report={makeReport({}, { decisions: [makeDecision(1)] })} />
     )
     expect(
       screen.getByText(
@@ -192,7 +202,7 @@ describe('the consolidated rules of a feature', () => {
     const user = userEvent.setup()
     const { source, asked } = sourceOf(consolidation)
     render(
-      <FeaturesView
+      <Features
         report={withFeature({ rules: validated, staleRecords: [] })}
         consolidationOf={{ source, id: 'api' }}
       />
@@ -244,7 +254,7 @@ describe('the consolidated rules of a feature', () => {
           selectDraft: () => {},
         }}
       >
-        <FeaturesView
+        <Features
           report={withFeature({ rules: validated, staleRecords: [7] })}
           consolidationOf={{ source, id: 'api' }}
         />
@@ -280,7 +290,7 @@ describe('the consolidated rules of a feature', () => {
     const user = userEvent.setup()
     const { source, asked } = sourceOf(null)
     const page = () => (
-      <FeaturesView
+      <Features
         report={makeFeatureReport()}
         // A new object at each render, as App makes it.
         consolidationOf={{ source, id: 'api' }}
@@ -308,7 +318,7 @@ describe('the consolidated rules of a feature', () => {
       conflicts: [],
     }
     render(
-      <FeaturesView
+      <Features
         report={withFeature({ rules: validated, staleRecords: [7] })}
         consolidationOf={{ source: sourceOf(same).source, id: 'api' }}
       />
@@ -330,7 +340,7 @@ describe('the consolidated rules of a feature', () => {
   it('gives the commands without a consolidation, or without a draft', async () => {
     const user = userEvent.setup()
     render(
-      <FeaturesView
+      <Features
         report={makeFeatureReport()}
         consolidationOf={{ source: sourceOf(null).source, id: 'api' }}
       />
@@ -344,7 +354,7 @@ describe('the consolidated rules of a feature', () => {
     cleanup()
 
     render(
-      <FeaturesView
+      <Features
         report={makeFeatureReport()}
         consolidationOf={{ source: sourceOf(consolidation).source, id: 'api' }}
       />
@@ -363,7 +373,7 @@ describe('the consolidated rules of a feature', () => {
   it('shows nothing for a proposed feature or without a source', async () => {
     const user = userEvent.setup()
     render(
-      <FeaturesView
+      <Features
         report={withFeature({ source: 'proposed' })}
         consolidationOf={{ source: sourceOf(consolidation).source, id: 'api' }}
       />
@@ -373,10 +383,40 @@ describe('the consolidated rules of a feature', () => {
       screen.queryByRole('region', { name: 'Consolidated rules' })
     ).toBeNull()
     cleanup()
-    render(<FeaturesView report={makeFeatureReport()} />)
+    render(<Features report={makeFeatureReport()} />)
     await user.click(screen.getByRole('button', { name: 'Billing' }))
     expect(
       screen.queryByRole('region', { name: 'Consolidated rules' })
     ).toBeNull()
+  })
+})
+
+describe('the address of a feature page', () => {
+  it('opens a feature of the map at the address of its kind', async () => {
+    const user = userEvent.setup()
+    const onOpen = vi.fn()
+    render(
+      <FeaturesView
+        report={makeFeatureReport()}
+        open={undefined}
+        onOpen={onOpen}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: 'Billing' }))
+    expect(onOpen).toHaveBeenCalledWith({ id: 'billing', proposed: false })
+  })
+
+  it('says when the address names no feature of the report, and shows the map', () => {
+    render(
+      <FeaturesView
+        report={makeFeatureReport()}
+        open={{ id: 'billing', proposed: true }}
+        onOpen={() => {}}
+      />
+    )
+    expect(screen.getByRole('alert').textContent).toBe(
+      'This report has no proposed feature billing.'
+    )
+    expect(screen.getByRole('button', { name: 'Billing' })).toBeTruthy()
   })
 })

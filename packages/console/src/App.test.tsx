@@ -1160,3 +1160,31 @@ describe('a link to a view', () => {
     }
   })
 })
+
+describe('the page of a feature', () => {
+  it('opens a feature at its address, and the breadcrumb leads back to the map', async () => {
+    window.history.replaceState(null, '', '/features/billing')
+    const { user, container } = renderApp(
+      memorySource({ features: makeFeatureReport() })
+    )
+    expect(
+      (await screen.findByRole('article', { name: 'Billing' })).tagName
+    ).toBe('ARTICLE')
+    // The page of the feature owns the title, in place of the view's.
+    expect(
+      screen.getAllByRole('heading', { level: 1 }).map(h => h.textContent)
+    ).toEqual(['Billing'])
+    const crumb = container.querySelector('.breadcrumb')!
+    expect(crumb.textContent).toBe('billing-api/Feature map/Billing')
+    await user.click(
+      within(crumb as HTMLElement).getByRole('button', { name: 'Feature map' })
+    )
+    expect(screen.queryByRole('article')).toBeNull()
+    expect(window.location.pathname).toBe('/feature-map')
+    await user.click(screen.getByRole('button', { name: 'Billing' }))
+    expect(window.location.pathname).toBe('/features/billing')
+    // The back button of the browser returns to the map.
+    window.history.back()
+    expect(await screen.findByRole('button', { name: 'Billing' })).toBeTruthy()
+  })
+})
