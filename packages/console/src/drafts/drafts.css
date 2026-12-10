@@ -63,22 +63,6 @@
   margin-top: 0;
 }
 
-.draft-others {
-  margin: 12px 0;
-  padding: 0;
-  list-style: none;
-}
-
-.draft-others li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 0;
-  border-top: 1px solid var(--compadr-border-subtle);
-}
-
 .draft-form {
   display: flex;
   flex-wrap: wrap;

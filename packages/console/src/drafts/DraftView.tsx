@@ -1,10 +1,11 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { count, shortCommit } from '../format.ts'
 import {
   discardDraftCommand,
   publishDraftCommand,
   type DraftCommitSummary,
   type DraftState,
+  type DraftSummary,
 } from '../drafts.ts'
 import type { Me, PortalSource } from '../portal.ts'
 import { useDraft } from './draft-context.tsx'
@@ -230,6 +231,51 @@ function DraftContent({
   )
 }
 
+/** The columns of the other drafts, with the button that chooses one. */
+function draftColumns(
+  select: (name: string) => void
+): DataColumn<DraftSummary>[] {
+  return [
+    {
+      id: 'name',
+      header: 'Draft',
+      value: d => d.name,
+      cell: d => <strong>{d.name}</strong>,
+      hideable: false,
+    },
+    {
+      id: 'commits',
+      header: 'Commits',
+      value: d => d.commits,
+      align: 'end',
+      width: 96,
+    },
+    {
+      id: 'authors',
+      header: 'Authors',
+      value: d => d.authors.join(', '),
+      sortable: false,
+    },
+    {
+      id: 'use',
+      header: 'Use',
+      value: () => null,
+      cell: d => (
+        <Button
+          size="small"
+          aria-label={`Use the draft ${d.name}`}
+          onClick={() => select(d.name)}
+        >
+          Use
+        </Button>
+      ),
+      sortable: false,
+      hideable: false,
+      width: 88,
+    },
+  ]
+}
+
 /**
  * The drafts of the repository, which the whole team sees, and the choice of
  * the draft that the actions of the pages fill.
@@ -238,40 +284,25 @@ function DraftList({ draft }: { draft: DraftState }) {
   const { selectDraft } = useDraft()
   const [name, setName] = useState('')
   const nameId = useId()
-  const others = draft.drafts.filter(d => d.name !== draft.name)
+  const others = useMemo(
+    () => draft.drafts.filter(d => d.name !== draft.name),
+    [draft]
+  )
+  const columns = useMemo(() => draftColumns(selectDraft), [selectDraft])
   return (
     <Card title="Drafts of the repository">
       <p>
-        A draft gathers the corrections made in the pages, such as “Mark as
-        checked”, as commits. One pull request then publishes them together. The
-        corrections go to the draft <strong>{draft.name}</strong>.
+        The corrections of the pages go to the draft{' '}
+        <strong>{draft.name}</strong>.
       </p>
       {others.length > 0 && (
-        <ul
-          className="draft-others"
-          aria-label="Other drafts of the repository"
-        >
-          {others.map(other => (
-            <li key={other.name}>
-              <span>
-                <strong>{other.name}</strong>{' '}
-                <span className="muted">
-                  · {count(other.commits, 'commit')}
-                  {other.authors.length > 0 && (
-                    <> by {other.authors.join(', ')}</>
-                  )}
-                </span>
-              </span>
-              <Button
-                size="small"
-                aria-label={`Use the draft ${other.name}`}
-                onClick={() => selectDraft(other.name)}
-              >
-                Use
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <DataTable
+          label="Other drafts of the repository"
+          rows={others}
+          columns={columns}
+          rowId={d => d.name}
+          stack
+        />
       )}
       <form
         className="draft-form"
