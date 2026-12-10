@@ -1674,13 +1674,13 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "Files of code under the paths that a decision of the feature cites, itself or by its folder"
+                "description": "Files of code under the paths that are linked to a decision of the feature: its record cites the file or its folder, or the file cites the decision in its code"
               },
               "uncited": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "Files of code under the paths that no decision of the feature cites"
+                "description": "Files of code under the paths that are linked to no decision of the feature"
               },
               "uncitedFiles": {
                 "description": "The first 20 uncited files of a declared feature, in path order. A proposed feature has none: its paths name its files",

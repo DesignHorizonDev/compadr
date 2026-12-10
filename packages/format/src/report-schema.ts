@@ -423,13 +423,13 @@ export const FeatureSchema = z.object({
         .int()
         .min(0)
         .describe(
-          'Files of code under the paths that a decision of the feature cites, itself or by its folder'
+          'Files of code under the paths that are linked to a decision of the feature: its record cites the file or its folder, or the file cites the decision in its code'
         ),
       uncited: z
         .int()
         .min(0)
         .describe(
-          'Files of code under the paths that no decision of the feature cites'
+          'Files of code under the paths that are linked to no decision of the feature'
         ),
       uncitedFiles: z
         .array(z.string())

@@ -90,6 +90,13 @@ describe('withPathFiles', () => {
           // A decision of another feature does not count.
           pathReference(12, ['src/jobs/purge.ts']),
         ],
+        // A file of code that cites a decision of the feature counts too,
+        // and one that cites a decision of another feature does not.
+        citations: [
+          { file: 'src/jobs/purge.ts', line: 3, decision: 41, inCode: true },
+          { file: 'src/trash/purge.ts', line: 1, decision: 12, inCode: true },
+          { file: 'src/trash/purge.ts', line: 9, decision: 35, inCode: false },
+        ],
       },
       files
     )
@@ -99,16 +106,16 @@ describe('withPathFiles', () => {
         { path: 'src/jobs/purge.ts', files: 1 },
         { path: 'src/legacy/**', files: 0 },
       ],
-      cited: 2,
-      uncited: 2,
-      uncitedFiles: ['src/jobs/purge.ts', 'src/trash/purge.ts'],
+      cited: 3,
+      uncited: 1,
+      uncitedFiles: ['src/trash/purge.ts'],
     })
   })
 
   it('counts a file once when two paths match it', () => {
     const [trash] = withPathFiles(
       [feature(['src/trash/**', 'src/trash/restore.ts'], [])],
-      { references: [] },
+      { references: [], citations: [] },
       files
     )
     expect(trash!.pathFiles).toMatchObject({ cited: 0, uncited: 3 })
@@ -118,7 +125,7 @@ describe('withPathFiles', () => {
     const many = Array.from({ length: 30 }, (_, i) => `src/big/f-${i}.ts`)
     const [none, big] = withPathFiles(
       [feature(undefined, [1]), feature(['src/big'], [])],
-      { references: [] },
+      { references: [], citations: [] },
       many
     )
     expect(none).toEqual(feature(undefined, [1]))
@@ -154,7 +161,8 @@ describe('createDriftReport with the paths of a feature', () => {
             '',
           ].join('\n'),
           'src/trash/restore.ts': 'export {}\n',
-          'src/trash/purge.ts': 'export {}\n',
+          // The code cites the decision: the file counts as cited.
+          'src/trash/purge.ts': '// The purge follows ADR-0001.\nexport {}\n',
           'src/trash/notes.md': '# Notes\n',
         },
       },
@@ -164,9 +172,9 @@ describe('createDriftReport with the paths of a feature', () => {
     })
     expect(report.features?.[0]?.pathFiles).toEqual({
       paths: [{ path: 'src/trash/**', files: 2 }],
-      cited: 1,
-      uncited: 1,
-      uncitedFiles: ['src/trash/purge.ts'],
+      cited: 2,
+      uncited: 0,
+      uncitedFiles: [],
     })
   })
 })
@@ -175,7 +183,7 @@ describe('withPathFiles on a proposed feature', () => {
   it('counts its files, and lists none of them', () => {
     const [proposal] = withPathFiles(
       [{ ...feature(['src/trash/**'], []), source: 'proposed' }],
-      { references: [] },
+      { references: [], citations: [] },
       ['src/trash/a.ts', 'src/trash/b.ts']
     )
     expect(proposal!.pathFiles).toEqual({

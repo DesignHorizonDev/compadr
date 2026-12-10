@@ -41,13 +41,14 @@ export function pathMatcher(pattern: string): (file: string) => boolean {
 
 /**
  * The files of code under the paths of each feature that has paths, and
- * how many of them a decision of the feature cites, itself or by a folder
- * that holds it, and the first uncited files of a declared feature. A
+ * how many of them are linked to a decision of the feature: its record
+ * cites the file or a folder that holds it, or the file cites the decision
+ * in its code. A declared feature also lists its first uncited files. A
  * feature without paths stays as it is.
  */
 export function withPathFiles(
   features: readonly Feature[],
-  report: Pick<DriftReport, 'references'>,
+  report: Pick<DriftReport, 'references' | 'citations'>,
   trackedFiles: Iterable<string>
 ): Feature[] {
   if (!features.some(feature => (feature.paths ?? []).length > 0)) {
@@ -60,6 +61,13 @@ export function withPathFiles(
     const paths = cited.get(reference.decision) ?? []
     paths.push(...reference.resolvedPaths)
     cited.set(reference.decision, paths)
+  }
+  // A file of code that cites a decision links it too, as in citedFiles.
+  for (const citation of report.citations) {
+    if (!citation.inCode) continue
+    const paths = cited.get(citation.decision) ?? []
+    paths.push(citation.file)
+    cited.set(citation.decision, paths)
   }
   return features.map(feature =>
     (feature.paths ?? []).length === 0

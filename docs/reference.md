@@ -682,7 +682,7 @@ A decision listed in `decisions` joins the feature, unless the engine leaves it 
 For a feature with paths, `pathFiles` gives the files of code that the paths cover (the source files that a proposal from the code counts, listed below):
 
 - `paths` gives each path with the number of files it matches. A path that matches no file gives 0.
-- `cited` counts the files under the paths that a decision of the feature cites, the file itself or a folder that holds it.
+- `cited` counts the files under the paths that are linked to a decision of the feature, in either direction: the record of the decision cites the file or a folder that holds it, or the file cites the decision in its code (a comment such as `ADR-0035`). These are the links that the grouping of the features counts.
 - `uncited` counts the other files. For a declared feature, `uncitedFiles` lists the first 20 of them in path order. A proposed feature has no decision yet, so its uncited files are all the files of its paths, and the report does not list them.
 
 The paths only count files: a path that matches no file, or a file that no decision cites, gives no drift signal.
