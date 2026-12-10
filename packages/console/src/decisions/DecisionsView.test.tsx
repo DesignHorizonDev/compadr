@@ -138,6 +138,35 @@ describe('DecisionsView', () => {
     expect(screen.getByText('2020-10-16 replaces this decision')).toBeTruthy()
   })
 
+  it('heads the page of a record that shares its day with its date and its title only', async () => {
+    const user = userEvent.setup()
+    const report = makeReport(
+      {},
+      {
+        decisions: [
+          makeDecision(1, {
+            name: '20200925-use-markdown',
+            file: 'docs/adr/20200925-use-markdown.md',
+            title: 'Use Markdown',
+          }),
+          makeDecision(2, {
+            name: '20200925-use-a-slug',
+            file: 'docs/adr/20200925-use-a-slug.md',
+            title: 'Use a slug',
+          }),
+        ],
+      }
+    )
+    render(<Controlled report={report} />)
+    await user.click(screen.getByRole('button', { name: /Use Markdown/ }))
+    const page = screen.getByRole('article', {
+      name: '2020-09-25 use-markdown',
+    })
+    expect(within(page).getByRole('heading', { level: 1 }).textContent).toBe(
+      '2020-09-25 Use Markdown'
+    )
+  })
+
   it('names the folder it read when the repository has no decision', () => {
     render(<Controlled report={makeReport({ adrDir: 'docs/decisions' })} />)
     expect(
