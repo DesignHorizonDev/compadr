@@ -3,6 +3,7 @@
 // prints a fixed address and asks the operating system to open it.
 import { spawn } from 'node:child_process'
 import type { About } from '@compadr/engine/about'
+import { hintsHidden, isOn, type Env } from './env.ts'
 
 /** Page of the hosted service that finds the portal of a team. */
 export const PORTAL_URL = 'https://app.compadr.io/portal'
@@ -37,17 +38,7 @@ export const openUrl: UrlOpener = url =>
     })
   })
 
-type Env = Record<string, string | undefined>
-
-/** A variable that is set, other than to "0" or "false". */
-export function isOn(value: string | undefined): boolean {
-  return (
-    value !== undefined &&
-    value !== '' &&
-    value !== '0' &&
-    value.toLowerCase() !== 'false'
-  )
-}
+export { isOn } from './env.ts'
 
 /**
  * Whether a browser can open on the screen of the person who runs the
@@ -84,7 +75,7 @@ export function showsPortalHint(
   env: Env,
   interactive: boolean
 ): boolean {
-  if (!interactive || isOn(env.CI) || isOn(env.COMPADR_NO_HINTS)) return false
+  if (!interactive || isOn(env.CI) || hintsHidden(env)) return false
   if (asksForJson(args)) return false
   return !args.some(arg => ['-h', '--help', '-v', '--version'].includes(arg))
 }

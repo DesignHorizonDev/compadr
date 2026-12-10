@@ -18,7 +18,7 @@ import {
   ServedViewsContext,
   servedView,
 } from './served-views.ts'
-import { HintsContext } from './hints.tsx'
+import { AssistMissingContext, HintsContext } from './hints.tsx'
 import {
   draftingCalling,
   plainCalling,
@@ -149,10 +149,18 @@ export function App({
   // The button "Read in plain language" shows once the server says it can
   // ask the assist service.
   const [plainReady, setPlainReady] = useState(false)
+  // The source that said it asks no assist service. A failed answer tells
+  // nothing, so the mention of the hosted portal waits.
+  const [plainMissing, setPlainMissing] = useState<PlainSource>()
+  const assistMissing = plain === undefined || plainMissing === plain
   useEffect(() => {
     let active = true
     plain?.available().then(
-      ready => active && setPlainReady(ready),
+      ready => {
+        if (!active) return
+        setPlainReady(ready)
+        if (!ready) setPlainMissing(plain)
+      },
       () => {}
     )
     return () => {
@@ -837,9 +845,11 @@ export function App({
                         : null
                     }
                   >
-                    {viewContent(view, context) ?? (
-                      <Status list={list} report={report} />
-                    )}
+                    <AssistMissingContext.Provider value={assistMissing}>
+                      {viewContent(view, context) ?? (
+                        <Status list={list} report={report} />
+                      )}
+                    </AssistMissingContext.Provider>
                   </HintsContext.Provider>
                 </ServedViewsContext.Provider>
               )}

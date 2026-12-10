@@ -1,5 +1,5 @@
 import type { DriftReport, PlainSuggestion } from '@compadr/format'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
@@ -724,6 +724,33 @@ describe('decisions of a file', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Local and hosted' })
     ).toBeTruthy()
+  })
+
+  it('waits for the answer of the assist service before its mention', async () => {
+    const user = userEvent.setup()
+    let answer: (ready: boolean) => void = () => {}
+    const plain: PlainSource = {
+      available: () =>
+        new Promise<boolean>(resolve => {
+          answer = resolve
+        }),
+      cached: () => Promise.resolve(null),
+      read: () => Promise.reject(new Error('not in this test')),
+    }
+    render(
+      <App source={memorySource({ cited: makeCitedReport() })} plain={plain} />
+    )
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    await user.click(screen.getByRole('button', { name: 'Files' }))
+    await user.click(screen.getByRole('button', { name: 'src/a.ts' }))
+    await user.click(screen.getByRole('button', { name: /ADR-0027 Storage/ }))
+    await screen.findByRole('article', { name: 'ADR-0027' })
+    expect(screen.queryByText(/needs an assist service/)).toBeNull()
+    act(() => answer(true))
+    expect(
+      await screen.findByRole('button', { name: 'Read in plain language' })
+    ).toBeTruthy()
+    expect(screen.queryByText(/needs an assist service/)).toBeNull()
   })
 
   it('hides the mentions of the hosted portal when the server says so', async () => {

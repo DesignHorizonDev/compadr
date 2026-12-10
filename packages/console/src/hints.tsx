@@ -6,6 +6,12 @@ import { createContext, useContext, type ReactNode } from 'react'
 /** Opens the page "Local and hosted", or null when no mention shows. */
 export const HintsContext = createContext<(() => void) | null>(null)
 
+/**
+ * True once the console knows that it asks no assist service: the server
+ * has none, or said so. False while the server has not answered.
+ */
+export const AssistMissingContext = createContext(false)
+
 export function PortalHint({ children }: { children: ReactNode }) {
   const open = useContext(HintsContext)
   if (open === null) return null

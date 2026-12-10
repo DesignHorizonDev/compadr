@@ -156,7 +156,7 @@ describe('the plain language of the console server', () => {
   })
 
   it('hides the mentions of the hosted portal with COMPADR_NO_HINTS', async () => {
-    const hidden = await start({ env: { COMPADR_NO_HINTS: '1' } })
+    const hidden = await start({ env: { COMPADR_NO_HINTS: ' ' } })
     try {
       expect((await hidden.ask('/api/capabilities')).body).toMatchObject({
         hints: false,
