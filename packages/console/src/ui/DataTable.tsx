@@ -227,6 +227,7 @@ export function DataTable<Row extends RowData>({
   const last = Math.min(shown, (page.pageIndex + 1) * page.pageSize)
   const filterable = table.getAllLeafColumns().filter(c => c.getCanFilter())
   const hideable = table.getAllLeafColumns().filter(c => c.getCanHide())
+  const someHidden = hideable.some(c => !c.getIsVisible())
 
   return (
     <div className="ui-table">
@@ -260,8 +261,9 @@ export function DataTable<Row extends RowData>({
             onChange={value => column.setFilterValue(value || undefined)}
           />
         ))}
-        {/* A table of one row shows everything: it needs no menu. */}
-        {hideable.length > 0 && rows.length > 1 && (
+        {/* A table of one row needs no menu, unless a column is hidden:
+            the menu is the only way to show it again. */}
+        {hideable.length > 0 && (rows.length > 1 || someHidden) && (
           <details className="ui-table-columns">
             <summary>Columns</summary>
             <fieldset>
