@@ -13,6 +13,7 @@ import type { DraftState } from '../drafts.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
 import { LevelBadge } from '../drift/DriftView.tsx'
 import {
+  decisionLabel,
   decisionLabelIn,
   DRIFT_LEVELS,
   formatDate,
@@ -497,7 +498,9 @@ export function DecisionPageView({
       <PageHeader
         title={
           <>
-            <code>{label(number)}</code> {decision.title}
+            {/* The title tells apart two records of the same day: the
+                header keeps the date alone. */}
+            <code>{decisionLabel(decision)}</code> {decision.title}
           </>
         }
         meta={

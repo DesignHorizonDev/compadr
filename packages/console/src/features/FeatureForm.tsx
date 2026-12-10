@@ -36,7 +36,7 @@ export function FeatureForm({
   const name = decisionLabelIn(report.decisions)
   const titles = new Map(report.decisions.map(d => [d.number, d.title]))
   return (
-    <Card title="Correct the feature" description="One commit in the draft">
+    <Card title="Edit the feature" description="One commit in the draft">
       <form className="feature-form" onSubmit={event => event.preventDefault()}>
         <label htmlFor={`${id}-label`}>Label</label>
         <input

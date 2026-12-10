@@ -334,7 +334,7 @@ describe('the correction of a feature in the draft', () => {
     const feature = withDraft(report, { id: 'billing', proposed: false })
     await user.click(screen.getByRole('button', { name: 'Edit the feature' }))
     const form = within(
-      screen.getByRole('region', { name: 'Correct the feature' })
+      screen.getByRole('region', { name: 'Edit the feature' })
     )
     const label = form.getByLabelText('Label')
     await user.clear(label)
@@ -364,7 +364,7 @@ describe('the correction of a feature in the draft', () => {
     ).toBe(true)
     await user.click(form.getByRole('button', { name: 'Cancel' }))
     expect(
-      screen.queryByRole('region', { name: 'Correct the feature' })
+      screen.queryByRole('region', { name: 'Edit the feature' })
     ).toBeNull()
   })
 
