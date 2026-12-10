@@ -1,5 +1,6 @@
 // The page of a feature: its decisions, its rules in force, the files of its
-// paths and its facts, in cards.
+// paths and its facts, in cards. A proposal from the code explains its
+// grouping.
 import { useMemo, useState } from 'react'
 import type { Decision, DriftReport, Feature } from '@compadr/format'
 import type { DriftLevel } from '../drift/signals.ts'
@@ -85,7 +86,11 @@ export function FeaturePage(props: FeaturePageProps) {
           </>
         }
       />
-      <FeatureCards {...props} />
+      {proposed && feature.decisions.length === 0 ? (
+        <ProposedFeature {...props} />
+      ) : (
+        <FeatureCards {...props} />
+      )}
     </article>
   )
 }
@@ -220,6 +225,110 @@ function FeatureCards({
                 {links.total}
                 {links.broken > 0 && ` · ${links.broken} broken`}
                 {links.review > 0 && ` · ${links.review} to review`}
+              </dd>
+            </dl>
+          </Card>
+        </aside>
+      </div>
+    </>
+  )
+}
+
+function ProposedFeature({ report, feature, onFirstRecord }: FeaturePageProps) {
+  const basis = feature.basis
+  const origin = featureOrigin(report, feature)
+  return (
+    <>
+      <ActionBanner
+        tone="info"
+        kicker="Proposed feature"
+        title={
+          basis === undefined ? (
+            <>Compadr proposes the feature {feature.label}</>
+          ) : (
+            <>
+              Compadr proposes the feature {feature.label} from the {basis.kind}{' '}
+              <code>
+                {basis.kind === 'package'
+                  ? (basis.name ?? basis.path)
+                  : basis.path}
+              </code>
+            </>
+          )
+        }
+        fine={
+          basis === undefined
+            ? 'Proposed from the relations between the records and the code files they cite. No credit.'
+            : 'Proposed by a script from the packages and the zones of the code. No credit.'
+        }
+      >
+        <p>
+          The repository does not declare this feature. Nothing changes in the
+          repository until a person declares it.
+        </p>
+      </ActionBanner>
+      <div className="feature-columns">
+        <div className="feature-main">
+          {basis !== undefined && (
+            <Card title="Why this grouping">
+              <p>
+                {basis.kind === 'package' ? (
+                  <>
+                    {basis.path === '.' ? (
+                      'The root of the repository'
+                    ) : (
+                      <>
+                        The package <code>{basis.path}</code>
+                      </>
+                    )}
+                    {basis.name !== undefined && (
+                      <>
+                        {' '}
+                        (name <code>{basis.name}</code>)
+                      </>
+                    )}{' '}
+                    holds {count(basis.files, 'file')} of code.
+                  </>
+                ) : (
+                  <>
+                    The zone <code>{basis.path}</code> holds{' '}
+                    {count(basis.files, 'file')} of code outside the packages.
+                  </>
+                )}
+              </p>
+              <p>No other proposed feature shares these files.</p>
+            </Card>
+          )}
+          <Card title="Decisions">
+            <EmptyState
+              title="No decision covers this feature yet"
+              action={
+                <Button onClick={onFirstRecord}>Write a first record</Button>
+              }
+            >
+              A first record for {feature.label} gives the feature its main
+              decision.
+            </EmptyState>
+          </Card>
+        </div>
+        <aside className="feature-aside" aria-label="About the feature">
+          <PathsCard feature={feature} />
+          <Card title="Facts">
+            <dl className="facts">
+              <dt>Address</dt>
+              <dd>
+                <code>/features/proposed/{feature.id}</code>
+              </dd>
+              <dt>Source</dt>
+              <dd>
+                {origin.kind === 'Relations'
+                  ? 'Relations between the records'
+                  : origin.kind}
+              </dd>
+              <dt>Repository</dt>
+              <dd>
+                {report.repository.name}
+                {report.decisions.length === 0 && ' · no decision record'}
               </dd>
             </dl>
           </Card>

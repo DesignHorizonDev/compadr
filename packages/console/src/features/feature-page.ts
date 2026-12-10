@@ -85,7 +85,8 @@ export function featureOrigin(
   if (basis !== undefined) {
     return {
       kind: basis.kind === 'package' ? 'Package' : 'Zone',
-      where: basis.path,
+      // The package of the root has no folder of its own to name.
+      where: basis.path === '.' ? (basis.name ?? 'root') : basis.path,
     }
   }
   if (feature.source === 'proposed') {

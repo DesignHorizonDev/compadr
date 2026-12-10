@@ -462,7 +462,7 @@ describe('the address of a feature page', () => {
       />
     )
     expect(
-      screen.getByText('No decision belongs to this feature yet')
+      screen.getByText('No decision covers this feature yet')
     ).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Rules in force' })).toBeNull()
     expect(
