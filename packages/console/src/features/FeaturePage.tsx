@@ -49,7 +49,11 @@ function useDeclaredInDraft(
 ): boolean | undefined {
   const { draft } = useDraft()
   const reportId = draft?.reportId ?? null
-  const [read, setRead] = useState<{ reportId: string; declared: boolean }>()
+  const [read, setRead] = useState<{
+    reportId: string
+    id: string
+    declared: boolean
+  }>()
   useEffect(() => {
     if (reports === undefined || reportId === null) return
     let active = true
@@ -59,7 +63,7 @@ function useDeclaredInDraft(
         const declared = (report.features ?? []).some(
           feature => feature.id === id && feature.source !== 'proposed'
         )
-        setRead({ reportId, declared })
+        setRead({ reportId, id, declared })
       },
       () => {}
     )
@@ -67,7 +71,10 @@ function useDeclaredInDraft(
       active = false
     }
   }, [reports, reportId, id])
-  return read?.reportId === reportId ? read.declared : undefined
+  // A reading of another report or of another feature says nothing here.
+  return read?.reportId === reportId && read.id === id
+    ? read.declared
+    : undefined
 }
 
 function statusText(decision: Decision): string {
