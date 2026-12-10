@@ -70,7 +70,8 @@ export function repositoryOverview(
 
 /** The drift signals of a report, as rows of the queue. */
 export function queueRows(reportId: string, report: DriftReport): QueueRow[] {
-  return driftRows(indexReport(report)).map(row => ({
+  const index = indexReport(report)
+  return driftRows(index).map(row => ({
     reportId,
     repository: report.repository.name,
     signalId: row.signal.id,
@@ -79,6 +80,7 @@ export function queueRows(reportId: string, report: DriftReport): QueueRow[] {
     target: row.target,
     note: row.note,
     decision: row.signal.decision,
+    decisionLabel: index.label(row.signal.decision),
     decisionTitle: row.decision?.title ?? null,
     area: row.area,
     citedAt: row.citedAt,

@@ -40,7 +40,7 @@ describe('nextStepText', () => {
       ignoredFiles: 2,
     })
     expect(nextStepText(first, list(first))).toEqual({
-      text: 'This repository has no decision record in docs/decisions. Write a first record in this folder, or create one from a template. 2 other files of the folder are not named like a record (NNNN-title.md).',
+      text: 'This repository has no decision record in docs/decisions. Write a first record in this folder, or create one from a template. 2 other files of the folder are not named like a record (NNNN-title.md or YYYYMMDD-title.md).',
       action: { view: 'decisions', label: 'See how to start' },
       blocking: false,
       firstRecord: true,

@@ -83,6 +83,11 @@ export interface QueueRow {
   target: string
   note: string | null
   decision: number
+  /**
+   * Label of the decision, such as `ADR-0012` or `2020-09-24`. A server that
+   * leaves it out lets the console label the number.
+   */
+  decisionLabel?: string
   decisionTitle: string | null
   area: string | null
   /** Date the drift relates to, or null. */

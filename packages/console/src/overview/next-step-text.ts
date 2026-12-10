@@ -268,7 +268,7 @@ export function nextStepText(
         text:
           `This repository has no decision record in ${dir}. Write a first record in this folder, or create one from a template.` +
           (ignored > 0
-            ? ` ${plural(ignored, 'other file')} of the folder ${ignored === 1 ? 'is' : 'are'} not named like a record (NNNN-title.md).`
+            ? ` ${plural(ignored, 'other file')} of the folder ${ignored === 1 ? 'is' : 'are'} not named like a record (NNNN-title.md or YYYYMMDD-title.md).`
             : ''),
         action: { view: 'decisions', label: 'See how to start' },
         blocking: false,

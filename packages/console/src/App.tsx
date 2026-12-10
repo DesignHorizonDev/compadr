@@ -9,7 +9,7 @@ import {
   type NavCount,
   type ViewId,
 } from './navigation.ts'
-import { decisionLabel } from './drift/signals.ts'
+import { decisionLabel, decisionLabelIn } from './drift/signals.ts'
 import { placeAddress, readPlace, type Place } from './place.ts'
 import { localView, NAV_LINKS, portalView } from './views.ts'
 import {
@@ -711,7 +711,9 @@ export function App({
                     </button>
                     <span aria-hidden="true">/</span>
                     <span className="breadcrumb-current" aria-current="page">
-                      {decisionLabel(openDecision)}
+                      {report?.state === 'ready'
+                        ? decisionLabelIn(report.value.decisions)(openDecision)
+                        : decisionLabel(openDecision)}
                     </span>
                   </>
                 ) : (
