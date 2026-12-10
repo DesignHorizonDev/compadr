@@ -1632,8 +1632,12 @@
             ],
             "description": "Main decision of the feature"
           },
+          "description": {
+            "description": "What the feature does, from features.yml",
+            "type": "string"
+          },
           "paths": {
-            "description": "Paths of the code of the feature, from features.yml",
+            "description": "Paths of the code of the feature, from features.yml, or from the folder of a feature proposed from the code",
             "type": "array",
             "items": {
               "type": "string"

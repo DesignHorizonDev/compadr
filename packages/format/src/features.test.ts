@@ -143,7 +143,7 @@ describe('glossary entries that are not maps', () => {
     ])
     expect(glossary.problems).toEqual([
       'refunds: not a map of label and main',
-      'tax: main is not a decision number',
+      'tax: main is not a decision number or a record name',
     ])
   })
 
@@ -232,5 +232,93 @@ describe('validated rules in the glossary', () => {
     expect(() =>
       writeValidatedRules('other:\n  main: 2\n', 'billing', rules)
     ).toThrow(FeatureGlossaryError)
+  })
+})
+
+describe('the description, the paths and the decisions of an entry', () => {
+  it('reads them, and leaves out the items that they cannot hold', () => {
+    const glossary = parseFeatureGlossary(
+      [
+        'billing:',
+        '  description: "  Sends the invoices.  "',
+        '  paths: [src/billing/, /etc, src/../x, 3]',
+        '  decisions: [1, "0002", docs/adr/20250301-tax-rules.md, 20250302-vat, two words, {a: 1}]',
+        'exports:',
+        '  description: 3',
+        '  paths: src/exports',
+        '  decisions: 7',
+        '',
+      ].join('\n')
+    )
+    expect(glossary.features).toEqual([
+      {
+        id: 'billing',
+        label: 'billing',
+        main: null,
+        description: 'Sends the invoices.',
+        paths: ['src/billing/'],
+        decisions: [
+          { number: 1 },
+          { number: 2 },
+          { name: '20250301-tax-rules' },
+          { name: '20250302-vat' },
+        ],
+      },
+      { id: 'exports', label: 'exports', main: null },
+    ])
+    expect(glossary.problems).toEqual([
+      'billing: paths holds "/etc", which is left out',
+      'billing: paths holds "src/../x", which is left out',
+      'billing: paths holds 3, which is left out',
+      'billing: decisions holds "two words", which is left out',
+      'billing: decisions holds {"a":1}, which is left out',
+      'exports: description is not a text',
+      'exports: paths is not a list',
+      'exports: decisions is not a list',
+    ])
+  })
+
+  it('keeps them when the glossary writes the label of the feature', () => {
+    const existing =
+      'billing:\n  label: Billing\n  decisions: [1, 20250301-tax-rules]\n'
+    expect(
+      writeFeatureGlossary(existing, [
+        { id: 'billing', label: 'Invoices', main: 1 },
+      ])
+    ).toBe(
+      'billing:\n  label: Invoices\n  decisions: [1, 20250301-tax-rules]\n  main: 1\n'
+    )
+  })
+})
+
+describe('a main decision named by its record', () => {
+  it('reads a number as main, and a file name as mainName', () => {
+    const glossary = parseFeatureGlossary(
+      [
+        'billing:',
+        '  main: "0003"',
+        'tax:',
+        '  main: docs/adr/20250301-tax-rules.md',
+        'vat:',
+        '  main: [1]',
+        '',
+      ].join('\n')
+    )
+    expect(glossary.features).toEqual([
+      { id: 'billing', label: 'billing', main: 3 },
+      { id: 'tax', label: 'tax', main: null, mainName: '20250301-tax-rules' },
+      { id: 'vat', label: 'vat', main: null },
+    ])
+    expect(glossary.problems).toEqual([
+      'vat: main is not a decision number or a record name',
+    ])
+  })
+
+  it('writes a main decision named by its record', () => {
+    expect(
+      writeFeatureGlossary('tax:\n  label: Tax\n', [
+        { id: 'tax', label: 'Tax', main: null, mainName: '20250301-tax-rules' },
+      ])
+    ).toBe('tax:\n  label: Tax\n  main: 20250301-tax-rules\n')
   })
 })

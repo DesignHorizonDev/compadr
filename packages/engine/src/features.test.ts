@@ -297,3 +297,143 @@ describe('createDriftReport with features', () => {
     ])
   })
 })
+
+/** A record of the glossary tests, with its frontmatter, if any. */
+function record(title: string, feature?: string): string {
+  return [
+    ...(feature === undefined
+      ? []
+      : ['---', 'compadr:', `  feature: ${feature}`, '---']),
+    `# ${title}`,
+    '',
+    '- **Status:** Accepted',
+    '',
+    '## Decision',
+    '',
+    `${title} is the rule.`,
+    '',
+  ].join('\n')
+}
+
+describe('createDriftReport with the decisions of a glossary entry', () => {
+  let fixture: FixtureRepo | undefined
+  afterAll(() => fixture?.remove())
+
+  it('reads the decisions, the description and the paths of an entry', async () => {
+    fixture = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/adr/0001-invoices.md': record('Invoices'),
+          'docs/adr/0002-refunds.md': record('Refunds', 'refunds'),
+          'docs/adr/0003-exports.md': record('Exports'),
+          'docs/adr/20250301-tax-rules.md': record('Tax rules'),
+          'docs/adr/features.yml': [
+            'billing:',
+            '  label: Billing',
+            '  main: 1',
+            '  description: Sends the invoices of the month.',
+            '  paths: [src/billing/, src/invoice.ts, ../outside]',
+            '  decisions:',
+            '    - 1',
+            '    - docs/adr/20250301-tax-rules.md',
+            '    - 2',
+            '    - 4',
+            '    - 42',
+            '    - 20240101-missing',
+            'exports:',
+            '  decisions: [3, 0003-exports, 1]',
+            '',
+          ].join('\n'),
+        },
+      },
+    ])
+    const report = await createDriftReport(fixture.path, {
+      generatorVersion: '0.0.0',
+    })
+    // The dated record comes after the numbered ones: its rank is 4.
+    expect(
+      report.decisions.find(d => d.name === '20250301-tax-rules')?.number
+    ).toBe(4)
+    expect(report.features).toEqual([
+      {
+        id: 'billing',
+        label: 'Billing',
+        main: 1,
+        description: 'Sends the invoices of the month.',
+        paths: ['src/billing/', 'src/invoice.ts'],
+        source: 'declared',
+        decisions: [1, 4],
+      },
+      {
+        id: 'exports',
+        label: 'exports',
+        // The only decision without a parent is the main one.
+        main: 3,
+        source: 'declared',
+        decisions: [3],
+      },
+      {
+        id: 'refunds',
+        label: 'refunds',
+        // The only decision without a parent is the main one.
+        main: 2,
+        source: 'declared',
+        decisions: [2],
+      },
+    ])
+    expect(report.featureProblems).toEqual([
+      'billing: paths holds "../outside", which is left out',
+      'billing: decision 0002 names another feature in its compadr.feature',
+      'billing: decision 0004 is the rank of a record named by its date: the entry names that record by its file name',
+      'billing: decision 0042 is not in the folder',
+      'billing: decision 20240101-missing names no record of the folder',
+      'exports: decision 0001 is listed by another feature first',
+    ])
+  })
+})
+
+describe('createDriftReport with a main decision named by its record', () => {
+  let fixture: FixtureRepo | undefined
+  afterAll(() => fixture?.remove())
+
+  it('reads the name of a record, and refuses the rank of a dated record', async () => {
+    fixture = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/adr/0001-invoices.md': record('Invoices'),
+          'docs/adr/20250301-tax-rules.md': record('Tax rules'),
+          'docs/adr/20250402-vat.md': record('VAT'),
+          'docs/adr/features.yml': [
+            'tax:',
+            '  main: docs/adr/20250301-tax-rules.md',
+            'vat:',
+            '  main: 3',
+            'gone:',
+            '  main: 20240101-missing',
+            '',
+          ].join('\n'),
+        },
+      },
+    ])
+    const report = await createDriftReport(fixture.path, {
+      generatorVersion: '0.0.0',
+    })
+    expect(
+      report.features?.map(f => ({
+        id: f.id,
+        main: f.main,
+        decisions: f.decisions,
+      }))
+    ).toEqual([
+      { id: 'tax', main: 2, decisions: [2] },
+      { id: 'vat', main: null, decisions: [] },
+      { id: 'gone', main: null, decisions: [] },
+    ])
+    expect(report.featureProblems).toEqual([
+      'vat: main decision 0003 is the rank of a record named by its date: the entry names that record by its file name',
+      'gone: main decision 20240101-missing names no record of the folder',
+    ])
+  })
+})

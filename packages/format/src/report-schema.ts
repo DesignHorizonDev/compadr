@@ -396,10 +396,16 @@ export const FeatureSchema = z.object({
   id: z.string().regex(FEATURE_ID),
   label: z.string(),
   main: decisionNumber.nullable().describe('Main decision of the feature'),
+  description: z
+    .string()
+    .optional()
+    .describe('What the feature does, from features.yml'),
   paths: z
     .array(z.string())
     .optional()
-    .describe('Paths of the code of the feature, from features.yml'),
+    .describe(
+      'Paths of the code of the feature, from features.yml, or from the folder of a feature proposed from the code'
+    ),
   source: z
     .enum(['declared', 'proposed'])
     .describe(

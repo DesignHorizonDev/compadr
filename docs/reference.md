@@ -637,6 +637,29 @@ billing:
 
 A feature identifier is made of lowercase ASCII words joined by hyphens. The glossary may name features that no record declares yet.
 
+An entry can also describe the feature, name the paths of its code, and list its decisions without a change to their records:
+
+```yaml
+billing:
+  label: Billing and invoices
+  main: 3
+  description: Sends the invoices of the month and records their payment.
+  paths: [src/billing/, src/invoice.ts]
+  decisions: [3, 7, 20250301-tax-rules]
+```
+
+- `description` is a text. The report copies it into the feature.
+- `paths` lists files or folders of the repository, relative to its root. A path that starts with `/` or holds `..` is left out.
+- `main` gives the main decision by its number, or by the name of its record as `decisions` does. A record named by its date is given by its file name.
+- `decisions` lists the decisions of the feature, besides those whose record names the feature. An item is a decision number, or the name of a record: its file name, with or without its folder and `.md`. A record named by its date has no number of its own (its number is its rank in the folder), so the entry names it by its file name, as a citation does.
+
+A decision listed in `decisions` joins the feature, unless the engine leaves it out with a problem. The first two cases also apply to `main`: the feature then has no main decision from the glossary, except for an unknown number, which the report keeps as written. A glossary that gives `main: 3` for a record named by its date gets a problem, and the entry writes the file name of that record instead (`main: 20250301-tax-rules`). The released versions up to 0.6.0 do not read the records named by their date, so no glossary written for them is in this case.
+
+- the number or the name matches no record of the folder;
+- the number is the rank of a record named by its date;
+- the record names another feature in its `compadr.feature`, which comes first;
+- an earlier entry of the glossary already lists the decision.
+
 The drift report lists the features in its `features` field. When a record or the glossary declares a feature, the report holds the declared features (`source: declared`). Otherwise the engine proposes a first grouping (`source: proposed`):
 
 1. Two decisions are linked by their relations (an amendment, a replacement, a declared link), and by the code files that both cite. The files of a decision are those that its record cites, outside the ADR folder, and the code files that cite it. A file that more than a tenth of the decisions cite says little and is left out. Two decisions whose files overlap by less than a tenth (Jaccard index) are not linked by their files.
@@ -662,7 +685,7 @@ The proposal asks no service and changes nothing in the repository. `compadr fea
 
 The console shows the features in its Feature map view. Each card counts the details of a feature and shows the drift state of each decision. A card opens the page of the feature. The page reads the rules in force in order: the main decision first, then its details in number order. Each decision shows its relations, the rules it replaces, and the subsections of its `Decision` section. It also names the newer decisions of other features that change it, so that a chain of amendments stays complete from its main decision. A rule that a later decision replaces is struck through where the engine found it, followed by the number of that decision. The console renders the Markdown of the records as text: it runs no HTML and opens no link of a record.
 
-`featureProblems` lists the declarations that the engine left out, with the reason: an invalid identifier, a glossary entry that is not a map, or a main decision that the folder does not hold.
+`featureProblems` lists the declarations that the engine left out, with the reason: an invalid identifier, a glossary entry that is not a map, a main decision that the folder does not hold, an item of `paths` or `decisions` that the glossary cannot read, or a decision that an entry lists and that stays out of its feature.
 
 The drift report also carries what a feature page needs to show the rules in force:
 
