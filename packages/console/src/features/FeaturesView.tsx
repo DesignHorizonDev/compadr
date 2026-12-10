@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { Decision, DriftReport, Feature } from '@compadr/format'
 import { LevelBadge } from '../drift/DriftView.tsx'
 import { decisionLabelIn, LEVELS, type DecisionName } from '../drift/signals.ts'
@@ -13,7 +13,9 @@ import {
   type FeatureCard,
 } from './features.ts'
 import { Markdown } from './markdown.tsx'
-import { LocalCommand } from '../ui/index.ts'
+import type { FeaturePlace } from '../place.ts'
+import { LocalCommand, PageHeader } from '../ui/index.ts'
+import { featurePlaceOf, openedFeature } from './feature-page.ts'
 import './features.css'
 
 const STATE_LABELS: Record<DecisionState, string> = {
@@ -23,27 +25,46 @@ const STATE_LABELS: Record<DecisionState, string> = {
   order: LEVELS.order.label,
 }
 
-/** The feature map, and the page of the feature it opens. */
+/**
+ * The feature map, and the page of the feature that the address names: a
+ * declared feature at /features/<id>, a proposal at /features/proposed/<id>.
+ */
 export function FeaturesView({
   report,
+  open,
+  onOpen,
   consolidationOf,
 }: {
   report: DriftReport
+  open: FeaturePlace | undefined
+  onOpen: (feature: FeaturePlace | undefined) => void
   /** Where a feature page reads the consolidation of its rules, when it can. */
   consolidationOf?: { source: ReportSource; id: string }
 }) {
-  const [openId, setOpenId] = useState<string>()
-  const open = report.features?.find(feature => feature.id === openId)
-  return open ? (
-    <FeaturePage
-      key={open.id}
-      report={report}
-      feature={open}
-      consolidationOf={consolidationOf}
-      onBack={() => setOpenId(undefined)}
-    />
-  ) : (
-    <FeatureMapView report={report} onOpen={setOpenId} />
+  const feature = openedFeature(report, open)
+  if (feature !== undefined) {
+    return (
+      <FeaturePage
+        key={`${feature.source}:${feature.id}`}
+        report={report}
+        feature={feature}
+        consolidationOf={consolidationOf}
+      />
+    )
+  }
+  return (
+    <>
+      {open !== undefined && (
+        <p className="content-note" role="alert">
+          This report has no {open.proposed ? 'proposed ' : ''}feature{' '}
+          <code>{open.id}</code>.
+        </p>
+      )}
+      <FeatureMapView
+        report={report}
+        onOpen={feature => onOpen(featurePlaceOf(feature))}
+      />
+    </>
   )
 }
 
@@ -71,7 +92,7 @@ function FeatureMapView({
   onOpen,
 }: {
   report: DriftReport
-  onOpen: (id: string) => void
+  onOpen: (feature: Feature) => void
 }) {
   const map = useMemo(() => featureMap(report), [report])
   const label = useMemo(() => decisionLabelIn(report.decisions), [report])
@@ -109,7 +130,7 @@ function FeatureMapView({
               key={card.feature.id}
               card={card}
               label={label}
-              onOpen={() => onOpen(card.feature.id)}
+              onOpen={() => onOpen(card.feature)}
             />
           ))}
         </ul>
@@ -174,12 +195,10 @@ function FeaturePage({
   report,
   feature,
   consolidationOf,
-  onBack,
 }: {
   report: DriftReport
   feature: Feature
   consolidationOf?: { source: ReportSource; id: string }
-  onBack: () => void
 }) {
   const entries = useMemo(
     () => featureReading(report, feature),
@@ -192,86 +211,100 @@ function FeaturePage({
   const label = useMemo(() => decisionLabelIn(report.decisions), [report])
   return (
     <article className="feature-page" aria-label={feature.label}>
-      <button type="button" className="close" onClick={onBack}>
-        ← Feature map
-      </button>
-      <h2 className="feature-title">{feature.label}</h2>
-      <p className="content-note">
-        <code>{feature.id}</code> ·{' '}
-        {feature.source === 'proposed'
-          ? 'Proposed by Compadr'
-          : 'Declared in the repository'}{' '}
-        · {count(entries.length, 'decision')}
-      </p>
-      <ConsolidatedRules
-        feature={feature}
-        consolidationOf={consolidationOf}
-        label={label}
+      {/* The breadcrumb of the console leads back to the map. */}
+      <PageHeader
+        title={feature.label}
+        meta={
+          <span>
+            <code>{feature.id}</code> ·{' '}
+            {feature.source === 'proposed'
+              ? 'Proposed by Compadr'
+              : 'Declared in the repository'}{' '}
+            · {count(entries.length, 'decision')}
+          </span>
+        }
       />
-      <section className="rules" aria-label="Rules in force">
-        <h3 className="rules-title">Rules in force</h3>
-        <p className="hint">
-          The main decision comes first, then its details in number order.
-          Struck-through text is a rule that a later decision replaces.
-        </p>
-        {entries.map(entry => (
-          <section
-            key={entry.decision.number}
-            className="reading-entry"
-            aria-label={label(entry.decision)}
-          >
-            <header className="reading-head">
-              <p className="detail-kicker">
-                {entry.role === 'main' ? 'Main decision' : 'Detail'}
-              </p>
-              <h4 className="reading-title">
-                <code>{label(entry.decision)}</code> {entry.decision.title}
-              </h4>
-              <p className="reading-meta">
-                <StateBadge state={entry.state} /> {entry.decision.rawStatus}
-                {entry.decision.date && ` · ${entry.decision.date}`}
-              </p>
-            </header>
-            {(entry.decision.text?.relations ?? []).length > 0 && (
-              <div className="reading-relations">
-                {entry.decision.text!.relations.map(relation => (
-                  <Markdown key={relation} source={relation} />
-                ))}
-              </div>
-            )}
-            {entry.changedElsewhere.length > 0 && (
-              <p className="hint">
-                Also changed by decisions of other features:{' '}
-                {entry.changedElsewhere.map(n => label(n)).join(', ')}.
-              </p>
-            )}
-            {entry.replaces.length > 0 && (
-              <ul className="replaced-rules" aria-label="Replaced rules">
-                {entry.replaces.map(rule => (
-                  <li key={`${rule.target}:${rule.quote}`}>
-                    <q>{rule.quote}</q>{' '}
-                    <span className="muted">
-                      {ruleWhereabouts(rule, decisions)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {entry.sections.length === 0 ? (
-              <p className="hint">This record has no Decision section.</p>
-            ) : (
-              entry.sections.map(section => (
-                <div key={section.line} className="reading-section">
-                  {section.heading && (
-                    <h5 className="reading-section-title">{section.heading}</h5>
-                  )}
-                  <Markdown source={section.markdown} marks={section.marks} />
-                </div>
-              ))
-            )}
+      {entries.length === 0 ? (
+        <p className="hint">No decision belongs to this feature yet.</p>
+      ) : (
+        <>
+          <ConsolidatedRules
+            feature={feature}
+            consolidationOf={consolidationOf}
+            label={label}
+          />
+          <section className="rules" aria-label="Rules in force">
+            <h3 className="rules-title">Rules in force</h3>
+            <p className="hint">
+              The main decision comes first, then its details in number order.
+              Struck-through text is a rule that a later decision replaces.
+            </p>
+            {entries.map(entry => (
+              <section
+                key={entry.decision.number}
+                className="reading-entry"
+                aria-label={label(entry.decision)}
+              >
+                <header className="reading-head">
+                  <p className="detail-kicker">
+                    {entry.role === 'main' ? 'Main decision' : 'Detail'}
+                  </p>
+                  <h4 className="reading-title">
+                    <code>{label(entry.decision)}</code> {entry.decision.title}
+                  </h4>
+                  <p className="reading-meta">
+                    <StateBadge state={entry.state} />{' '}
+                    {entry.decision.rawStatus}
+                    {entry.decision.date && ` · ${entry.decision.date}`}
+                  </p>
+                </header>
+                {(entry.decision.text?.relations ?? []).length > 0 && (
+                  <div className="reading-relations">
+                    {entry.decision.text!.relations.map(relation => (
+                      <Markdown key={relation} source={relation} />
+                    ))}
+                  </div>
+                )}
+                {entry.changedElsewhere.length > 0 && (
+                  <p className="hint">
+                    Also changed by decisions of other features:{' '}
+                    {entry.changedElsewhere.map(n => label(n)).join(', ')}.
+                  </p>
+                )}
+                {entry.replaces.length > 0 && (
+                  <ul className="replaced-rules" aria-label="Replaced rules">
+                    {entry.replaces.map(rule => (
+                      <li key={`${rule.target}:${rule.quote}`}>
+                        <q>{rule.quote}</q>{' '}
+                        <span className="muted">
+                          {ruleWhereabouts(rule, decisions)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {entry.sections.length === 0 ? (
+                  <p className="hint">This record has no Decision section.</p>
+                ) : (
+                  entry.sections.map(section => (
+                    <div key={section.line} className="reading-section">
+                      {section.heading && (
+                        <h5 className="reading-section-title">
+                          {section.heading}
+                        </h5>
+                      )}
+                      <Markdown
+                        source={section.markdown}
+                        marks={section.marks}
+                      />
+                    </div>
+                  ))
+                )}
+              </section>
+            ))}
           </section>
-        ))}
-      </section>
+        </>
+      )}
     </article>
   )
 }

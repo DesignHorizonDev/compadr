@@ -25,6 +25,7 @@ function context(change: Partial<ViewContext> = {}): ViewContext {
     report: undefined,
     open: {},
     selectDecision: nothing,
+    selectFeature: nothing,
     go: nothing,
     select: nothing,
     openReport: nothing,

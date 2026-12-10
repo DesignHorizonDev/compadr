@@ -14,6 +14,7 @@ import { LocalAndHostedView } from './about/LocalAndHostedView.tsx'
 import { DriftView } from './drift/DriftView.tsx'
 import type { DriftLevel } from './drift/signals.ts'
 import { FeaturesView } from './features/FeaturesView.tsx'
+import type { FeaturePlace } from './place.ts'
 import { FilesView } from './files/FilesView.tsx'
 import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
 import { GitHubAppPanel } from './integrations/GitHubAppPanel.tsx'
@@ -36,6 +37,7 @@ export type Loadable<T> =
 /** The item that a view shows open, as its address names it. */
 export interface OpenItems {
   decision?: number
+  feature?: FeaturePlace
   file?: string
   /**
    * The tab of the Drift view that a step names, for the report of that
@@ -70,6 +72,7 @@ export interface ViewContext {
   report: Loadable<DriftReport> | undefined
   open: OpenItems
   selectDecision: (decision: number | undefined) => void
+  selectFeature: (feature: FeaturePlace | undefined) => void
   /**
    * Shows a view. The items that `items` names change, and the others stay,
    * so that a decision opened from the Files view keeps its file.
@@ -215,6 +218,8 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
     <FeaturesView
       key={reportId}
       report={report}
+      open={c.open.feature}
+      onOpen={c.selectFeature}
       consolidationOf={
         c.source.consolidation === undefined || reportId === undefined
           ? undefined
