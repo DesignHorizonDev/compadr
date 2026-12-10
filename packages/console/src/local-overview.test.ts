@@ -180,10 +180,27 @@ describe('localOverview', () => {
       target: expected[0]!.target,
       note: expected[0]!.note,
       decision: expected[0]!.signal.decision,
+      decisionLabel: 'ADR-0003',
       decisionTitle: expected[0]!.decision?.title ?? null,
       area: expected[0]!.area,
       citedAt: expected[0]!.citedAt,
     })
+  })
+
+  it('labels a record named by its date with its date in the queue', async () => {
+    const drift = makeDriftReport()
+    drift.decisions = drift.decisions.map(decision =>
+      decision.number === 3
+        ? { ...decision, name: '20201016-use-log4brains' }
+        : decision.number === 12
+          ? { ...decision, name: '20201016-use-the-slug-as-id' }
+          : decision
+    )
+    const { rows } = await localOverview(source({ billing: drift })).queue()
+    const labels = new Map(rows.map(row => [row.decision, row.decisionLabel]))
+    expect(labels.get(3)).toBe('2020-10-16 use-log4brains')
+    expect(labels.get(12)).toBe('2020-10-16 use-the-slug-as-id')
+    expect(labels.get(37)).toBe('ADR-0037')
   })
 })
 

@@ -713,6 +713,45 @@ describe('ReviewsView', () => {
       expect(within(section).getByText('Points to check (1)')).toBeTruthy()
     })
 
+    it('labels a drafted record named by its date with its date', async () => {
+      const dated: DraftDecisionOutcome = {
+        ...outcome,
+        result: {
+          ...(outcome.result as Extract<
+            DraftDecisionOutcome['result'],
+            { kind: 'drafted' }
+          >),
+          number: 3,
+          path: 'docs/adr/20261119-receipts.md',
+        },
+      }
+      const drafting: DraftDecisionSource = {
+        available: () => Promise.resolve(true),
+        cached: () => Promise.resolve(null),
+        draft: () => Promise.resolve(dated),
+      }
+      const user = userEvent.setup()
+      render(
+        <ReviewsView
+          reviews={withChanges}
+          reports={reports}
+          baseReportId="app"
+          drafting={drafting}
+        />
+      )
+      const section = await screen.findByRole('region', {
+        name: 'Branches without a proposed decision',
+      })
+      const [button] = await within(section).findAllByRole('button', {
+        name: /Draft a decision/,
+      })
+      await user.click(button!)
+      const proposed = await within(section).findByText(
+        /is proposed in the local draft/
+      )
+      expect(proposed.textContent).toContain('2026-11-19 Receipts of a charge')
+    })
+
     it('folds the dependency updates and sets aside the branches without code', async () => {
       const list: ReviewSource = {
         list: () =>

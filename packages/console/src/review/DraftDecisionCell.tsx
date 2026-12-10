@@ -10,6 +10,11 @@ import {
 import { decisionLabel, formatDate } from '../drift/signals.ts'
 import { EstimateCost, EstimateRemaining, useEstimate } from '../estimate.tsx'
 
+// The file name of a record without its folder and `.md`: the label reads
+// the date of a record named by its date.
+const recordName = (path: string) =>
+  path.slice(path.lastIndexOf('/') + 1).replace(/\.md$/, '')
+
 type State =
   | { state: 'loading' }
   | { state: 'none' }
@@ -195,9 +200,15 @@ function Outcome({ value }: { value: DraftDecisionOutcome }) {
   return (
     <>
       <p>
-        <code>{decisionLabel(result.number)}</code> {result.title} is proposed
-        in the local draft <code>{result.draft}</code>. Review it on the Draft
-        page, then publish it: its pull request goes into the branch.
+        <code>
+          {decisionLabel({
+            number: result.number,
+            name: recordName(result.path),
+          })}
+        </code>{' '}
+        {result.title} is proposed in the local draft{' '}
+        <code>{result.draft}</code>. Review it on the Draft page, then publish
+        it: its pull request goes into the branch.
       </p>
       <p className="signal-target muted">{written}</p>
       {points.length > 0 && (
