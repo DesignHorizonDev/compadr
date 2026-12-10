@@ -3,7 +3,7 @@ import { useDraft } from '../drafts/draft-context.tsx'
 import { LicenseNote } from '../license/LicenseNote.tsx'
 import { UnservedNote } from './UnservedNote.tsx'
 import type { NextStepList } from '@compadr/format'
-import { Introduction } from './Introduction.tsx'
+import { OverviewPurpose } from './OverviewPurpose.tsx'
 import { DriftByDecision } from './DriftByDecision.tsx'
 import { CitedWithoutRecord, withoutRecords } from './CitedWithoutRecord.tsx'
 import {
@@ -119,7 +119,10 @@ export function OverviewView({
   return (
     <div className="overview">
       <LicenseNote portal={portal} />
-      <Introduction />
+      <OverviewPurpose
+        repositories={overview.repositories}
+        drafts={drafts.actions.size > 0}
+      />
       <UnservedNote repositories={overview.unserved ?? []} />
       <p className="content-note overview-meta">
         <span>

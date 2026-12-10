@@ -127,6 +127,8 @@ When the folder of the records holds no record, the drift report carries a summa
 
 `compadr console` serves the console on the decisions of one or more repositories. It runs `compadr-console`, the program of `@compadr/console`: the console is under the FCL, so the command line never imports it.
 
+The Overview opens on a band that adds up the decisions of every repository by state, from the same `decisionStates`. Its title gives the number of decisions that the code departs from, which are the broken ones and those to review. A repository without a record adds no count, and the band names it. A server that leaves `decisionStates` out of a repository gets a general title without counts. A folded list under the band explains the terms of the page.
+
 A repository without a record has no decision to drift from. In place of its drift by decision, the Overview lists the decision numbers that its code cites, the most cited first, with the number of code files that cite each one. The first records can take these numbers.
 
 The Overview gives each repository a card. The card shows a bar of its decisions by state, from `decisionStates` in each repository of the overview: `{ "broken", "review", "order", "inSync" }`. A decision counts once, in the state of its most severe signal, as the list of decisions shows it. The local console computes these counts from the report of the followed reference. A server that leaves the field out gets a bar of its signals by level instead, without an in-sync part.
@@ -134,6 +136,8 @@ The Overview gives each repository a card. The card shows a bar of its decisions
 The server gives the inventory of the documents of a repository on `GET /api/inventory/<id>`, for the report `<id>`, as [`inventory.schema.json`](../packages/format/schema/inventory.schema.json) describes it. It computes the inventory at the commit of the report, once per commit. It answers 404 with `No such report` for an unknown report, and with `No inventory for this report` for a report without a repository, such as a local draft.
 
 The Documents page lists that inventory. Its cards show the documents that look like decisions first, then the guides, the working rules and the broken citations. A row opens the detail of a document: its status, its marks, its short names, its rules and its citations. Without decision records, the main action is "Write a first decision", and the page names the probable decision that the code cites most as the document to read first. With decision records, the main action is "Open Decisions".
+
+The console opens on the Overview, on a portal as on a local console. Its sidebar lists the views in the order of the work on a repository: the Overview, then Understand (Decisions, Feature map, Documents, Files, Coverage), Fix (Drift, Links to repair, Reviews) and Publish (Draft changes). An entry shows a count when it has one: the decisions of the report, its broken signals, its proposed decisions and the commits of the draft. A repository without a decision record shows the count of the draft only. The guide of the MCP server is a link at the bottom of the sidebar.
 
 The views Account, People, Integrations and AI credits belong to the hosted portal. A local console leaves them out of its sidebar, and their address shows a page that says so.
 

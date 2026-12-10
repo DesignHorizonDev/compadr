@@ -1,3 +1,48 @@
+.overview-purpose {
+  padding: 16px 18px;
+  background: var(--compadr-surface);
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-lg);
+}
+
+.overview-purpose h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.overview-purpose p {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--compadr-text-muted);
+}
+
+.overview-purpose .overview-purpose-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+
+.overview-purpose-terms {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.overview-purpose-terms summary {
+  cursor: pointer;
+  color: var(--compadr-cobalt);
+  font-weight: 500;
+}
+
+.overview-purpose-terms ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--compadr-text-muted);
+}
+
 /* The Overview: its next steps, a card per repository, then the drift by
    decision. */
 .overview-meta {
