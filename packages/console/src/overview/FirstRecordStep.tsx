@@ -1,5 +1,5 @@
 import type { Inventory } from '@compadr/format'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { decisionLabel } from '../drift/signals.ts'
 import { fetchInventory } from '../documents/inventory.ts'
 import { ActionBanner, Button } from '../ui/index.ts'
@@ -25,7 +25,7 @@ export interface CitedNumber {
 interface StartOption {
   key: string
   start: FirstRecordStart | undefined
-  label: React.ReactNode
+  label: string
 }
 
 function times(count: number): string {
@@ -44,14 +44,10 @@ function candidateDocuments(inventory: Inventory | null): StartOption[] {
     .map(d => ({
       key: `document:${d.path}`,
       start: { document: d.path },
-      label: (
-        <>
-          <b>{d.path}</b>
-          {d.citations.count > 0 && (
-            <span className="muted"> · cited {times(d.citations.count)}</span>
-          )}
-        </>
-      ),
+      label:
+        d.citations.count > 0
+          ? `${d.path}, cited ${times(d.citations.count)}`
+          : d.path,
     }))
 }
 
@@ -85,7 +81,6 @@ export function FirstRecordStep({
   onAction: (action: StepAction) => void
   loadInventory?: (reportId: string) => Promise<Inventory | null>
 }) {
-  const name = useId()
   const [inventory, setInventory] = useState<Inventory | null>(null)
   const [chosen, setChosen] = useState<string | undefined>(undefined)
   const [state, setState] = useState<
@@ -114,12 +109,7 @@ export function FirstRecordStep({
       .map(c => ({
         key: `number:${c.decision}`,
         start: { number: c.decision },
-        label: (
-          <>
-            <b>{decisionLabel(c.decision)}</b>, cited {times(c.citations)} by
-            the code without a record
-          </>
-        ),
+        label: `${decisionLabel(c.decision)}, cited ${times(c.citations)} by the code without a record`,
       })),
     {
       key: 'template',
@@ -192,20 +182,20 @@ export function FirstRecordStep({
           ? `${numbers.format(candidates.documents)} ${candidates.documents === 1 ? 'document of this repository looks like it holds' : 'documents of this repository look like they hold'} decisions${candidates.citations > 0 ? `, and the code cites ${candidates.documents === 1 ? 'it' : 'them'} ${times(candidates.citations)}` : ''}. The record can start from one of them.`
           : step.text}
       </p>
-      <fieldset className="first-record-start">
-        <legend>Start from</legend>
-        {options.map(option => (
-          <label key={option.key}>
-            <input
-              type="radio"
-              name={name}
-              checked={option === selected}
-              onChange={() => setChosen(option.key)}
-            />
-            <span>{option.label}</span>
-          </label>
-        ))}
-      </fieldset>
+      <label className="first-record-start">
+        <span>Start from</span>
+        <select
+          className="select"
+          value={selected.key}
+          onChange={event => setChosen(event.target.value)}
+        >
+          {options.map(option => (
+            <option key={option.key} value={option.key}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
       {state.state === 'failed' && (
         <p role="alert">The record cannot be written: {state.message}</p>
       )}

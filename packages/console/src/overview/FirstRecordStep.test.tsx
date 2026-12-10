@@ -57,29 +57,31 @@ function renderStep(init = vi.fn(() => Promise.resolve({} as DraftState))) {
 describe('the step of a first record', () => {
   it('offers the documents that look like decisions, the cited numbers and the template', async () => {
     renderStep()
-    const starts = screen.getByRole('group', { name: 'Start from' })
-    await within(starts).findByRole('radio', { name: /docs\/cache\.md/ })
+    const start = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: 'Start from',
+    })
+    await within(start).findByRole('option', { name: /docs\/cache\.md/ })
     expect(
-      within(starts)
-        .getAllByRole('radio')
-        .map(radio => radio.closest('label')?.textContent)
+      within(start)
+        .getAllByRole('option')
+        .map(option => option.textContent)
     ).toEqual([
-      'docs/architecture/mail.md · cited 4 times',
-      'docs/cache.md · cited once',
+      'docs/architecture/mail.md, cited 4 times',
+      'docs/cache.md, cited once',
       'ADR-0005, cited 3 times by the code without a record',
       'An empty record from the template',
     ])
     // The most cited document is chosen first.
-    expect(
-      within(starts).getByRole<HTMLInputElement>('radio', {
-        name: /mail\.md/,
-      }).checked
-    ).toBe(true)
+    expect(start.value).toBe('document:docs/architecture/mail.md')
   })
 
   it('writes the record from the chosen start, then opens the draft', async () => {
     const { user, init, onAction } = renderStep()
-    await user.click(await screen.findByRole('radio', { name: /^ADR-0005/ }))
+    await screen.findByRole('option', { name: /mail\.md/ })
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Start from' }),
+      'number:5'
+    )
     await user.click(
       screen.getByRole('button', { name: 'Write the first record' })
     )

@@ -303,22 +303,13 @@
 
 .first-record-start {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   margin: 10px 0 0;
-  padding: 0;
-  border: 0;
-}
-
-.first-record-start legend {
-  margin-bottom: 4px;
-  padding: 0;
   font-weight: 500;
 }
 
-.first-record-start label {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
+.first-record-start select {
+  width: 100%;
   min-width: 0;
-  overflow-wrap: anywhere;
+  font-weight: 400;
 }
