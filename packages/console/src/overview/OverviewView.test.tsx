@@ -269,6 +269,45 @@ describe('OverviewView drift by decision', () => {
       .getAllByRole('button', { expanded: false })
       .map(button => button.textContent)
 
+  it('replaces the drift of a repository without a record by its cited numbers', async () => {
+    const empty: PortalOverview = {
+      ...OVERVIEW,
+      repositories: [
+        {
+          ...OVERVIEW.repositories[0]!,
+          decisions: { total: 0, inForce: 0, proposed: 0 },
+        },
+      ],
+      problems: [],
+    }
+    renderView(
+      fakePortal({
+        overview: () => Promise.resolve(empty),
+        queue: () =>
+          Promise.resolve({
+            rows: [
+              row({
+                title: 'Code cites an unknown decision',
+                decision: 5,
+                decisionTitle: null,
+                target: 'src/a.ts:4',
+              }),
+            ],
+          }),
+      }),
+      empty
+    )
+    const card = await screen.findByRole('region', {
+      name: /^Decision numbers cited without a record/,
+    })
+    expect(within(card).getByRole('listitem').textContent).toBe(
+      'ADR-0005 in 1 code file1 citation'
+    )
+    expect(
+      screen.queryByRole('region', { name: 'Drift by decision' })
+    ).toBeNull()
+  })
+
   it('gives one line per decision, the most signals first, with the oldest citation', async () => {
     renderDrift()
     await screen.findByRole('region', { name: 'Drift by decision' })
@@ -572,14 +611,17 @@ describe('OverviewView first record', () => {
     },
   ])
 
-  function renderWithDrafts(drafts: Partial<DraftContextValue> | null) {
+  function renderWithDrafts(
+    drafts: Partial<DraftContextValue> | null,
+    steps: NextStepList = EMPTY
+  ) {
     const view = (
       <OverviewView
         overview={{ ...OVERVIEW, repositories: [OVERVIEW.repositories[0]!] }}
         portal={fakePortal({ queue: () => Promise.resolve({ rows: [] }) })}
         onOpenRepository={() => {}}
         onOpenDecision={() => {}}
-        loadSteps={() => Promise.resolve(EMPTY)}
+        loadSteps={() => Promise.resolve(steps)}
       />
     )
     render(
@@ -607,13 +649,33 @@ describe('OverviewView first record', () => {
     return userEvent.setup()
   }
 
+  it('gives the card the step of the banner, with the documents folded into it', async () => {
+    const steps = stepList('billing-api', [
+      {
+        kind: 'candidate-documents',
+        target: { kind: 'repository' },
+        method: 'automatic',
+        verification: 'has-decision',
+        data: { probableDecisions: 3, drafts: 0, citations: 4, citingFiles: 2 },
+      },
+      ...EMPTY.steps,
+    ])
+    renderWithDrafts({ actions: new Set(['init'] as const) }, steps)
+    expect(
+      await screen.findByRole('button', { name: 'See the 3 documents' })
+    ).toBeTruthy()
+    const card = screen.getByRole('region', { name: 'billing-api' })
+    expect(card.querySelector('.repository-next')?.textContent).toBe(
+      'Next: This repository has no decision record in docs/adr. Write a first record in this folder, or create one from a template.See how to start'
+    )
+    expect(screen.queryByRole('button', { name: 'Open Documents' })).toBeNull()
+  })
+
   it('offers the template when the server accepts the action, for the repository of the step', async () => {
     const init = vi.fn(() => Promise.resolve({} as DraftState))
     const user = renderWithDrafts({ init, actions: new Set(['init'] as const) })
     await user.click(
-      await screen.findByRole('button', {
-        name: 'Write a first record from a template',
-      })
+      await screen.findByRole('button', { name: 'Write the first record' })
     )
     expect(init).toHaveBeenCalledWith('api', { kind: 'template' })
   })
@@ -674,6 +736,63 @@ describe('OverviewView first record', () => {
     expect((await within(card).findByText(/The draft/)).textContent).toBe(
       'The draft console accepts 1 of them. It stays proposed until a person publishes the draft.'
     )
+  })
+
+  it('gives the card and the banner the same step once the draft holds the first record', async () => {
+    const reject = () => Promise.reject(new Error('not in this test'))
+    const drafted = {
+      decisions: [{ number: 1, status: 'proposed' }],
+    } as unknown as DriftReport
+    render(
+      <DraftContext.Provider
+        value={{
+          draft: {
+            name: 'console',
+            repository: '/repo',
+            baseReportId: 'api',
+            reportId: 'api--draft.1',
+            base: 'c'.repeat(40),
+            baseBranch: 'main',
+            commits: [],
+            drafts: [],
+          },
+          check: reject,
+          anchor: reject,
+          init: vi.fn(),
+          accept: reject,
+          validateRules: reject,
+          actions: new Set(['init'] as const),
+          showReport: () => {},
+          selectDraft: () => {},
+        }}
+      >
+        <OverviewView
+          overview={{ ...OVERVIEW, repositories: [OVERVIEW.repositories[0]!] }}
+          portal={fakePortal({ queue: () => Promise.resolve({ rows: [] }) })}
+          onOpenRepository={() => {}}
+          onOpenDecision={() => {}}
+          loadSteps={() => Promise.resolve(EMPTY)}
+          reports={{ get: () => Promise.resolve(drafted) }}
+        />
+      </DraftContext.Provider>
+    )
+    const banner = await screen.findByRole('region', {
+      name: /^In the draft: The draft console holds the first record/,
+    })
+    const card = screen.getByRole('region', { name: 'billing-api' })
+    const step = within(banner)
+      .getByRole('heading', { level: 2 })
+      .textContent.replace(/^In the draft:\s*/, '')
+    expect(card.querySelector('.repository-next span')?.textContent).toBe(
+      `Next: ${step}`
+    )
+    expect(
+      within(banner).getByRole('button', { name: /^Open the draft/ })
+    ).toBeTruthy()
+    expect(
+      within(card).getByRole('button', { name: 'Open the draft' })
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /first record/ })).toBeNull()
   })
 
   it('offers no template without the action', async () => {

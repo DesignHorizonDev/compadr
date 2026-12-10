@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { DraftState } from '../drafts.ts'
+import type { DraftState, InitDraftRequest } from '../drafts.ts'
 import { Button } from '../ui/index.ts'
 
 /**
@@ -7,9 +7,15 @@ import { Button } from '../ui/index.ts'
  * the server accepts it.
  */
 export interface FirstRecordAction {
-  /** Writes a template with the status proposed in the draft of a report. */
-  init: (reportId: string) => Promise<DraftState>
+  /**
+   * Writes a template with the status proposed in the draft of a report,
+   * from a document or a cited number when the person chose one.
+   */
+  init: (reportId: string, start?: FirstRecordStart) => Promise<DraftState>
 }
+
+/** Where a first record starts, as the server of the drafts reads it. */
+export type FirstRecordStart = NonNullable<InitDraftRequest['start']>
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)

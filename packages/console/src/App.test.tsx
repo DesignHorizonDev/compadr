@@ -782,8 +782,12 @@ describe('console of a portal', () => {
     render(<App source={memorySource(REPORTS)} portal={portal} />)
     expect(await screen.findByText('Reading the overview…')).toBeTruthy()
     answer(null)
+    // The local reports hold no record: the band of the Overview says so.
     expect(
-      await screen.findByRole('columnheader', { name: 'Repository' })
+      await screen.findByRole('heading', {
+        level: 2,
+        name: 'Compadr shows where the code departs from its decisions',
+      })
     ).toBeTruthy()
     expect(screen.queryByText(/available in a later version/)).toBeNull()
   })

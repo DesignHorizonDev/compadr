@@ -6,6 +6,12 @@ import type { NextStepList } from '@compadr/format'
 import { OverviewPurpose } from './OverviewPurpose.tsx'
 import { DriftByDecision } from './DriftByDecision.tsx'
 import {
+  CitedWithoutRecord,
+  citedByReport,
+  withoutRecords,
+} from './CitedWithoutRecord.tsx'
+import type { FirstRecordStart } from './FirstRecordButton.tsx'
+import {
   proposedInDraft,
   type DraftAcceptance,
   type StepAction,
@@ -83,7 +89,13 @@ export function OverviewView({
   // The server accepts the action of a first record: the step offers it.
   const firstRecord = drafts.actions.has('init')
     ? {
-        init: (reportId: string) => drafts.init(reportId, { kind: 'template' }),
+        init: (reportId: string, start?: FirstRecordStart) =>
+          drafts.init(
+            reportId,
+            start === undefined
+              ? { kind: 'template' }
+              : { kind: 'template', start }
+          ),
       }
     : undefined
   const [queue, setQueue] = useState<Loadable<QueueRow[]>>({
@@ -109,6 +121,11 @@ export function OverviewView({
       active = false
     }
   }, [portal, overview])
+
+  // A repository without a record has no decision to drift: the numbers
+  // that its code cites get their own card.
+  const empty = withoutRecords(overview.repositories)
+  const recorded = overview.repositories.filter(r => !empty.has(r.reportId))
 
   return (
     <div className="overview">
@@ -136,6 +153,7 @@ export function OverviewView({
         steps={steps}
         firstRecord={firstRecord}
         draft={accepted}
+        cited={queue.state === 'ready' ? citedByReport(queue.value) : {}}
         onAction={openStep}
       />
 
@@ -147,7 +165,8 @@ export function OverviewView({
             next={firstStep(
               steps[r.reportId],
               draftOf(accepted, r.reportId),
-              served
+              served,
+              firstRecord !== undefined
             )}
             inDraft={acceptedOnCard(
               steps[r.reportId],
@@ -166,11 +185,19 @@ export function OverviewView({
           The drift cannot be loaded: {queue.message}
         </p>
       ) : (
-        <DriftByDecision
-          rows={queue.value}
-          repositories={overview.repositories}
-          onOpenDecision={onOpenDecision}
-        />
+        <>
+          <CitedWithoutRecord
+            rows={queue.value}
+            repositories={overview.repositories}
+          />
+          {recorded.length > 0 && (
+            <DriftByDecision
+              rows={queue.value.filter(row => !empty.has(row.reportId))}
+              repositories={recorded}
+              onOpenDecision={onOpenDecision}
+            />
+          )}
+        </>
       )}
     </div>
   )

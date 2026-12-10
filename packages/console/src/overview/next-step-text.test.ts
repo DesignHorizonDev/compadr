@@ -1,6 +1,7 @@
 import type { NextStep, NextStepList } from '@compadr/format'
 import { describe, expect, it } from 'vitest'
 import {
+  foldFirstRecord,
   nextStepText,
   nextStepTexts,
   noStepText,
@@ -423,5 +424,39 @@ describe('nextStepTexts', () => {
   it('gives nothing for a list without a known step', () => {
     expect(nextStepTexts(list(step('declare-features')))).toEqual([])
     expect(noStepText().text).toBe('No broken signal and no signal to review.')
+  })
+})
+
+describe('the first record of a repository without a record', () => {
+  const documents = step('candidate-documents', {
+    probableDecisions: 2,
+    drafts: 1,
+    citations: 4,
+    citingFiles: 2,
+  })
+  const first = step('write-first-decision', { decisionsDir: 'docs/adr' })
+
+  it('folds the documents that look like decisions into the step of the first record', () => {
+    const texts = foldFirstRecord(nextStepTexts(list(documents, first)))
+    expect(texts).toHaveLength(1)
+    expect(texts[0]!.firstRecord).toBe(true)
+    expect(texts[0]!.candidates).toEqual({ documents: 3, citations: 4 })
+  })
+
+  it('opens the draft once the draft holds the first record', () => {
+    const draft = {
+      name: 'console',
+      decisions: new Set<number>(),
+      records: new Set([1]),
+    }
+    const texts = foldFirstRecord(nextStepTexts(list(documents, first), draft))
+    expect(texts).toEqual([
+      expect.objectContaining({
+        text: 'The draft console holds the first record, ADR-0001. A person fills in its sections, then publishes the draft.',
+        action: { view: 'draft', label: 'Open the draft' },
+        pill: { tone: 'info', label: 'In the draft' },
+      }),
+    ])
+    expect(texts[0]!.firstRecord).toBeUndefined()
   })
 })

@@ -267,3 +267,49 @@
 .drift-signal td:first-child {
   padding-left: 48px;
 }
+
+.cited-without-record h3 {
+  margin: 0;
+  padding: 12px 16px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cited-without-record ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cited-without-record li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-top: 1px solid var(--compadr-border);
+}
+
+.cited-without-record li:first-child {
+  border-top: 0;
+}
+
+.first-record-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.first-record-start {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 0;
+  font-weight: 500;
+}
+
+.first-record-start select {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}

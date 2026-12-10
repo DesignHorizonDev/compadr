@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { parseNextSteps, type NextStepList } from '@compadr/format'
 import type { PortalOverview, RepositoryOverview } from '../portal.ts'
 import { ActionBanner, Button, Card, StatusPill } from '../ui/index.ts'
+import { FirstRecordStep, type CitedNumber } from './FirstRecordStep.tsx'
 import {
   FirstRecordButton,
   type FirstRecordAction,
@@ -11,6 +12,7 @@ import { useServedView } from '../served-views.ts'
 import type { ViewId } from '../views.ts'
 import type { AcceptedInDraft } from '../decisions/DecisionsView.tsx'
 import {
+  foldFirstRecord,
   nextStepTexts,
   noStepText,
   type DraftAcceptance,
@@ -70,6 +72,8 @@ export interface NextStepsSectionProps {
   firstRecord?: FirstRecordAction
   /** The decisions that the current draft accepts, for its repository. */
   draft?: AcceptedInDraft
+  /** The numbers that the code cites without a record, by report. */
+  cited?: Record<string, readonly CitedNumber[]>
 }
 
 /** The acceptances of the draft, when it starts from this report. */
@@ -96,7 +100,8 @@ function repositoryLines(
   repository: string,
   state: StepsState,
   draft: DraftAcceptance | undefined,
-  served: (view: ViewId) => boolean
+  served: (view: ViewId) => boolean,
+  fold: boolean
 ): StepLine[] {
   const line = (step: StepText, i = 0, alert?: true): StepLine => ({
     key: `${reportId}:${i}`,
@@ -142,7 +147,8 @@ function repositoryLines(
       }),
     ]
   }
-  const texts = nextStepTexts(state.list, draft, served)
+  const listed = nextStepTexts(state.list, draft, served)
+  const texts = fold ? foldFirstRecord(listed) : listed
   return (texts.length === 0 ? [noStepText()] : texts).map((step, i) =>
     line(step, i)
   )
@@ -207,10 +213,13 @@ export function useRepositorySteps(
 export function firstStep(
   state: StepsState | undefined,
   draft?: DraftAcceptance,
-  served?: (view: ViewId) => boolean
+  served?: (view: ViewId) => boolean,
+  /** True when the page writes first records: as the list, it folds the documents into that step. */
+  fold = false
 ): StepText | undefined {
   if (state?.state !== 'ready' || state.list === null) return undefined
-  return nextStepTexts(state.list, draft, served)
+  const texts = nextStepTexts(state.list, draft, served)
+  return (fold ? foldFirstRecord(texts) : texts)
     .filter(step => step.action !== null)
     .sort((a, b) => a.rank - b.rank)[0]
 }
@@ -221,6 +230,7 @@ export function NextStepsSection({
   onAction,
   firstRecord,
   draft,
+  cited = {},
 }: NextStepsSectionProps) {
   const served = useServedView()
   const lines = [
@@ -230,7 +240,8 @@ export function NextStepsSection({
         r.name,
         steps[r.reportId] ?? { state: 'loading' },
         draftOf(draft, r.reportId),
-        served
+        served,
+        firstRecord !== undefined
       )
     ),
     ...overview.problems.map((p): StepLine => ({
@@ -294,36 +305,46 @@ export function NextStepsSection({
     )
   }
 
-  const banner = (
-    <ActionBanner
-      tone={primary.step.pill.tone}
-      kicker={
-        severalRepositories
-          ? `Next step\u00a0· ${primary.repository}`
-          : 'Next step'
-      }
-      title={
-        <>
-          {/* The edge of the banner shows the state of the step: its
+  const kicker = severalRepositories
+    ? `Next step\u00a0· ${primary.repository}`
+    : 'Next step'
+  const banner =
+    primary.step.firstRecord && firstRecord ? (
+      <FirstRecordStep
+        reportId={primary.reportId}
+        repository={primary.repository}
+        step={primary.step}
+        cited={cited[primary.reportId] ?? []}
+        kicker={kicker}
+        action={firstRecord}
+        onAction={action => onAction(primary.reportId, action)}
+      />
+    ) : (
+      <ActionBanner
+        tone={primary.step.pill.tone}
+        kicker={kicker}
+        title={
+          <>
+            {/* The edge of the banner shows the state of the step: its
               label gives it to a screen reader. */}
-          <span className="visually-hidden">{primary.step.pill.label}:</span>{' '}
-          {primary.step.text}
-        </>
-      }
-      actions={
-        <StepActions
-          line={primary}
-          primary
-          firstRecord={firstRecord}
-          severalRepositories={severalRepositories}
-          onAction={onAction}
-        />
-      }
-    >
-      {primary.step.context && <p>{primary.step.context}</p>}
-      {primary.step.detail && <p>{primary.step.detail}</p>}
-    </ActionBanner>
-  )
+            <span className="visually-hidden">{primary.step.pill.label}:</span>{' '}
+            {primary.step.text}
+          </>
+        }
+        actions={
+          <StepActions
+            line={primary}
+            primary
+            firstRecord={firstRecord}
+            severalRepositories={severalRepositories}
+            onAction={onAction}
+          />
+        }
+      >
+        {primary.step.context && <p>{primary.step.context}</p>}
+        {primary.step.detail && <p>{primary.step.detail}</p>}
+      </ActionBanner>
+    )
 
   return (
     <section className="next-steps" aria-label="Next steps">
@@ -382,6 +403,11 @@ function byRepository(lines: readonly StepLine[]) {
 }
 
 /** The method of a step and its buttons. */
+/** The link to the documents folded into the step of a first record. */
+function seeDocuments(count: number): string {
+  return count === 1 ? 'See the document' : `See the ${count} documents`
+}
+
 function StepActions({
   line,
   primary,
@@ -397,6 +423,10 @@ function StepActions({
   onAction: (reportId: string, action: StepAction) => void
 }) {
   const writes = line.step.firstRecord && firstRecord
+  // Only the step of a first record folds the documents in, and links to them.
+  const documents = line.step.firstRecord
+    ? line.step.candidates?.documents
+    : undefined
   if (!line.step.action && !writes) return null
   return (
     <div className="next-step-actions">
@@ -427,6 +457,27 @@ function StepActions({
           onClick={() => onAction(line.reportId, line.step.action!)}
         >
           {line.step.action.label}
+        </Button>
+      )}
+      {documents !== undefined && documents > 0 && (
+        // The documents folded into the step of a first record, which only
+        // the banner lists as its starts.
+        <Button
+          size="small"
+          variant="secondary"
+          aria-label={
+            severalRepositories
+              ? `${seeDocuments(documents)} of ${line.repository}`
+              : undefined
+          }
+          onClick={() =>
+            onAction(line.reportId, {
+              view: 'documents',
+              label: 'Open Documents',
+            })
+          }
+        >
+          {seeDocuments(documents)}
         </Button>
       )}
     </div>
