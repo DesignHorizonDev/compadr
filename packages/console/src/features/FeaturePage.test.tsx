@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { DriftReport, Feature } from '@compadr/format'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -301,11 +301,12 @@ describe('the correction of a feature in the draft', () => {
   const DRAFT = { name: 'main', commits: [] } as unknown as DraftState
   function withDraft(
     report: DriftReport,
-    open: { id: string; proposed: boolean }
+    open: { id: string; proposed: boolean },
+    tip?: DriftReport
   ) {
     const feature = vi.fn(() => Promise.resolve(DRAFT))
     const draft = {
-      draft: DRAFT,
+      draft: { ...DRAFT, reportId: tip === undefined ? null : 'tip' },
       actions: new Set(['features']),
       feature,
     } as unknown as DraftContextValue
@@ -318,6 +319,8 @@ describe('the correction of a feature in the draft', () => {
           onOpenDecision={vi.fn()}
           onOpenDrift={vi.fn()}
           onFirstRecord={vi.fn()}
+          draftReports={{ get: () => Promise.resolve(tip!) }}
+          onOpenDraft={vi.fn()}
         />
       </DraftContext.Provider>
     )
@@ -398,6 +401,37 @@ describe('the correction of a feature in the draft', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit the feature' })
     ).toBeNull()
+  })
+
+  it('opens the draft once the draft declares the proposal', async () => {
+    const declared = { ...PROPOSAL, source: 'declared' as const }
+    withDraft(
+      makeReport({}, { decisions: [], features: [PROPOSAL] }),
+      { id: 'billing', proposed: true },
+      makeReport({}, { decisions: [], features: [declared] })
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Open the draft' })
+    ).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: 'Declare in the draft' })
+    ).toBeNull()
+    expect(screen.getByText(/declares this feature in/)).toBeTruthy()
+  })
+
+  it('keeps the declaration of a proposal that the draft does not declare', async () => {
+    const mails = { ...PROPOSAL, id: 'mails', source: 'declared' as const }
+    withDraft(
+      makeReport({}, { decisions: [], features: [PROPOSAL] }),
+      { id: 'billing', proposed: true },
+      makeReport({}, { decisions: [], features: [PROPOSAL, mails] })
+    )
+    // The reading of the draft arrives, and declares mails only.
+    await act(() => Promise.resolve())
+    expect(
+      screen.getByRole('button', { name: 'Declare in the draft' })
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Open the draft' })).toBeNull()
   })
 
   it('offers no correction without a draft', () => {

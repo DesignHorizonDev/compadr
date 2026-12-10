@@ -1,7 +1,7 @@
 // The page of a feature: its decisions, its rules in force, the files of its
 // paths and its facts, in cards. A proposal from the code explains its
 // grouping.
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Decision, DriftReport, Feature } from '@compadr/format'
 import { FEATURE_GLOSSARY } from '@compadr/format'
 import type { DriftLevel } from '../drift/signals.ts'
@@ -37,6 +37,44 @@ export interface FeaturePageProps {
   onOpenDecision: (number: number) => void
   onOpenDrift: (level: DriftLevel) => void
   onFirstRecord: () => void
+  /** Where the page reads the report of the draft, when it keeps one. */
+  draftReports?: Pick<ReportSource, 'get'>
+  onOpenDraft?: () => void
+}
+
+/** Whether the report of the draft declares the feature: undefined until read. */
+function useDeclaredInDraft(
+  reports: Pick<ReportSource, 'get'> | undefined,
+  id: string
+): boolean | undefined {
+  const { draft } = useDraft()
+  const reportId = draft?.reportId ?? null
+  const [read, setRead] = useState<{
+    reportId: string
+    id: string
+    declared: boolean
+  }>()
+  useEffect(() => {
+    if (reports === undefined || reportId === null) return
+    let active = true
+    reports.get(reportId).then(
+      report => {
+        if (!active) return
+        const declared = (report.features ?? []).some(
+          feature => feature.id === id && feature.source !== 'proposed'
+        )
+        setRead({ reportId, id, declared })
+      },
+      () => {}
+    )
+    return () => {
+      active = false
+    }
+  }, [reports, reportId, id])
+  // A reading of another report or of another feature says nothing here.
+  return read?.reportId === reportId && read.id === id
+    ? read.declared
+    : undefined
 }
 
 function statusText(decision: Decision): string {
@@ -268,10 +306,18 @@ function FeatureCards({
   )
 }
 
-function ProposedFeature({ report, feature, onFirstRecord }: FeaturePageProps) {
+function ProposedFeature({
+  report,
+  feature,
+  onFirstRecord,
+  draftReports,
+  onOpenDraft,
+}: FeaturePageProps) {
   const basis = feature.basis
   const origin = featureOrigin(report, feature)
-  const { actions, feature: declare } = useDraft()
+  const { draft, actions, feature: declare } = useDraft()
+  // Once the draft declares the feature, the page offers the draft instead.
+  const declared = useDeclaredInDraft(draftReports, feature.id) === true
   const glossary = `${report.repository.adrDir}/${FEATURE_GLOSSARY}`
   return (
     <>
@@ -279,21 +325,27 @@ function ProposedFeature({ report, feature, onFirstRecord }: FeaturePageProps) {
         tone="info"
         kicker="Proposed feature"
         actions={
-          actions.has('features') && (
-            <AddToDraftButton
-              primary
-              label="Declare in the draft"
-              add={() =>
-                declare({
-                  feature: feature.id,
-                  label: feature.label,
-                  description: feature.description ?? '',
-                  paths: feature.paths ?? [],
-                  main: null,
-                })
-              }
-            />
-          )
+          declared
+            ? onOpenDraft && (
+                <Button variant="primary" onClick={onOpenDraft}>
+                  Open the draft
+                </Button>
+              )
+            : actions.has('features') && (
+                <AddToDraftButton
+                  primary
+                  label="Declare in the draft"
+                  add={() =>
+                    declare({
+                      feature: feature.id,
+                      label: feature.label,
+                      description: feature.description ?? '',
+                      paths: feature.paths ?? [],
+                      main: null,
+                    })
+                  }
+                />
+              )
         }
         title={
           basis === undefined ? (
@@ -324,7 +376,13 @@ function ProposedFeature({ report, feature, onFirstRecord }: FeaturePageProps) {
         }
       >
         <p>
-          {actions.has('features') ? (
+          {declared ? (
+            <>
+              The draft <code>{draft?.name}</code> declares this feature in{' '}
+              <code>{glossary}</code>. Nothing changes in the repository before
+              a person publishes the draft.
+            </>
+          ) : actions.has('features') ? (
             <>
               The declaration adds the feature to <code>{glossary}</code> in the
               draft. Nothing changes in the repository before a person publishes
