@@ -258,9 +258,9 @@ The section lists each repository with its approvals and where the number comes 
 |---|---|
 | 1. Show the next steps of this folder | `compadr next .` |
 | 2. Open the console on this folder | `compadr console .` |
-| 3. Write the first decision record | `compadr init .` |
+| 3. Write the first decision record, or, when the folder holds records, show the zones of the code that the decisions reach | `compadr init .`, or `compadr coverage .` |
 | 4. Run the check of the CI | `compadr check .` |
-| 5. Serve the decisions to a coding agent | `compadr mcp .` |
+| 5. Connect a coding agent to the decisions | `compadr mcp .`, explained without starting the server |
 | 6. Read what the hosted portal adds | `compadr portal --about` |
 | 7. Quit | |
 
@@ -268,7 +268,9 @@ Before the choices, the menu prints the first step that `compadr next .` gives, 
 
 After a choice, the command line prints the equivalent command after `$ `, then runs it as if a person had typed it. The chosen command keeps its own questions, its own exit code and its own read-only guarantee. The menu adds nothing to it and removes nothing from it.
 
-Without a terminal, or when the `CI` variable is set to a value other than empty, `0` or `false`, `compadr` asks nothing. It prints the same commands as static text, one per line, and exits with 0. `compadr --help` lists every command.
+Choice 5 does not start the MCP server, since a coding agent starts it and writes to its standard input. The menu prints the command to declare in the settings of the agent, with the absolute path of the current folder, and the address of [MCP server for coding agents](#mcp-server-for-coding-agents). It then exits with 0.
+
+Without a terminal, or when the `CI` variable is set to a value other than empty, `0` or `false`, `compadr` asks nothing and does not read the repository. It prints the commands of a folder without records as static text, one per line, and exits with 0. `compadr --help` lists every command.
 
 ## Hosted portal
 

@@ -124,7 +124,13 @@ import {
   type UrlOpener,
 } from './portal-command.ts'
 import { authLogin, authLogout, authStatus } from './auth-command.ts'
-import { askChoice, commandOf, staticMenuLines } from './start-menu.ts'
+import {
+  askChoice,
+  commandOf,
+  mcpGuideLines,
+  menuChoices,
+  staticMenuLines,
+} from './start-menu.ts'
 import {
   assistAccess,
   assistTargetOf,
@@ -2559,29 +2565,42 @@ async function startMenu(
     for (const line of staticMenuLines()) output.out(line)
     return 0
   }
+  const folder = await readFolder(options)
+  const choices = menuChoices(folder.hasRecords)
   const choice = await askChoice(
     { input: stdin, out: output.out, err: output.err },
-    await firstNextStep(options)
+    folder.nextStep,
+    choices
   )
   if (choice === 'quit') return 0
+  if (choice.explainsOnly) {
+    for (const line of mcpGuideLines(resolve('.'))) output.out(line)
+    return 0
+  }
   output.out(`$ ${commandOf(choice)}`)
   return main(choice.argv, output, options)
 }
 
 /**
- * The first line of `compadr next .`, or null when the current folder is
- * not a repository that Compadr reads.
+ * The first line of `compadr next .`, and whether the current folder holds
+ * decision records. The step is null when the folder is not a repository
+ * that Compadr reads.
  */
-async function firstNextStep(options: MainOptions): Promise<string | null> {
+async function readFolder(
+  options: MainOptions
+): Promise<{ nextStep: string | null; hasRecords: boolean }> {
   try {
     const report = await createDriftReport(resolve('.'), {
       generatorVersion: packageJson.version,
       locateWasm: options.locateWasm,
     })
     const lines = nextStepLines(nextStepList(report), report)
-    return (lines[1] ?? lines[0]!).replace(/^1\. /, '')
+    return {
+      nextStep: (lines[1] ?? lines[0]!).replace(/^1\. /, ''),
+      hasRecords: report.decisions.length > 0,
+    }
   } catch {
-    return null
+    return { nextStep: null, hasRecords: false }
   }
 }
 

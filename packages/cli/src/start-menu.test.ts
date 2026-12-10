@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { ABOUT } from '@compadr/engine/about'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
@@ -9,7 +9,9 @@ import { main, type MainOptions } from './main.ts'
 import { aboutLines } from './portal-command.ts'
 import {
   commandOf,
+  mcpGuideLines,
   MENU_CHOICES,
+  menuChoices,
   readChoice,
   staticMenuLines,
 } from './start-menu.ts'
@@ -58,6 +60,15 @@ describe('the choices of the menu', () => {
       'compadr mcp .',
       'compadr portal --about',
     ])
+  })
+
+  it('offers the coverage as the third choice when the folder holds records', () => {
+    expect(menuChoices(true).map(commandOf)[2]).toBe('compadr coverage .')
+    expect(
+      menuChoices(true)
+        .filter(c => c.explainsOnly)
+        .map(commandOf)
+    ).toEqual(['compadr mcp .'])
   })
 
   it('reads each number as its choice, and the last one as quit', () => {
@@ -181,22 +192,25 @@ describe('compadr without a command, on a terminal', () => {
   )
 })
 
-describe('the next step in the menu', () => {
-  let repo: FixtureRepo
-  let before: string
+/** A fixture repository that becomes the current folder of the tests. */
+function inRepository(files: Record<string, string>) {
+  const state: { repo?: FixtureRepo; before?: string; status?: string } = {}
   beforeAll(() => {
-    repo = createFixtureRepo([
-      {
-        date: '2026-03-02T09:00:00Z',
-        files: { 'src/jobs/queue.ts': 'export const queue = []\n' },
-      },
-    ])
-    before = process.cwd()
-    process.chdir(repo.path)
+    state.repo = createFixtureRepo([{ date: '2026-03-02T09:00:00Z', files }])
+    state.status = state.repo.git('status', '--porcelain', '--ignored')
+    state.before = process.cwd()
+    process.chdir(state.repo.path)
   })
   afterAll(() => {
-    process.chdir(before)
-    repo.remove()
+    process.chdir(state.before!)
+    state.repo!.remove()
+  })
+  return state
+}
+
+describe('the menu in a folder without decision records', () => {
+  const state = inRepository({
+    'src/jobs/queue.ts': 'export const queue = []\n',
   })
 
   it('shows the first step that compadr next gives', async () => {
@@ -205,5 +219,55 @@ describe('the next step in the menu', () => {
     expect(code).toBe(0)
     expect(steps.out[1]).toMatch(/^1\. /)
     expect(out).toContain(`Next step: ${steps.out[1]!.slice(3)}`)
+    expect(out).toContain(
+      '  3. Write the first decision record (compadr init .)'
+    )
+  })
+
+  it('runs compadr init . as typed, and leaves the repository as it was', async () => {
+    const typedCommand = await run(['init', '.'], { today: () => '2026-12-10' })
+    const chosen = await menu(['3'], { today: () => '2026-12-10' })
+    expect(typedCommand.code).toBe(0)
+    expect(chosen.code).toBe(0)
+    expect(chosen.err).toEqual(typedCommand.err)
+    const at = chosen.out.indexOf('$ compadr init .')
+    expect(at).toBeGreaterThan(0)
+    expect(chosen.out.slice(at + 1)).toEqual(typedCommand.out)
+    expect(state.repo!.git('status', '--porcelain', '--ignored')).toBe(
+      state.status
+    )
+  })
+
+  it('explains how to connect an agent instead of starting the server', async () => {
+    const request = '{"jsonrpc":"2.0","id":1,"method":"initialize"}'
+    const { code, out, err } = await menu(['5', request])
+    expect(code).toBe(0)
+    expect(err).toEqual([])
+    expect(out.some(line => line.startsWith('$ '))).toBe(false)
+    expect(out.slice(-4)).toEqual(mcpGuideLines(resolve('.')))
+    expect(out.at(-2)).toBe(`  npx compadr mcp ${resolve('.')}`)
+    expect(out.join('\n')).not.toContain('jsonrpc')
+  })
+})
+
+describe('the menu in a folder with decision records', () => {
+  inRepository({
+    'docs/adr/0001-queue.md':
+      '# 1. Keep the jobs in a queue\n\n## Status\n\nAccepted\n',
+    'src/jobs/queue.ts': 'export const queue = []\n',
+  })
+
+  it('offers the coverage instead of a first record', async () => {
+    const typedCommand = await run(['coverage', '.'], {})
+    const chosen = await menu(['3'])
+    expect(chosen.out).toContain(
+      '  3. Show the zones of the code that the decisions reach (compadr coverage .)'
+    )
+    expect(chosen.out.join('\n')).not.toContain('compadr init .')
+    expect(chosen.code).toBe(typedCommand.code)
+    expect(chosen.err).toEqual(typedCommand.err)
+    const at = chosen.out.indexOf('$ compadr coverage .')
+    expect(at).toBeGreaterThan(0)
+    expect(chosen.out.slice(at + 1)).toEqual(typedCommand.out)
   })
 })
