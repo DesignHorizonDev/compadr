@@ -1,7 +1,8 @@
 // The page of one decision. The header gives its status and dates, the
 // banner its next action, and four tabs its text, its code links, the files
 // that cite it and its history.
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { AssistMissingContext, PortalHint } from '../hints.tsx'
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type {
   Attribution,
   Decision,
@@ -411,6 +412,7 @@ export function DecisionPageView({
   const markChecked = useLocalCommand('mark-checked')
   const { decision } = page
   const banner = decisionBanner(page)
+  const assistMissing = useContext(AssistMissingContext)
   const stepInDraft = useStepInDraft(draftReports, draft, number, banner)
   const inDraft = stepInDraft === 'held'
   // The draft that already holds the next step: the one after the last
@@ -799,6 +801,13 @@ export function DecisionPageView({
                     />
                   )}
               </Card>
+            )}
+            {assistMissing && (
+              <PortalHint>
+                Reading a record in plain language needs an assist service: one
+                that you name with COMPADR_ASSIST_URL, or the credits of a
+                hosted portal.
+              </PortalHint>
             )}
           </aside>
         </div>

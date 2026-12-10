@@ -14,6 +14,8 @@ import type { ConsoleDrafts, DraftActor } from '../drafts.ts'
 /** The reports that the console serves, with the branches under review. */
 export type ConsoleReports = ReportFolder & {
   reviews(): Promise<ReviewList & { problems: string[] }>
+  /** False when `COMPADR_NO_HINTS` hides the mentions of the hosted portal. */
+  hints?: false
   /**
    * The versions in plain language of the decisions of a report, when the
    * server can ask the assist service. Undefined for an unknown report.

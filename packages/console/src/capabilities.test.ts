@@ -121,3 +121,11 @@ describe('the optional views of the capabilities', () => {
     ).toEqual([])
   })
 })
+
+describe('the mentions of the capabilities', () => {
+  it('keeps hints only when the server hides the mentions', () => {
+    expect(capabilitiesOf({ ...BODY, hints: false })?.hints).toBe(false)
+    expect(capabilitiesOf({ ...BODY, hints: true })).not.toHaveProperty('hints')
+    expect(capabilitiesOf(BODY)).not.toHaveProperty('hints')
+  })
+})

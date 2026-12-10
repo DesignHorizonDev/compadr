@@ -18,6 +18,7 @@ import {
   ServedViewsContext,
   servedView,
 } from './served-views.ts'
+import { AssistMissingContext, HintsContext } from './hints.tsx'
 import {
   draftingCalling,
   plainCalling,
@@ -123,6 +124,8 @@ export function App({
   // when the server does not answer, every optional view shows.
   const [optionalViews, setOptionalViews] = useState<readonly string[]>()
   const [viewsRead, setViewsRead] = useState(capabilities === undefined)
+  // The mentions of the hosted portal, unless the server hides them.
+  const [hintsHidden, setHintsHidden] = useState(false)
   useEffect(() => {
     let active = true
     capabilities?.read().then(
@@ -133,6 +136,7 @@ export function App({
         setCommands(new Set(read.commands))
         setAcceptedActions(draftActionsOf(read))
         setOptionalViews(read.optionalViews)
+        setHintsHidden(read.hints === false)
       },
       () => {
         if (active) setViewsRead(true)
@@ -145,10 +149,18 @@ export function App({
   // The button "Read in plain language" shows once the server says it can
   // ask the assist service.
   const [plainReady, setPlainReady] = useState(false)
+  // The source that said it asks no assist service. A failed answer tells
+  // nothing, so the mention of the hosted portal waits.
+  const [plainMissing, setPlainMissing] = useState<PlainSource>()
+  const assistMissing = plain === undefined || plainMissing === plain
   useEffect(() => {
     let active = true
     plain?.available().then(
-      ready => active && setPlainReady(ready),
+      ready => {
+        if (!active) return
+        setPlainReady(ready)
+        if (!ready) setPlainMissing(plain)
+      },
       () => {}
     )
     return () => {
@@ -826,9 +838,19 @@ export function App({
                 )
               ) : (
                 <ServedViewsContext.Provider value={shownViews}>
-                  {viewContent(view, context) ?? (
-                    <Status list={list} report={report} />
-                  )}
+                  <HintsContext.Provider
+                    value={
+                      hosting === 'local' && viewsRead && !hintsHidden
+                        ? () => selectView('local-and-hosted')
+                        : null
+                    }
+                  >
+                    <AssistMissingContext.Provider value={assistMissing}>
+                      {viewContent(view, context) ?? (
+                        <Status list={list} report={report} />
+                      )}
+                    </AssistMissingContext.Provider>
+                  </HintsContext.Provider>
                 </ServedViewsContext.Provider>
               )}
             </main>

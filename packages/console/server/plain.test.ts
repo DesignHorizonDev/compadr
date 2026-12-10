@@ -155,6 +155,25 @@ describe('the plain language of the console server', () => {
     }
   })
 
+  it('hides the mentions of the hosted portal with COMPADR_NO_HINTS', async () => {
+    const hidden = await start({ env: { COMPADR_NO_HINTS: ' ' } })
+    try {
+      expect((await hidden.ask('/api/capabilities')).body).toMatchObject({
+        hints: false,
+      })
+    } finally {
+      await hidden.close()
+    }
+    const shown = await start({ env: { COMPADR_NO_HINTS: '0' } })
+    try {
+      expect((await shown.ask('/api/capabilities')).body).not.toHaveProperty(
+        'hints'
+      )
+    } finally {
+      await shown.close()
+    }
+  })
+
   it('asks once for a record, keeps the version, and only for a page of the console', async () => {
     const console = await start()
     try {

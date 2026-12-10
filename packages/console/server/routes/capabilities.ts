@@ -37,6 +37,7 @@ export function localCapabilities(
     actions,
     commands: [...COMMAND_KINDS],
     maxCost: {},
+    ...(reports.hints === false ? { hints: false } : {}),
   }
 }
 

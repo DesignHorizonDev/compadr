@@ -28,7 +28,8 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "exports": {
-    "./drafts": "./src/drafts.ts"
+    "./drafts": "./src/drafts.ts",
+    "./env": "./src/env.ts"
   },
   "bin": {
     "compadr": "./dist/cli.js"

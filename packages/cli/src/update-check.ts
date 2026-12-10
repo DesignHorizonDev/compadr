@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
+import { isOn, type Env } from './env.ts'
 
 /** Address of the latest version of @compadr/cli on the npm registry. */
 export const LATEST_URL = 'https://registry.npmjs.org/@compadr%2fcli/latest'
@@ -23,18 +24,6 @@ export const CHECK_TIMEOUT_MS = 1500
  * itself.
  */
 const SILENT_COMMANDS = new Set(['mcp', 'console', 'portal', 'update'])
-
-type Env = Record<string, string | undefined>
-
-/** A variable that is set, other than to "0" or "false". */
-function isOn(value: string | undefined): boolean {
-  return (
-    value !== undefined &&
-    value !== '' &&
-    value !== '0' &&
-    value.toLowerCase() !== 'false'
-  )
-}
 
 /** Whether the command line checks for a newer version on this run. */
 export function checksForUpdate(

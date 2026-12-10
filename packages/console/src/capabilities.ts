@@ -59,6 +59,11 @@ export interface Capabilities {
    * the server serves every optional view.
    */
   optionalViews?: string[]
+  /**
+   * False when the person hides the mentions of the hosted portal
+   * (`COMPADR_NO_HINTS`). Absent, a local console shows them.
+   */
+  hints?: false
 }
 
 /**
@@ -131,6 +136,7 @@ export function capabilitiesOf(body: unknown): Capabilities | null {
     commands,
     maxCost,
   }
+  if (body.hints === false) capabilities.hints = false
   if (Array.isArray(body.optionalViews)) {
     capabilities.optionalViews = body.optionalViews.filter(
       (view): view is string => typeof view === 'string'

@@ -1,3 +1,4 @@
+import { PortalHint } from '../hints.tsx'
 import {
   useCallback,
   useEffect,
@@ -154,6 +155,10 @@ export function ReviewsView({
         <p className="content-note">
           No branch adds or changes a decision with the status “proposed”.
         </p>
+        <PortalHint>
+          On a hosted portal, the GitHub App reads each push, and this page also
+          lists the decisions that the pull requests of the team propose.
+        </PortalHint>
         {onReference}
         {others}
       </>

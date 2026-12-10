@@ -15,6 +15,7 @@ import type {
   ReviewSummary,
 } from '../reviews.ts'
 import { makeDecision, makeReport } from '../testing/report.ts'
+import { HintsContext } from '../hints.tsx'
 import { reviewCommands, shellQuote } from './commands.ts'
 import { reviewPage } from './overlaps.ts'
 import { ReviewsView } from './ReviewsView.tsx'
@@ -1036,6 +1037,33 @@ describe('ReviewsView', () => {
       expect(
         screen.getAllByRole('button', { name: /Suggest a record/ })
       ).toHaveLength(2)
+    })
+
+    it('says on an empty list what a hosted portal adds, only where a mention shows', async () => {
+      const opened: string[] = []
+      const page = (
+        <ReviewsView
+          reviews={withChanges}
+          reports={reports}
+          baseReportId="app"
+        />
+      )
+      render(page)
+      await screen.findByText(/No branch adds or changes a decision/)
+      expect(screen.queryByText(/On a hosted portal/)).toBeNull()
+      cleanup()
+      render(
+        <HintsContext.Provider value={() => opened.push('local-and-hosted')}>
+          {page}
+        </HintsContext.Provider>
+      )
+      expect(
+        await screen.findByText(/On a hosted portal, the GitHub App reads/)
+      ).toBeTruthy()
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Local and hosted' }))
+      expect(opened).toEqual(['local-and-hosted'])
     })
 
     it('shows no section without the drafting of the server', async () => {
