@@ -388,6 +388,29 @@ describe('nextStepLines', () => {
     ])
   })
 
+  it('agrees the coverage line with a single covered zone', () => {
+    const line = (covered: number) =>
+      nextStepLines({
+        schemaVersion: 1,
+        repository,
+        steps: [
+          {
+            kind: 'read-coverage',
+            target: { kind: 'repository' },
+            method: 'automatic',
+            verification: 'half-zones-covered',
+            data: { covered, zones: 34 },
+          },
+        ],
+      })[1]
+    expect(line(1)).toBe(
+      '1. 1 of 34 zones is covered. compadr coverage lists the zones without a decision.'
+    )
+    expect(line(0)).toBe(
+      '1. 0 of 34 zones are covered. compadr coverage lists the zones without a decision.'
+    )
+  })
+
   it('says when no step remains', () => {
     expect(nextStepLines({ schemaVersion: 1, repository, steps: [] })).toEqual([
       'shop has no broken signal and no signal to review.',
