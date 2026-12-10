@@ -103,7 +103,9 @@ A dated record receives as its number its rank in the order of the dates, then o
 
 The code and the other records cite a dated record by its name, as Log4brains writes it: `// @adr 20200927-avoid-default-exports`, or a link to its file in a `Superseded by` or `Amends` line. `ADR-0005` does not cite a dated record, since nobody writes its rank.
 
-The rank of a dated record can change. A record added later with an older date, or a second record of the same day whose name comes first, moves the ranks of the records after it. The numbers of the report, the addresses of the console (`/decisions/5`) and the decisions that the local draft keeps by number then name other records. A new record usually carries the date of the day and comes last, which keeps the other ranks.
+The rank of a dated record can change. A record added later with an older date, or a second record of the same day whose name comes first, moves the ranks of the records after it. A numbered record added to a folder that holds dated records moves the rank of every dated record, since the dated records follow the highest number. The numbers of the report, the addresses of the console (`/decisions/5`) and the decisions that the local draft keeps by number then name other records.
+
+In a folder that holds dated records, `compadr propose`, the MCP tool `propose_decision` and the draft of the assist service name the next record by the date of the day (`20261210-title.md`, or `2026-12-10-title.md` when the latest dated record writes the date so). That record comes last, and the other ranks stay the same. Its title carries no number, and it links the records that it amends or supersedes by their file.
 
 ## Inventory of the documents
 

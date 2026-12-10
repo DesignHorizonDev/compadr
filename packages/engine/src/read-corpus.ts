@@ -133,8 +133,9 @@ export function citedDecisions(
 
 // A word that starts like the name of a record named by its date, for
 // `git grep -E`: `20200927-avoid`, `2020-09-27-avoid`.
-const DATED_NAME_SEARCH =
-  '(^|[^0-9A-Za-z_-])([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})-[0-9A-Za-z_]'
+// A letter outside ASCII is several bytes: any character that is not a space
+// can start the title, and citedDecisions keeps the names of the folder.
+const DATED_NAME_SEARCH = '([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})-[^[:space:]]'
 
 /** The first two meaningful folders of a file: `server/db`, `web/editor`. */
 export function codeArea(file: string): string {

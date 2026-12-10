@@ -69,8 +69,9 @@ export function parseDatedFileName(fileName: string): DatedFileName | null {
 
 // The name of a record named by its date, in a link, a path or a comment:
 // `20201016-use-the-slug.md`, `@adr 2020-10-16-use-the-slug`.
+// The name can hold letters of any language: `20200924-décision-é`.
 const DATED_RECORD_NAME =
-  /(?<![\w-])(?:\d{8}|\d{4}-\d{2}-\d{2})-[A-Za-z0-9_-]*[A-Za-z0-9_]/g
+  /(?<![\p{L}\p{N}_-])(?:\d{8}|\d{4}-\d{2}-\d{2})-[\p{L}\p{N}_-]*[\p{L}\p{N}_]/gu
 
 /**
  * The words of a text that look like the name of a record named by its date.

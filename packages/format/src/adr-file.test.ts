@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  findDatedRecordNames,
   isRecordFileName,
   parseAdrFileName,
   parseDatedFileName,
@@ -86,5 +87,13 @@ describe('isRecordFileName', () => {
     ['template.md', false],
   ])('%s gives %s', (fileName, expected) => {
     expect(isRecordFileName(fileName)).toBe(expected)
+  })
+})
+
+describe('findDatedRecordNames', () => {
+  it('reads a name with letters outside ASCII', () => {
+    expect(
+      findDatedRecordNames('see [it](20200924-décision-é.md) and 2020-09-25-ça')
+    ).toEqual(['20200924-décision-é', '2020-09-25-ça'])
   })
 })

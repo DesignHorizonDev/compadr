@@ -46,7 +46,7 @@ export function noDecisionLines(
 ): string[] {
   const dir = report.repository.adrDir
   const lines = [
-    `◇ Compadr read ${dir} (${folderOrigin(report)}). A record is a Markdown file named NNNN-title.md.`,
+    `◇ Compadr read ${dir} (${folderOrigin(report)}). A record is a Markdown file named by its number (NNNN-title.md) or by its date (YYYYMMDD-title.md).`,
   ]
   const ignored = report.decisionsFolder?.ignored.count ?? 0
   if (ignored > 0) {

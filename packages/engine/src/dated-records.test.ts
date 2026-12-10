@@ -1,8 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { NEXT_STEP_KINDS, type DriftReport } from '@compadr/format'
+import {
+  NEXT_STEP_KINDS,
+  parseAdr,
+  type Decision,
+  type DriftReport,
+} from '@compadr/format'
+import { buildDraftRequest } from './assist.ts'
 import { numberDatedRecords } from './decisions-folder.ts'
 import { nextSteps } from './next-steps.ts'
+import { draftDecision, nextRecord } from './propose.ts'
 import { citedDecisions } from './read-corpus.ts'
 import { createDriftReport } from './report.ts'
 import { createFixtureRepo, type FixtureRepo } from './testing/fixture-repo.ts'
@@ -52,6 +59,116 @@ describe('numberDatedRecords', () => {
   })
 })
 
+describe('the ranks of a folder that holds both conventions', () => {
+  const dated = ['a/20240110-x.md', 'a/20240302-y.md', 'a/20240405-z.md']
+
+  it('moves every dated rank when a numbered record is added', () => {
+    expect([...numberDatedRecords(dated).byFile.values()]).toEqual([1, 2, 3])
+    expect([
+      ...numberDatedRecords([...dated, 'a/0004-new.md']).byFile.values(),
+    ]).toEqual([5, 6, 7])
+  })
+
+  it('keeps every dated rank when a dated record of a later day is added', () => {
+    expect([
+      ...numberDatedRecords([...dated, 'a/20240601-new.md']).byFile.values(),
+    ]).toEqual([1, 2, 3, 4])
+  })
+})
+
+/** A decision of a report, for the tests of the next record. */
+function decision(number: number, file: string, name?: string): Decision {
+  return {
+    number,
+    ...(name === undefined ? {} : { name }),
+    file,
+    title: `Decision ${number}`,
+    status: 'accepted',
+  } as unknown as Decision
+}
+
+function reportWith(decisions: Decision[]): DriftReport {
+  return {
+    repository: { name: 'r', ref: 'main', commit: 'c', adrDir: 'docs/adr' },
+    decisions,
+  } as unknown as DriftReport
+}
+
+const DATED = reportWith([
+  decision(1, 'docs/adr/20240110-pool.md', '20240110-pool'),
+  decision(2, 'docs/adr/20240302-queue.md', '20240302-queue'),
+])
+
+describe('nextRecord', () => {
+  it('follows the highest number in a numbered folder', () => {
+    expect(
+      nextRecord(
+        reportWith([decision(7, 'docs/adr/0007-x.md')]),
+        'cache',
+        '2026-12-10'
+      )
+    ).toEqual({ path: 'docs/adr/0008-cache.md', number: 8 })
+  })
+
+  it('names the next record by the day in a folder of dated records', () => {
+    expect(nextRecord(DATED, 'cache', '2026-12-10')).toEqual({
+      path: 'docs/adr/20261210-cache.md',
+      number: 3,
+      name: '20261210-cache',
+    })
+  })
+
+  it('writes the date with dashes when the latest dated record does', () => {
+    const report = reportWith([
+      decision(1, 'docs/adr/2024-01-10-pool.md', '2024-01-10-pool'),
+    ])
+    expect(nextRecord(report, 'cache', '2026-12-10').path).toBe(
+      'docs/adr/2026-12-10-cache.md'
+    )
+  })
+
+  it('names the next record by the day in a folder of both conventions', () => {
+    const report = reportWith([
+      decision(1, 'docs/adr/0001-first.md'),
+      decision(2, 'docs/adr/20240110-pool.md', '20240110-pool'),
+    ])
+    expect(nextRecord(report, 'cache', '2026-12-10')).toEqual({
+      path: 'docs/adr/20261210-cache.md',
+      number: 3,
+      name: '20261210-cache',
+    })
+  })
+})
+
+describe('a proposed record in a folder of dated records', () => {
+  const LOG4BRAINS =
+    '# Pool the connections\n\n- Status: accepted\n- Date: 2024-01-10\n\n## Context and Problem Statement\n'
+
+  // A record that supersedes another one changes it, as for numbered records.
+  it('carries the date of the day, no number, and links its relations', () => {
+    const draft = draftDecision(
+      DATED,
+      { title: 'Cache the sessions', amends: [1], supersedes: [2] },
+      LOG4BRAINS,
+      '2026-12-10'
+    )
+    expect(draft.path).toBe('docs/adr/20261210-cache-the-sessions.md')
+    expect(draft.content.split('\n')[0]).toBe('# Cache the sessions')
+    const names = new Map([
+      ['20240110-pool', 1],
+      ['20240302-queue', 2],
+      ['20261210-cache-the-sessions', 3],
+    ])
+    expect(
+      parseAdr(draft.path, draft.content, { number: 3, names })
+    ).toMatchObject({ number: 3, amends: [1, 2], mentions: [1, 2] })
+  })
+
+  it('gives the assist service the rank of a record of the day', () => {
+    expect(buildDraftRequest(DATED, '', {}, '2026-12-10').nextNumber).toBe(3)
+  })
+})
+
 describe('citedDecisions with records named by their date', () => {
   const names = new Map([
     ['20240110-pool', 1],
@@ -66,6 +183,15 @@ describe('citedDecisions with records named by their date', () => {
 
   it('reads ADR-n only for a number that no dated record carries', () => {
     expect(citedDecisions('ADR-2 and ADR-12', names)).toEqual([12])
+  })
+
+  it('reads a name with letters outside ASCII', () => {
+    expect(
+      citedDecisions(
+        '// @adr 20200924-décision-é',
+        new Map([['20200924-décision-é', 4]])
+      )
+    ).toEqual([4])
   })
 
   it('leaves out a name that no record carries', () => {
