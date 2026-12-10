@@ -303,6 +303,7 @@ export function NextStepsSection({
       }
       action={firstRecord!}
       primary={primaryButton}
+      named={severalRepositories}
       onAction={action => onAction(line.reportId, action)}
     />
   )

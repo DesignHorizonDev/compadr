@@ -202,7 +202,9 @@ describe('the step of a first record', () => {
       name: /Write the first record of shop/,
     })
     expect(
-      within(step).getByRole('combobox', { name: 'Start from' })
+      within(step).getByRole('combobox', {
+        name: 'Start the record of shop from',
+      })
     ).toBeTruthy()
     expect(
       within(step)

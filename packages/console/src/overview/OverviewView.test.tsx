@@ -711,7 +711,11 @@ describe('OverviewView first record', () => {
     const init = vi.fn(() => Promise.resolve({} as DraftState))
     const user = renderWithDrafts({ init, actions: new Set(['init'] as const) })
     await user.click(
-      await screen.findByRole('button', { name: 'Write the first record' })
+      // The failure of the report docs is listed too: the page shows the
+      // steps of several repositories, and the button names its own.
+      await screen.findByRole('button', {
+        name: 'Write the first record of billing-api',
+      })
     )
     expect(init).toHaveBeenCalledWith('api', { kind: 'template' })
   })
@@ -905,9 +909,11 @@ describe('OverviewView first record', () => {
               get: id =>
                 Promise.resolve({
                   decisions:
-                    id === 'two--draft'
-                      ? [{ number: 3, status: 'proposed' }]
-                      : [],
+                    id === 'one--draft.first'
+                      ? [{ number: 1, status: 'proposed' }]
+                      : id === 'two--draft.first'
+                        ? [{ number: 3, status: 'proposed' }]
+                        : [],
                 } as unknown as DriftReport),
             }}
           />
@@ -925,9 +931,20 @@ describe('OverviewView first record', () => {
       const second = await screen.findByRole('region', {
         name: /Write the first record of second-empty/,
       })
-      for (const step of [first, second]) {
+      for (const [step, name] of [
+        [first, 'first-empty'],
+        [second, 'second-empty'],
+      ] as const) {
+        // Each step names its repository for a screen reader.
         expect(
-          within(step).getByRole('combobox', { name: 'Start from' })
+          within(step).getByRole('combobox', {
+            name: `Start the record of ${name} from`,
+          })
+        ).toBeTruthy()
+        expect(
+          within(step).getByRole('button', {
+            name: `Write the first record of ${name}`,
+          })
         ).toBeTruthy()
         expect(
           within(step).getByRole('option', {
@@ -944,36 +961,41 @@ describe('OverviewView first record', () => {
         })
       ).toBeNull()
       await user.click(
-        within(second).getByRole('button', { name: 'Write the first record' })
+        within(second).getByRole('button', {
+          name: 'Write the first record of second-empty',
+        })
       )
       expect(init).toHaveBeenCalledWith('two', { kind: 'template' })
     })
 
-    it('names in the top band the draft that holds the first record of another repository', async () => {
+    it('names in the top band each draft that holds a first record, by its own name', async () => {
+      // Each repository keeps its first record in a draft of another name
+      // than its default draft.
       const read = vi.fn((reportId: string) =>
-        Promise.resolve(
-          reportId === 'two'
-            ? ({
-                name: 'console',
-                baseReportId: 'two',
-                reportId: 'two--draft',
-                commits: [
-                  { commit: 'c', subject: 's', author: 'a', authorEmail: 'e' },
-                ],
-              } as unknown as DraftState)
-            : null
-        )
+        Promise.resolve({
+          name: 'console',
+          baseReportId: reportId,
+          reportId: null,
+          commits: [],
+          drafts: [
+            { name: 'console', reportId: `${reportId}--draft`, commits: 0 },
+            {
+              name: reportId === 'one' ? 'alpha' : 'beta',
+              reportId: `${reportId}--draft.first`,
+              commits: 1,
+            },
+          ],
+        } as unknown as DraftState)
       )
       renderSeveral({ read })
       expect(
         await screen.findByText(
-          'The draft console holds the first record of second-empty, ADR-0003. The repository holds it once a person publishes the draft.',
+          'The draft alpha holds the first record of first-empty, ADR-0001. The repository holds it once a person publishes the draft. The draft beta holds the first record of second-empty, ADR-0003.',
           { exact: false }
         )
       ).toBeTruthy()
-      expect(screen.getByText('first-empty has no record yet')).toBeTruthy()
-      expect(screen.queryByText(/second-empty has no record yet/)).toBeNull()
-      expect(screen.queryByText(/2 repositories have no record yet/)).toBeNull()
+      expect(screen.queryByText(/has no record yet/)).toBeNull()
+      expect(screen.queryByText(/have no record yet/)).toBeNull()
       expect(read).toHaveBeenCalledWith('one')
       expect(read).toHaveBeenCalledWith('two')
     })

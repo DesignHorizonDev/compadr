@@ -56,6 +56,20 @@ describe('repositoryDraftActions', () => {
     expect(draft.baseReportId).toBe('other-main')
   })
 
+  it('reads the default draft of a repository, whatever the selected draft', async () => {
+    const asked: Array<[string, string | undefined]> = []
+    const actions = repositoryDraftActions(
+      source([], (reportId, name) => {
+        asked.push([reportId, name])
+        return Promise.resolve(null)
+      }),
+      'start',
+      () => draft => draft
+    )
+    await actions.read!('other-main')
+    expect(asked).toEqual([['other-main', undefined]])
+  })
+
   it('accepts every action when the server keeps drafts', () => {
     const actions = repositoryDraftActions(
       source([], () => Promise.resolve(null)),

@@ -39,8 +39,9 @@ export interface DraftContextValue {
   /** Makes the actions fill another draft of the repository, by name. */
   selectDraft: (name: string) => void
   /**
-   * Reads the draft of the repository of report `reportId`, which need not
-   * be the report on screen. Absent when the console keeps no draft.
+   * Reads the default draft of the repository of report `reportId`, which
+   * need not be the report on screen, with the list of its drafts. Absent
+   * when the console keeps no draft.
    */
   read?: (reportId: string) => Promise<DraftState | null>
 }
@@ -79,7 +80,8 @@ export function repositoryDraftActions(
     return { init: NO_DRAFT.init, actions: NO_DRAFT.actions }
   }
   return {
-    read: reportId => drafts.get(reportId, draftName),
+    // The draft of the repository, whose list names every other draft.
+    read: reportId => drafts.get(reportId),
     init: (reportId, request) =>
       drafts
         .init(reportId, { ...request, draft: draftName })

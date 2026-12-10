@@ -67,6 +67,7 @@ export function FirstRecordStep({
   action,
   onAction,
   primary = true,
+  named = false,
   loadInventory = fetchInventory,
 }: {
   reportId: string
@@ -79,6 +80,11 @@ export function FirstRecordStep({
   onAction: (action: StepAction) => void
   /** The next step of the page, whose button is primary. */
   primary?: boolean
+  /**
+   * Several repositories show this step: the button and the list name the
+   * repository, so that a screen reader tells them apart.
+   */
+  named?: boolean
   loadInventory?: (reportId: string) => Promise<Inventory | null>
 }) {
   const [inventory, setInventory] = useState<Inventory | null>(null)
@@ -137,6 +143,11 @@ export function FirstRecordStep({
             size="small"
             variant={primary ? 'primary' : 'secondary'}
             disabled={state.state === 'writing'}
+            aria-label={
+              named && state.state !== 'writing'
+                ? `Write the first record of ${repository}`
+                : undefined
+            }
             onClick={() => {
               setState({ state: 'writing' })
               action.init(reportId, selected.start).then(
@@ -186,6 +197,9 @@ export function FirstRecordStep({
         <span>Start from</span>
         <select
           className="select"
+          aria-label={
+            named ? `Start the record of ${repository} from` : undefined
+          }
           value={selected.key}
           onChange={event => setChosen(event.target.value)}
         >

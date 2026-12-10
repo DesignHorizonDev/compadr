@@ -101,23 +101,40 @@ function useFirstRecordDrafts(
     )
     Promise.all(
       empty.map(async (r): Promise<AcceptedInDraft[]> => {
-        const draft = await read(r.reportId).catch(() => null)
-        if (draft === null || draft.reportId === null) return []
-        if (draft.commits.length === 0) return []
-        const tip = await reports.get(draft.reportId).catch(() => null)
-        if (tip === null || tip.decisions.length === 0) return []
-        return [
-          {
-            name: draft.name,
-            baseReportId: r.reportId,
-            decisions: new Set(
-              tip.decisions
-                .filter(d => d.status === 'accepted')
-                .map(d => d.number)
-            ),
-            records: new Set(tip.decisions.map(d => d.number)),
-          },
-        ]
+        const state = await read(r.reportId).catch(() => null)
+        if (state === null) return []
+        // Each draft of the repository, by its own name: the first record
+        // may wait in any of them.
+        const named =
+          state.drafts.length > 0
+            ? state.drafts
+            : state.reportId === null
+              ? []
+              : [
+                  {
+                    name: state.name,
+                    reportId: state.reportId,
+                    commits: state.commits.length,
+                  },
+                ]
+        for (const draft of named) {
+          if (draft.commits === 0) continue
+          const tip = await reports.get(draft.reportId).catch(() => null)
+          if (tip === null || tip.decisions.length === 0) continue
+          return [
+            {
+              name: draft.name,
+              baseReportId: r.reportId,
+              decisions: new Set(
+                tip.decisions
+                  .filter(d => d.status === 'accepted')
+                  .map(d => d.number)
+              ),
+              records: new Set(tip.decisions.map(d => d.number)),
+            },
+          ]
+        }
+        return []
       })
     ).then(
       all => active && setFound({ overview, drafts: all.flat() }),
