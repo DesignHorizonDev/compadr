@@ -246,6 +246,11 @@ function ProposedFeature({ report, feature, onFirstRecord }: FeaturePageProps) {
         title={
           basis === undefined ? (
             <>Compadr proposes the feature {feature.label}</>
+          ) : basis.path === '.' && basis.name === undefined ? (
+            <>
+              Compadr proposes the feature {feature.label} from the root of the
+              repository
+            </>
           ) : (
             <>
               Compadr proposes the feature {feature.label} from the {basis.kind}{' '}
@@ -300,6 +305,8 @@ function ProposedFeature({ report, feature, onFirstRecord }: FeaturePageProps) {
                   </>
                 )}
               </p>
+              {/* A proposal from the code covers each file once: no other
+                  proposal can share its files. */}
               <p>No other proposed feature shares these files.</p>
             </Card>
           )}

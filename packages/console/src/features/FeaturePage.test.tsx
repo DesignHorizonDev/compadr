@@ -273,4 +273,21 @@ describe('the page of a proposed feature', () => {
       'The root of the repository (name github.com/acme/pebble) holds 107 files of code.'
     )
   })
+
+  it('names the root of a repository without a manifest name', () => {
+    const root: Feature = {
+      ...PROPOSAL,
+      id: 'atlas',
+      label: 'atlas',
+      paths: ['*'],
+      basis: { kind: 'package', path: '.', files: 12 },
+    }
+    view(makeReport({}, { decisions: [], features: [root] }), {
+      id: 'atlas',
+      proposed: true,
+    })
+    expect(
+      screen.getByText(/Compadr proposes the feature atlas/).textContent
+    ).toBe('Compadr proposes the feature atlas from the root of the repository')
+  })
 })
