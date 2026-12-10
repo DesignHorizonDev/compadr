@@ -88,7 +88,22 @@ decisions:
 
 The settings file is `compadr.yml` at the root of the repository, or else `compadr.yml` in the folder of the records. When both exist, the file at the root applies, and the other one is not read. Only the file at the root can set `decisions.dir`.
 
-A record is a file named `NNNN-title.md`. Compadr reads only those files in the folder. The report lists the other files of the folder under `decisionsFolder.ignored`, without reading them: the first 50 by name, and their count. `README.md`, `compadr.yml`, `features.yml`, `INDEX.md` and `MAP.md` are not listed, since Compadr reads or writes them. `decisionsFolder.source` says where the folder comes from (`option`, `config`, `detected` or `default`), and `decisionsFolder.configFile` names the `compadr.yml` that was read.
+A record is a Markdown file named by its number or by its date (see [Names of the records](#names-of-the-records)). Compadr reads only those files in the folder. The report lists the other files of the folder under `decisionsFolder.ignored`, without reading them: the first 50 by name, and their count. `README.md`, `compadr.yml`, `features.yml`, `INDEX.md` and `MAP.md` are not listed, since Compadr reads or writes them. `decisionsFolder.source` says where the folder comes from (`option`, `config`, `detected` or `default`), and `decisionsFolder.configFile` names the `compadr.yml` that was read.
+
+### Names of the records
+
+Compadr reads two conventions of file names.
+
+| Convention | Examples | Number of the decision |
+|---|---|---|
+| Numbered | `0012-use-postgres.md`, `012-use-postgres.md`, `00012-use-postgres.md`, `ADR-0012-use-postgres.md`, `adr_012_use_postgres.md`, `0012_use_postgres.md`, `0012.md` | The number of the file name, from 0 to 9999 |
+| Dated (Log4brains) | `20200924-use-markdown.md`, `2020-09-24-use-markdown.md` | The rank of the record in its folder |
+
+A dated record receives as its number its rank in the order of the dates, then of the names, from 1. In a folder that also holds numbered records, the dated records take the ranks after the highest number. The report gives the name of a dated record (its file name without `.md`) in the optional field `name` of its decision. A numbered record has no `name`.
+
+The code and the other records cite a dated record by its name, as Log4brains writes it: `// @adr 20200927-avoid-default-exports`, or a link to its file in a `Superseded by` or `Amends` line. `ADR-0005` does not cite a dated record, since nobody writes its rank.
+
+The rank of a dated record can change. A record added later with an older date, or a second record of the same day whose name comes first, moves the ranks of the records after it. The numbers of the report, the addresses of the console (`/decisions/5`) and the decisions that the local draft keeps by number then name other records. A new record usually carries the date of the day and comes last, which keeps the other ranks.
 
 ## Inventory of the documents
 

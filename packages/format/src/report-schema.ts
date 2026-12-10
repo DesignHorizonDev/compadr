@@ -83,7 +83,15 @@ export const AttributionSchema = z.object({
 })
 
 export const DecisionSchema = z.object({
-  number: decisionNumber,
+  number: decisionNumber.describe(
+    'Number of the record, or its rank in its folder for a record named by its date'
+  ),
+  name: z
+    .string()
+    .optional()
+    .describe(
+      'Name of a record named by its date: its file name without the extension'
+    ),
   file: z.string().describe('Path of the record in the repository'),
   title: z.string(),
   status: z.enum(DECISION_STATUSES),

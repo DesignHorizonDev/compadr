@@ -1,0 +1,278 @@
+{
+  "schemaVersion": 2,
+  "generator": {
+    "name": "compadr",
+    "version": "0.0.0"
+  },
+  "repository": {
+    "name": "fixture",
+    "ref": "HEAD",
+    "commit": "c47914952cbbb8ea732110fd5015c461d0c19212",
+    "adrDir": "docs/adr"
+  },
+  "generatedAt": "2026-12-10T00:00:00Z",
+  "decisions": [
+    {
+      "number": 1,
+      "file": "docs/adr/0001-pool.md",
+      "title": "Pool the connections",
+      "status": "accepted",
+      "rawStatus": "Accepted",
+      "date": "2026-01-10",
+      "revisedAt": "2026-01-10T09:00:00Z",
+      "lineCount": 8,
+      "feature": null,
+      "parent": null,
+      "amends": [],
+      "amendedBy": [],
+      "supersededBy": [],
+      "codeArea": "server",
+      "text": {
+        "relations": [],
+        "sections": [
+          {
+            "heading": null,
+            "line": 8,
+            "markdown": "The pool lives in `server/pool.ts` and uses `createPool`."
+          }
+        ]
+      },
+      "history": [
+        {
+          "commit": "c47914952cbbb8ea732110fd5015c461d0c19212",
+          "date": "2026-01-10T09:00:00Z",
+          "subject": "Commit 1",
+          "author": "Compadr"
+        }
+      ],
+      "attribution": {
+        "names": ["Compadr"],
+        "source": "commit",
+        "commit": "c47914952cbbb8ea732110fd5015c461d0c19212"
+      },
+      "rule": {
+        "text": "The pool lives in `server/pool.ts` and uses `createPool`.",
+        "source": "first-sentence"
+      }
+    },
+    {
+      "number": 2,
+      "file": "docs/adr/0002-queue.md",
+      "title": "Queue the jobs",
+      "status": "superseded",
+      "rawStatus": "Superseded by ADR-0003",
+      "date": null,
+      "revisedAt": "2026-01-10T09:00:00Z",
+      "lineCount": 5,
+      "feature": null,
+      "parent": null,
+      "amends": [],
+      "amendedBy": [3],
+      "supersededBy": [3],
+      "codeArea": "server/jobs",
+      "text": {
+        "relations": [],
+        "sections": []
+      },
+      "history": [
+        {
+          "commit": "c47914952cbbb8ea732110fd5015c461d0c19212",
+          "date": "2026-01-10T09:00:00Z",
+          "subject": "Commit 1",
+          "author": "Compadr"
+        }
+      ],
+      "attribution": {
+        "names": ["Compadr"],
+        "source": "commit",
+        "commit": "c47914952cbbb8ea732110fd5015c461d0c19212"
+      },
+      "rule": null
+    },
+    {
+      "number": 3,
+      "file": "docs/adr/0003-stream.md",
+      "title": "Stream the jobs",
+      "status": "accepted",
+      "rawStatus": "Accepted",
+      "date": null,
+      "revisedAt": "2026-01-10T09:00:00Z",
+      "lineCount": 4,
+      "feature": null,
+      "parent": null,
+      "amends": [1],
+      "amendedBy": [],
+      "supersededBy": [],
+      "codeArea": "server/jobs",
+      "text": {
+        "relations": ["Amends ADR-0001"],
+        "sections": []
+      },
+      "history": [
+        {
+          "commit": "c47914952cbbb8ea732110fd5015c461d0c19212",
+          "date": "2026-01-10T09:00:00Z",
+          "subject": "Commit 1",
+          "author": "Compadr"
+        }
+      ],
+      "attribution": {
+        "names": ["Compadr"],
+        "source": "commit",
+        "commit": "c47914952cbbb8ea732110fd5015c461d0c19212"
+      },
+      "rule": null
+    }
+  ],
+  "references": [
+    {
+      "kind": "path",
+      "id": "0001:server/pool.ts:1",
+      "decision": 1,
+      "adrLine": 8,
+      "column": 19,
+      "text": "server/pool.ts",
+      "citedAt": "2026-01-10T09:00:00Z",
+      "path": "server/pool.ts",
+      "lines": null,
+      "resolvedPaths": ["server/pool.ts"],
+      "anchor": null,
+      "proposal": null
+    },
+    {
+      "kind": "symbol",
+      "id": "0001:createPool:1",
+      "decision": 1,
+      "adrLine": 8,
+      "column": 45,
+      "text": "createPool",
+      "citedAt": "2026-01-10T09:00:00Z",
+      "symbol": "createPool",
+      "foundInCode": true,
+      "declaredIn": [
+        {
+          "file": "server/pool.ts",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "kind": "path",
+      "id": "0002:server/jobs:1",
+      "decision": 2,
+      "adrLine": 5,
+      "column": 5,
+      "text": "server/jobs",
+      "citedAt": "2026-01-10T09:00:00Z",
+      "path": "server/jobs",
+      "lines": null,
+      "resolvedPaths": ["server/jobs"],
+      "anchor": null,
+      "proposal": null
+    }
+  ],
+  "citations": [
+    {
+      "file": "docs/guide.md",
+      "line": 1,
+      "decision": 3,
+      "inCode": false
+    },
+    {
+      "file": "server/jobs/queue.ts",
+      "line": 1,
+      "decision": 2,
+      "inCode": true
+    },
+    {
+      "file": "server/jobs/queue.ts",
+      "line": 1,
+      "decision": 3,
+      "inCode": true
+    },
+    {
+      "file": "server/pool.ts",
+      "line": 2,
+      "decision": 1,
+      "inCode": true
+    }
+  ],
+  "signals": [
+    {
+      "type": "superseded-decision-cited",
+      "level": "broken",
+      "id": "superseded-decision-cited:0002:server/jobs/queue.ts:1",
+      "decision": 2,
+      "file": "server/jobs/queue.ts",
+      "line": 1,
+      "supersededBy": [3]
+    }
+  ],
+  "families": [
+    {
+      "principal": 1,
+      "details": [3],
+      "principalIsDetail": false
+    }
+  ],
+  "features": [
+    {
+      "id": "queue",
+      "label": "Queue the jobs",
+      "main": 2,
+      "source": "proposed",
+      "decisions": [1, 2, 3]
+    }
+  ],
+  "featureProblems": [],
+  "replacedRules": [],
+  "rulePolicy": "preferred",
+  "configProblems": [],
+  "assist": {
+    "semantic": false,
+    "exclude": []
+  },
+  "zones": [
+    {
+      "path": "server",
+      "own": false,
+      "files": 1,
+      "linkedFiles": 1,
+      "crossChecked": 1,
+      "weight": 7,
+      "decisions": [
+        {
+          "number": 1,
+          "weight": 7
+        }
+      ],
+      "folderCited": [],
+      "coverage": "strong"
+    },
+    {
+      "path": "server/jobs",
+      "own": false,
+      "files": 1,
+      "linkedFiles": 1,
+      "crossChecked": 0,
+      "weight": 2,
+      "decisions": [
+        {
+          "number": 3,
+          "weight": 2
+        }
+      ],
+      "folderCited": [],
+      "coverage": "partial"
+    }
+  ],
+  "decisionsFolder": {
+    "source": "detected",
+    "configFile": null,
+    "ignored": {
+      "count": 1,
+      "files": ["docs/adr/template.md"]
+    },
+    "notes": []
+  }
+}

@@ -117,6 +117,66 @@ describe('parseAdr', () => {
     })
   })
 
+  it('reads a record named by its date only with its rank', () => {
+    const text = `# Use the slug as its id
+
+- Status: accepted
+- Date: 2020-10-16
+`
+    expect(parseAdr('docs/adr/20201016-use-the-slug.md', text)).toBeNull()
+    const document = parseAdr('docs/adr/20201016-use-the-slug.md', text, {
+      number: 2,
+    })
+    expect(document).toMatchObject({
+      number: 2,
+      slug: 'use-the-slug',
+      name: '20201016-use-the-slug',
+      title: 'Use the slug as its id',
+      date: '2020-10-16',
+    })
+  })
+
+  it('gives no name to a numbered record', () => {
+    expect(parseAdr('0005-bullmq.md', LOG4BRAINS)).not.toHaveProperty('name')
+  })
+
+  it('reads a link to the file of a dated record as a citation', () => {
+    const names = new Map([
+      ['20200926-use-the-number', 1],
+      ['20201016-use-the-slug', 2],
+      ['20201103-use-lunr', 3],
+    ])
+    const text = `# Use the number as its id
+
+- Status: superseded by [20201016-use-the-slug](20201016-use-the-slug.md)
+- Date: 2020-09-26
+
+See also docs/adr/20201103-use-lunr.md and 20991231-unknown-record.
+`
+    expect(
+      parseAdr('20200926-use-the-number.md', text, { number: 1, names })
+    ).toMatchObject({
+      status: 'superseded',
+      supersededBy: [2],
+      mentions: [2, 3],
+    })
+  })
+
+  it('reads an amendment that links to a dated record', () => {
+    const names = new Map([
+      ['2020-09-26-use-the-number', 1],
+      ['2020-10-16-use-the-slug', 2],
+    ])
+    const text = `# Use the slug
+
+- Status: accepted
+- Amends [the number](2020-09-26-use-the-number.md)
+`
+    expect(
+      parseAdr('2020-10-16-use-the-slug.md', text, { number: 2, names })
+    ).toMatchObject({ amends: [1] })
+  })
+
   it('reads a French record', () => {
     expect(parseAdr('0008-droits.md', FRENCH)).toMatchObject({
       title: 'Cloisonner les droits par activité',
