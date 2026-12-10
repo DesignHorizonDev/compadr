@@ -87,10 +87,25 @@ describe('console shell', () => {
     }
   })
 
+  it('counts the broken signals next to Drift, as its description', async () => {
+    const report = makeDriftReport()
+    const broken = report.signals.filter(s => s.level === 'broken').length
+    render(<App source={memorySource({ 'api-main': report })} />)
+    const drift = await screen.findByRole('button', {
+      name: 'Drift',
+      description: `${broken} broken signals`,
+    })
+    expect(drift.textContent).toBe(`Drift${broken}`)
+  })
+
   it('links the sidebar to the guide of the MCP server, in a new tab', () => {
     renderApp()
+    // The link sits at the bottom of the sidebar, out of the list of views.
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    const link = within(nav).getByRole('link', { name: /^MCP & agents/ })
+    expect(
+      within(nav).queryByRole('link', { name: /^MCP & agents/ })
+    ).toBeNull()
+    const link = screen.getByRole('link', { name: /^MCP & agents/ })
     expect(link.getAttribute('href')).toBe(MCP_GUIDE)
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.textContent).toBe('MCP & agents ↗ (opens in a new tab)')
@@ -348,12 +363,43 @@ describe('reports', () => {
   it('fills the selectors from the list of reports', async () => {
     const { container } = renderApp()
     await screen.findByText(/main at commit 4f1c2a9e/)
-    expect(options('Repository')).toEqual(['billing-api', 'billing-web'])
+    expect(options('Repository')).toEqual([
+      'All repositories',
+      'billing-api',
+      'billing-web',
+    ])
     expect(options('Git reference')).toEqual([
       'main · 4f1c2a9e',
       'develop · 9a8b7c6d',
     ])
     expect(note(container)).toMatch(/^main at commit 4f1c2a9e · scanned /)
+  })
+
+  it('names no repository on the Overview of several repositories', async () => {
+    const { user } = renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    await user.click(screen.getByRole('button', { name: 'Overview' }))
+    expect(select('Repository').value).toBe('')
+    expect(select('Repository').selectedOptions[0]?.textContent).toBe(
+      'All repositories'
+    )
+    // The breadcrumb names the page only, and no reference is offered.
+    expect(document.querySelector('.breadcrumb')?.textContent).toBe('Overview')
+    expect(screen.queryByRole('combobox', { name: 'Git reference' })).toBeNull()
+    // A repository chosen there opens its Drift view.
+    await user.selectOptions(select('Repository'), 'billing-web')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Drift' })
+    ).toBeTruthy()
+    expect(select('Repository').value).toBe('billing-web')
+    expect(document.querySelector('.breadcrumb')?.textContent).toBe(
+      'billing-web/Drift'
+    )
+    // "All repositories" opens the Overview again.
+    await user.selectOptions(select('Repository'), '')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    ).toBeTruthy()
   })
 
   it('states the report on the views that are not ready yet', async () => {
@@ -742,14 +788,14 @@ describe('console of a portal', () => {
     expect(screen.queryByText(/available in a later version/)).toBeNull()
   })
 
-  it('stays on the Drift view when the server is not a portal', async () => {
+  it('opens on the overview of the reports when the server is not a portal', async () => {
     const portal: PortalSource = fakePortal({
       overview: () => Promise.resolve(null),
       queue: () => Promise.resolve({ rows: [] }),
     })
     render(<App source={memorySource(REPORTS)} portal={portal} />)
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Drift' })
+      await screen.findByRole('heading', { level: 1, name: 'Overview' })
     ).toBeTruthy()
   })
 })
@@ -995,7 +1041,7 @@ describe('person signed in to a portal', () => {
         })}
       />
     )
-    await screen.findByRole('heading', { level: 1, name: 'Drift' })
+    await screen.findByRole('heading', { level: 1, name: 'Overview' })
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
   })
 })
