@@ -135,6 +135,14 @@ describe('a repository of records named by their date', () => {
   })
 })
 
+// The identifier of a commit depends on the git settings of the machine,
+// such as a signature: the comparison leaves it out.
+function withoutCommits(value: unknown): unknown {
+  return JSON.parse(
+    JSON.stringify(value).replace(/\b[0-9a-f]{40}\b/g, '<commit>')
+  )
+}
+
 describe('a repository of numbered records', () => {
   let fixture: FixtureRepo
 
@@ -174,6 +182,6 @@ describe('a repository of numbered records', () => {
         'utf8'
       )
     )
-    expect(JSON.parse(JSON.stringify(report))).toStrictEqual(expected)
+    expect(withoutCommits(report)).toStrictEqual(withoutCommits(expected))
   })
 })
