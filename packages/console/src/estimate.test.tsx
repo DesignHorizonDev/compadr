@@ -126,6 +126,19 @@ describe('the cost of a call on its button', () => {
     expect(screen.queryByText('7 credits left')).toBeNull()
   })
 
+  it('says that the cost is loading until the server answers', async () => {
+    const source: PlainSource = {
+      ...plainSource(undefined),
+      estimate: () => new Promise(() => {}),
+    }
+    render(<PlainSection source={source} id="shop" decision={4} />)
+    expect(
+      await screen.findByRole('button', {
+        name: 'Read in plain language loading the cost…',
+      })
+    ).toBeTruthy()
+  })
+
   it('shows no cost when the server cannot tell', async () => {
     const { rerender } = render(
       <PlainSection source={plainSource(null)} id="shop" decision={4} />
@@ -161,7 +174,7 @@ describe('the cost of a call on its button', () => {
     )
     expect(
       await screen.findByRole('button', {
-        name: 'Draft a decision from the change of feature, 1 credit',
+        name: 'Suggest a record from the change of feature, 1 credit',
       })
     ).toBeTruthy()
     expect(screen.getByText('7 credits left')).toBeTruthy()

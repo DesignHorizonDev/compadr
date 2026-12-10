@@ -537,8 +537,8 @@ function ChangesSection({
         <>
           <p className="hint">
             These branches change the code and propose no record. The assist
-            service can draft one from the change of a branch: the change leaves
-            the machine, and each draft costs. The record, with the status
+            service can suggest a record from the change of a branch, and the
+            change leaves the machine. The suggested record, with the status
             proposed, goes into a new local draft that starts at the tip of the
             branch. A person reviews it there before publishing it.
           </p>

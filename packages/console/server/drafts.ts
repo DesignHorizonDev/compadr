@@ -812,7 +812,7 @@ export function consoleDrafts(
         )
         if (!created) {
           throw new DraftRequestError(
-            `the draft ${name} exists already: review it on the Draft page, then publish or discard it`
+            `the draft ${name} exists already: review it on the Draft changes page, then publish or discard it`
           )
         }
         // The report of the branch serves this correction only. It may carry

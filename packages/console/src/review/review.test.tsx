@@ -693,10 +693,14 @@ describe('ReviewsView', () => {
       const section = await screen.findByRole('region', {
         name: 'Branches without a proposed decision',
       })
-      expect(within(section).getByText(/each draft costs/)).toBeTruthy()
+      expect(
+        within(section).getByText(
+          /suggest a record from the change of a branch/
+        )
+      ).toBeTruthy()
       // One button: the change of fix-secret never leaves.
       const buttons = await within(section).findAllByRole('button', {
-        name: /Draft a decision/,
+        name: /Suggest a record/,
       })
       expect(buttons).toHaveLength(1)
       expect(
@@ -742,7 +746,7 @@ describe('ReviewsView', () => {
         name: 'Branches without a proposed decision',
       })
       const [button] = await within(section).findAllByRole('button', {
-        name: /Draft a decision/,
+        name: /Suggest a record/,
       })
       await user.click(button!)
       const proposed = await within(section).findByText(
@@ -849,10 +853,10 @@ describe('ReviewsView', () => {
         />
       )
       await user.click(
-        await screen.findByRole('button', { name: /Draft a decision/ })
+        await screen.findByRole('button', { name: /Suggest a record/ })
       )
       expect(screen.getByRole('status').textContent).toBe(
-        'Step 1 of 2: reading the change of the branch.'
+        'Step 1 of 2: loading the report of the branch.'
       )
       expect(prepared).toEqual(['app--feat-receipts'])
       loaded()
@@ -895,11 +899,11 @@ describe('ReviewsView', () => {
         />
       )
       await user.click(
-        await screen.findByRole('button', { name: /Draft a decision/ })
+        await screen.findByRole('button', { name: /Suggest a record/ })
       )
       // The request goes out, and its failure gives the reason of the server.
       expect(
-        await screen.findByText('No draft: The branch is gone')
+        await screen.findByText('No suggested record: The branch is gone')
       ).toBeTruthy()
       expect(asked).toEqual(['app--feat-receipts'])
     })
@@ -910,7 +914,7 @@ describe('ReviewsView', () => {
         cached: () =>
           Promise.resolve({
             waiting:
-              'the draft propose-feat-receipts holds a record for this branch already: review it on the Draft page, then publish or discard it',
+              'the draft propose-feat-receipts holds a record for this branch already: review it on the Draft changes page, then publish or discard it',
           }),
         draft: () => Promise.reject(new Error('never asked')),
       }
@@ -928,7 +932,7 @@ describe('ReviewsView', () => {
         )
       ).toHaveLength(2)
       expect(
-        screen.queryByRole('button', { name: /Draft a decision/ })
+        screen.queryByRole('button', { name: /Suggest a record/ })
       ).toBeNull()
     })
 
@@ -976,7 +980,7 @@ describe('ReviewsView', () => {
         within(section).getByText(/Every file of the change stays/)
       ).toBeTruthy()
       expect(
-        within(section).queryByRole('button', { name: /Draft a decision/ })
+        within(section).queryByRole('button', { name: /Suggest a record/ })
       ).toBeNull()
       expect(lists).toEqual(['app'])
     })
@@ -1001,7 +1005,7 @@ describe('ReviewsView', () => {
         />
       )
       expect(
-        await screen.findAllByRole('button', { name: /Draft a decision/ })
+        await screen.findAllByRole('button', { name: /Suggest a record/ })
       ).toHaveLength(2)
       expect(asked.sort()).toEqual(['app--feat-receipts', 'app--fix-secret'])
     })
@@ -1027,7 +1031,7 @@ describe('ReviewsView', () => {
         )
       ).toHaveLength(2)
       expect(
-        screen.getAllByRole('button', { name: /Draft a decision/ })
+        screen.getAllByRole('button', { name: /Suggest a record/ })
       ).toHaveLength(2)
     })
 

@@ -403,7 +403,9 @@ describe('DecisionsView', () => {
     const section = within(
       await screen.findByRole('region', { name: 'In plain language' })
     )
-    expect(section.getByText(/each new version costs/)).toBeTruthy()
+    expect(
+      section.getByText(/The text of the record leaves the machine\./)
+    ).toBeTruthy()
     await user.click(
       section.getByRole('button', { name: 'Read in plain language' })
     )

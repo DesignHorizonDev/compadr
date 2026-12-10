@@ -195,7 +195,7 @@ function Suggestion({
             go into features.yml under {feature.id}
             {replaces ? ', in place of the rules validated before' : ''}. The
             server refuses a consolidation made on another commit. Review the
-            draft, then publish it from the Draft page.
+            draft, then publish it from the Draft changes page.
           </p>
           <AddToDraftButton
             label="Validate these rules"

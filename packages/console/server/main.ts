@@ -396,7 +396,7 @@ export async function runConsole(
           },
         }
         output.err(
-          'compadr-console: "Draft a decision from this change" sends the change of a branch to the assist service, and each new draft costs'
+          'compadr-console: "Suggest a record from this change" sends the change of a branch to the assist service, and its button gives the cost'
         )
       }
     }

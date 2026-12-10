@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import {
-  estimateCost,
   keptOutcome,
   type DraftDecisionOutcome,
   type DraftDecisionSource,
@@ -8,7 +7,12 @@ import {
   type KeptOutcome,
 } from '../assist.ts'
 import { decisionLabel, formatDate } from '../drift/signals.ts'
-import { EstimateCost, EstimateRemaining, useEstimate } from '../estimate.tsx'
+import {
+  EstimateCost,
+  EstimateRemaining,
+  estimateCostOf,
+  useEstimate,
+} from '../estimate.tsx'
 
 // The file name of a record without its folder and `.md`: the label reads
 // the date of a record named by its date.
@@ -32,8 +36,8 @@ type State =
 type AskingStep = 'report' | 'service'
 
 const STEP_LABELS: Record<AskingStep, string> = {
-  report: 'Step 1 of 2: reading the change of the branch.',
-  service: 'Step 2 of 2: the assist service drafts the record.',
+  report: 'Step 1 of 2: loading the report of the branch.',
+  service: 'Step 2 of 2: the assist service suggests a record.',
 }
 
 const message = (error: unknown) =>
@@ -63,7 +67,7 @@ function initialOf(kept: KeptDraft | undefined): State {
 /**
  * The record that the assist service drafts from the change of a branch. An
  * outcome already kept for the commit of the branch shows at once. Otherwise
- * a person asks for one: each draft costs. A person reviews the record in the
+ * a person asks for one: each suggested record costs. A person reviews the record in the
  * local draft before publishing it.
  *
  * With `kept`, the page read what the server keeps for every branch at once,
@@ -148,7 +152,7 @@ export function DraftDecisionCell({
         <p className="hint" role="alert">
           {shown.kept
             ? `The outcome kept cannot be read: ${shown.message}`
-            : `No draft: ${shown.message}`}
+            : `No suggested record: ${shown.message}`}
         </p>
       )}
       {shown.state === 'asking' && prepare !== undefined && (
@@ -161,13 +165,13 @@ export function DraftDecisionCell({
         className="close"
         disabled={shown.state === 'asking'}
         onClick={ask}
-        aria-label={`Draft a decision from the change of ${branch}${estimate ? `, ${estimateCost(estimate)}` : ''}`}
+        aria-label={`Suggest a record from the change of ${branch}${estimateCostOf(estimate) === null ? '' : `, ${estimateCostOf(estimate)}`}`}
       >
         {shown.state === 'asking' ? (
           'Asking the assist service…'
         ) : (
           <>
-            Draft a decision from this change
+            Suggest a record from this change
             <EstimateCost estimate={estimate} />
           </>
         )}
@@ -207,8 +211,8 @@ function Outcome({ value }: { value: DraftDecisionOutcome }) {
           })}
         </code>{' '}
         {result.title} is proposed in the local draft{' '}
-        <code>{result.draft}</code>. Review it on the Draft page, then publish
-        it: its pull request goes into the branch.
+        <code>{result.draft}</code>. Review it on the Draft changes page, then
+        publish it: its pull request goes into the branch.
       </p>
       <p className="signal-target muted">{written}</p>
       {points.length > 0 && (
