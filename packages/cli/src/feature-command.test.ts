@@ -132,4 +132,32 @@ describe('buildFeatureCorrection', () => {
       'the entry trash of docs/adr/features.yml already reads so'
     )
   })
+
+  it('refuses an entry that reads so in another form, and keeps the form of the keys it does not change', async () => {
+    const flow =
+      '# Ours\ntrash:\n  label: Trash\n  main: 1\n  paths: [src/trash/]\n'
+    const readFlow = (file: string) =>
+      file === GLOSSARY ? Promise.resolve(flow) : read(file)
+    const same: FeatureCorrection = {
+      feature: 'trash',
+      label: 'Trash',
+      description: '',
+      paths: ['src/trash/'],
+      main: 1,
+    }
+    await expect(
+      buildFeatureCorrection(fixture.path, report, same, readFlow)
+    ).rejects.toThrow(
+      'the entry trash of docs/adr/features.yml already reads so'
+    )
+    const renamed = await buildFeatureCorrection(
+      fixture.path,
+      report,
+      { ...same, label: 'Trash bin' },
+      readFlow
+    )
+    expect(renamed.files.get(GLOSSARY)).toBe(
+      '# Ours\ntrash:\n  label: Trash bin\n  main: 1\n  paths: [src/trash/]\n'
+    )
+  })
 })

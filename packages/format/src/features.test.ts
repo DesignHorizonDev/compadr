@@ -53,6 +53,32 @@ describe('writeFeatureGlossary', () => {
     ])
   })
 
+  it('gives back the text as it was when the entry already reads so', () => {
+    const flow = 'billing:\n  label: Billing\n  paths: [src/billing/]\n'
+    expect(
+      writeFeatureGlossary(flow, [
+        {
+          id: 'billing',
+          label: 'Billing',
+          main: null,
+          paths: ['src/billing/'],
+        },
+      ])
+    ).toBe(flow)
+    expect(
+      writeFeatureGlossary(flow, [
+        {
+          id: 'billing',
+          label: 'Billing',
+          main: null,
+          paths: ['src/billing/', 'src/invoices/'],
+        },
+      ])
+    ).toBe(
+      'billing:\n  label: Billing\n  paths:\n    - src/billing/\n    - src/invoices/\n'
+    )
+  })
+
   it('keeps the other features and the comments', () => {
     const text = writeFeatureGlossary(
       ['# Ours', 'billing:', '  label: Billing # kept', '  main: 3', ''].join(

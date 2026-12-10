@@ -4,7 +4,7 @@
 // in the ADR folder, gives each feature its label and its main decision. An
 // entry can also describe the feature, name the paths of its code, and list
 // its decisions without a change to their records.
-import { isMap } from 'yaml'
+import { isMap, isNode, type Document } from 'yaml'
 import { z } from 'zod'
 import { parseYaml, parseYamlDocument } from './yaml.ts'
 import {
@@ -268,6 +268,25 @@ function mainOf(feature: FeatureEntry): number | string | null {
  * given replace those of the entry, and an empty one removes them; the
  * other keys of the entry stay.
  */
+/**
+ * Sets a key of the glossary, or removes it for null, only when its value
+ * differs: a key that keeps its value keeps its node, and so its form, such
+ * as a list written on one line.
+ */
+function put(document: Document, path: string[], value: unknown): boolean {
+  const current: unknown = document.getIn(path, true)
+  const read: unknown = isNode(current) ? current.toJSON() : current
+  if (JSON.stringify(read ?? null) === JSON.stringify(value)) return false
+  if (value === null) document.deleteIn(path)
+  else {
+    document.setIn(
+      path,
+      Array.isArray(value) ? document.createNode(value) : value
+    )
+  }
+  return true
+}
+
 export function writeFeatureGlossary(
   existing: string | null,
   features: readonly FeatureEntry[]
@@ -281,6 +300,7 @@ export function writeFeatureGlossary(
   if (document.contents !== null && !isMap(document.contents)) {
     throw new FeatureGlossaryError(`${FEATURE_GLOSSARY} is not a map`)
   }
+  let changed = false
   for (const feature of features) {
     if (!FEATURE_ID.test(feature.id)) {
       throw new FeatureGlossaryError(
@@ -290,6 +310,7 @@ export function writeFeatureGlossary(
     if (!isMap(document.get(feature.id, true))) {
       // An entry without a body, or with a value that is not a map, is
       // replaced: the glossary reads no feature data in it.
+      changed = true
       document.set(
         feature.id,
         document.createNode(
@@ -299,10 +320,8 @@ export function writeFeatureGlossary(
         )
       )
     } else {
-      document.setIn([feature.id, 'label'], feature.label)
-      const main = mainOf(feature)
-      if (main === null) document.deleteIn([feature.id, 'main'])
-      else document.setIn([feature.id, 'main'], main)
+      changed = put(document, [feature.id, 'label'], feature.label) || changed
+      changed = put(document, [feature.id, 'main'], mainOf(feature)) || changed
     }
     const { description, paths } = feature
     // The glossary reads no other path: writing one would lose it silently.
@@ -312,13 +331,22 @@ export function writeFeatureGlossary(
         `${outside}: not a path of the repository (absolute, or with ..)`
       )
     }
-    if (description === '') document.deleteIn([feature.id, 'description'])
-    else if (description !== undefined)
-      document.setIn([feature.id, 'description'], description)
-    if (paths?.length === 0) document.deleteIn([feature.id, 'paths'])
-    else if (paths !== undefined)
-      document.setIn([feature.id, 'paths'], document.createNode(paths))
+    if (description !== undefined) {
+      changed =
+        put(document, [feature.id, 'description'], description || null) ||
+        changed
+    }
+    if (paths !== undefined) {
+      changed =
+        put(
+          document,
+          [feature.id, 'paths'],
+          paths.length === 0 ? null : paths
+        ) || changed
+    }
   }
+  // An entry that already reads so keeps the text as it was written.
+  if (existing !== null && !changed) return existing
   const yaml = document.toString({
     lineWidth: 0,
     flowCollectionPadding: false,
