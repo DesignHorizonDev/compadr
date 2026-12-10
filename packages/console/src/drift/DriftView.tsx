@@ -36,6 +36,10 @@ const PAGE_SIZE = 50
 
 const numbers = new Intl.NumberFormat('en-US')
 
+/** "1 decision", "1,200 decisions": a scope can leave a single one. */
+const counted = (value: number, noun: string) =>
+  `${numbers.format(value)} ${noun}${value === 1 ? '' : 's'}`
+
 export function LevelBadge({ level }: { level: DriftLevel }) {
   return (
     <span className={`badge badge-${level}`}>
@@ -49,6 +53,19 @@ export function LevelBadge({ level }: { level: DriftLevel }) {
 export interface DriftScope {
   label: string
   decisions: readonly number[]
+}
+
+/** The report reduced to the decisions of a scope, or the report itself. */
+function scopedReport(report: DriftReport, scope?: DriftScope): DriftReport {
+  if (scope === undefined) return report
+  const kept = (item: { decision: number }) =>
+    scope.decisions.includes(item.decision)
+  return {
+    ...report,
+    decisions: report.decisions.filter(d => scope.decisions.includes(d.number)),
+    references: report.references.filter(kept),
+    citations: report.citations.filter(kept),
+  }
 }
 
 /**
@@ -85,8 +102,11 @@ export function DriftView({
     [index, scope]
   )
   const levels = summarizeLevels(rows)
-  const links = anchoring(report)
-  const citationsInCode = report.citations.filter(c => c.inCode).length
+  // Under a scope, the counts of the page are those of its decisions too.
+  // The findings stay those of the whole commit, which the check reads.
+  const shown = useMemo(() => scopedReport(report, scope), [report, scope])
+  const links = anchoring(shown)
+  const citationsInCode = shown.citations.filter(c => c.inCode).length
   // Only certain drift alerts, so the view opens on it, unless a step of
   // the Overview names another level.
   const [tab, setTab] = useState<Tab>(initialLevel ?? 'broken')
@@ -128,9 +148,9 @@ export function DriftView({
           {report.repository.ref} at commit{' '}
           {shortCommit(report.repository.commit)} · scanned{' '}
           {formatDate(report.generatedAt)} ·{' '}
-          {numbers.format(report.decisions.length)} decisions ·{' '}
-          {numbers.format(links.paths)} path links ·{' '}
-          {numbers.format(citationsInCode)} citations in code
+          {counted(shown.decisions.length, 'decision')} ·{' '}
+          {counted(links.paths, 'path link')} ·{' '}
+          {counted(citationsInCode, 'citation')} in code
         </p>
         {scope !== undefined && (
           <p className="content-note">

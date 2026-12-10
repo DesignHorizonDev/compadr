@@ -208,7 +208,8 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
   )),
   drift: content('report', (c, { report, reportId }) => (
     <DriftView
-      key={`${reportId}:${c.open.feature?.id}`}
+      // A proposal and a declared feature can share an identifier.
+      key={`${reportId}:${c.open.feature?.proposed ? 'proposed/' : ''}${c.open.feature?.id}`}
       report={report}
       scope={driftScope(report, c.open.feature)}
       onShowAll={() => c.go('drift', { feature: undefined })}

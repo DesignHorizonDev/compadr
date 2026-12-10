@@ -88,6 +88,10 @@ describe('DriftView', () => {
     expect(
       screen.getByText(/Signals of the decisions of the feature Trash/)
     ).toBeTruthy()
+    // The counts of the page are those of the decisions of the feature.
+    expect(screen.getByText(/at commit/).textContent).toMatch(
+      / · 1 decision · \d+ path links? · /
+    )
     await user.click(
       screen.getByRole('button', { name: 'Show all the signals' })
     )
