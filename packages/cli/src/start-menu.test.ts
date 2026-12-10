@@ -197,6 +197,9 @@ function inRepository(files: Record<string, string>) {
   const state: { repo?: FixtureRepo; before?: string; status?: string } = {}
   beforeAll(() => {
     state.repo = createFixtureRepo([{ date: '2026-03-02T09:00:00Z', files }])
+    // compadr init reads the author of the record in the git settings.
+    state.repo.git('config', 'user.name', 'Init Author')
+    state.repo.git('config', 'user.email', 'init@example.invalid')
     state.status = state.repo.git('status', '--porcelain', '--ignored')
     state.before = process.cwd()
     process.chdir(state.repo.path)
