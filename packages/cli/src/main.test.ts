@@ -234,7 +234,7 @@ describe('compadr drift', () => {
     expect(report.decisions).toEqual([])
     expect(err).toEqual([
       'compadr drift: no decision record in nope at HEAD',
-      '◇ Compadr read nope (as --adr-dir asks). A record is a Markdown file named NNNN-title.md.',
+      '◇ Compadr read nope (as --adr-dir asks). A record is a Markdown file named by its number (NNNN-title.md) or by its date (YYYYMMDD-title.md).',
       // The records of docs/adr are documents outside the folder "nope".
       `◇ 1 document of the repository looks like it holds decisions. To list it, run: compadr inventory ${fixture.path} --adr-dir nope`,
       '◇ If the records are in another folder, set decisions.dir in compadr.yml at the root of the repository, or pass --adr-dir.',

@@ -397,7 +397,16 @@ export function checkChange(report: DriftReport, files: ChangedFile[]) {
     }
   }
 
-  // A record added by the change can be cited by the same change.
+  // A record named by its date is cited by its name.
+  const datedNames = new Map(
+    [...byNumber.values()].flatMap(decision =>
+      decision.name === undefined ? [] : [[decision.name, decision.number]]
+    )
+  )
+  // A numbered record added by the change can be cited by the same change.
+  // A record named by its date needs no such list: the engine reads only the
+  // names of the records it knows, so a name that the report does not hold,
+  // added by the change or not, gives no signal.
   const added = new Set(
     files
       .filter(file => file.status !== 'deleted' && file.path.startsWith(adrDir))
@@ -407,7 +416,7 @@ export function checkChange(report: DriftReport, files: ChangedFile[]) {
   for (const file of files) {
     if (file.path.startsWith(adrDir) || !isCode(file.path)) continue
     for (const { line, text } of file.added) {
-      for (const number of new Set(citedDecisions(text))) {
+      for (const number of new Set(citedDecisions(text, datedNames))) {
         const decision = byNumber.get(number)
         if (decision === undefined && !added.has(number)) {
           signals.push({

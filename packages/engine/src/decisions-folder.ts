@@ -7,8 +7,10 @@ import {
   FEATURE_GLOSSARY,
   IGNORED_FILES_LISTED,
   normalizeRepositoryPath,
+  isRecordFileName,
   parseAdrFileName,
   parseCompadrConfig,
+  parseDatedFileName,
   type CompadrConfig,
   type DecisionsFolder,
   type DecisionsDirSource,
@@ -57,9 +59,66 @@ export interface ResolvedDecisionsFolder {
   notes: string[]
 }
 
-/** Whether a path names a record: `NNNN-title.md`. */
+/**
+ * Whether a path names a record: numbered (`NNNN-title.md`) or named by its
+ * date (`YYYYMMDD-title.md`).
+ */
 export function isRecordPath(path: string): boolean {
-  return parseAdrFileName(path.slice(path.lastIndexOf('/') + 1)) !== null
+  return isRecordFileName(path.slice(path.lastIndexOf('/') + 1))
+}
+
+/** The numbers that the records named by their date receive. */
+export interface DatedRecordNumbers {
+  /** The number of each dated record, by path. */
+  byFile: Map<string, number>
+  /** The number of each dated record, by name (the file name without `.md`). */
+  byName: Map<string, number>
+}
+
+const MAX_DECISION_NUMBER = 9999
+
+/**
+ * Numbers the records named by their date: each one receives its rank in the
+ * order of the dates, then of the names, after the highest number of the
+ * numbered records. A record added later with an older date moves the ranks
+ * of the records after it. When two files carry the same name, the first one
+ * in path order is numbered.
+ */
+export function numberDatedRecords(
+  files: readonly string[]
+): DatedRecordNumbers {
+  const byFile = new Map<string, number>()
+  const byName = new Map<string, number>()
+  let highest = 0
+  const dated: { file: string; date: string; slug: string; name: string }[] = []
+  for (const file of files) {
+    const fileName = file.slice(file.lastIndexOf('/') + 1)
+    const numbered = parseAdrFileName(fileName)
+    if (numbered !== null) {
+      highest = Math.max(highest, numbered.number)
+      continue
+    }
+    const name = parseDatedFileName(fileName)
+    if (name !== null) dated.push({ file, ...name })
+  }
+  dated.sort(
+    (a, b) =>
+      compare(a.date, b.date) ||
+      compare(a.slug, b.slug) ||
+      compare(a.file, b.file)
+  )
+  let next = highest + 1
+  for (const record of dated) {
+    if (byName.has(record.name) || next > MAX_DECISION_NUMBER) continue
+    byFile.set(record.file, next)
+    byName.set(record.name, next)
+    next++
+  }
+  return { byFile, byName }
+}
+
+function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
 }
 
 function holdsRecord(files: ReadonlySet<string>, dir: string): boolean {

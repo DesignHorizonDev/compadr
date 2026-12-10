@@ -23,7 +23,7 @@ import {
 } from '@compadr/format'
 import { checkChange, parseUnifiedDiff } from './change.ts'
 import { renderMemoryCard } from './generated.ts'
-import { closeDecisions, proposalOfDraft } from './propose.ts'
+import { closeDecisions, nextRecord, proposalOfDraft } from './propose.ts'
 import { citedDecisions, declarationLine, isCode } from './read-corpus.ts'
 import { maskSecrets, maskSecretsInDiff, secretFile } from './secrets.ts'
 
@@ -609,15 +609,19 @@ export async function buildAcceptRequest(
 export function buildDraftRequest(
   report: DriftReport,
   diff: string,
-  budget: AssistBudget = {}
+  budget: AssistBudget = {},
+  today: string = new Date().toISOString().slice(0, 10)
 ): DraftRequest {
-  const highest = Math.max(0, ...report.decisions.map(d => d.number))
+  // The number of the record that the suggestion would add, as
+  // `draftDecision` writes it: in a folder of records named by their date,
+  // the rank of a record of the day.
+  const next = nextRecord(report, 'decision', today)
   return {
     kind: 'draft',
     schemaVersion: ASSIST_SCHEMA_VERSION,
     repository: repositoryOf(report),
     memoryCard: maskSecrets(renderMemoryCard(report)),
-    nextNumber: highest + 1,
+    nextNumber: next.number,
     ...assistDiff(diff, budget.maxDiffChars),
   }
 }

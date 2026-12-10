@@ -2,6 +2,7 @@ import {
   checkedLines,
   decisionRule,
   FEATURE_GLOSSARY,
+  findDatedRecordNames,
   parseAdr,
   parseAdrIndex,
   parseFeatureGlossary,
@@ -18,6 +19,7 @@ import {
 import {
   ignoredFiles,
   isRecordPath,
+  numberDatedRecords,
   resolveDecisionsFolder,
 } from './decisions-folder.ts'
 import { forEachGitLine, runGit } from './git.ts'
@@ -105,12 +107,35 @@ export function isCode(file: string): boolean {
   return !/\.(?:md|mdx|txt)$/i.test(file)
 }
 
-/** Numbers of the decisions that a line of a file cites, as the engine reads them. */
-export function citedDecisions(line: string): number[] {
-  return [...line.matchAll(ADR_CITATION)]
+/**
+ * Numbers of the decisions that a line of a file cites, as the engine reads
+ * them. `names` gives the numbers of the records named by their date: their
+ * name cites them, and `ADR-n` never does, since their number is a rank that
+ * nobody writes.
+ */
+export function citedDecisions(
+  line: string,
+  names?: ReadonlyMap<string, number>
+): number[] {
+  const numbers = [...line.matchAll(ADR_CITATION)]
     .map(match => Number(match[1] ?? match[2]))
     .filter(number => number > 0)
+  if (names === undefined || names.size === 0) return numbers
+  const ranks = new Set(names.values())
+  const cited = numbers.filter(number => !ranks.has(number))
+  // A link (`[20201016-use-slug](20201016-use-slug.md)`) writes the name twice.
+  for (const name of new Set(findDatedRecordNames(line))) {
+    const number = names.get(name)
+    if (number !== undefined) cited.push(number)
+  }
+  return cited
 }
+
+// A word that starts like the name of a record named by its date, for
+// `git grep -E`: `20200927-avoid`, `2020-09-27-avoid`.
+// A letter outside ASCII is several bytes: any character that is not a space
+// can start the title, and citedDecisions keeps the names of the folder.
+const DATED_NAME_SEARCH = '([0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})-[^[:space:]]'
 
 /** The first two meaningful folders of a file: `server/db`, `web/editor`. */
 export function codeArea(file: string): string {
@@ -151,7 +176,8 @@ async function mapWithLimit<T, R>(
 /** Citations of a decision in the tracked files outside the ADR folder. */
 export async function findCitations(
   repo: Repository,
-  adrDir: string
+  adrDir: string,
+  names: ReadonlyMap<string, number> = new Map()
 ): Promise<AdrCitation[]> {
   const output = await runGit(
     repo.path,
@@ -162,7 +188,9 @@ export async function findCitations(
       '-I',
       '-E',
       '-i',
+      '-e',
       ADR_CITATION_SEARCH,
+      ...(names.size > 0 ? ['-e', DATED_NAME_SEARCH] : []),
       repo.commit,
       '--',
       '.',
@@ -178,7 +206,7 @@ export async function findCitations(
     const [location, line, ...content] = row.split('\0')
     const file = location!.slice(location!.indexOf(':') + 1)
     // "ADR-00NN" in a template reads as 0, which citedDecisions leaves out.
-    for (const number of citedDecisions(content.join('\0'))) {
+    for (const number of citedDecisions(content.join('\0'), names)) {
       citations.push({
         file,
         line: Number(line),
@@ -295,12 +323,16 @@ export async function readCorpus(
   const files = [...repo.files]
     .filter(f => f.startsWith(`${dir}/`) && isRecordPath(f))
     .sort()
+  const dated = numberDatedRecords(files)
 
   const read = await mapWithLimit(files, CONCURRENCY, async file => {
     // git blame splits lines on \n only: a lone \r stays inside its line, so
     // that the lines of the record and of the blame keep the same numbers.
     const markdown = (await repo.read(file)).replace(/\r\n/g, '\n')
-    const document = parseAdr(file, markdown)
+    const document = parseAdr(file, markdown, {
+      number: dated.byFile.get(file),
+      names: dated.byName,
+    })
     if (document === null) return null
     const extracted = extractReferences(markdown, repo.folderNames)
     const [origins, revisedAt, history, addedBy] = await Promise.all([
@@ -328,6 +360,11 @@ export async function readCorpus(
     seen.add(record.document.number)
     return true
   }) as NonNullable<(typeof read)[number]>[]
+  // Path order puts `2024-06-01-…` before `20240110-…`: the records named by
+  // their date follow their rank.
+  if (dated.byFile.size > 0) {
+    records.sort((a, b) => a.document.number - b.document.number)
+  }
 
   const references: CodeReference[] = []
   const citedIn = new Map<string, string>()
@@ -407,7 +444,7 @@ export async function readCorpus(
   )
   const [citations, symbolsInCode, declarations, indexStatuses] =
     await Promise.all([
-      findCitations(repo, dir),
+      findCitations(repo, dir, dated.byName),
       findSymbolsInCode(repo, dir, citedSymbols),
       findDeclarations(repo, dir, citedSymbols),
       repo.files.has(`${dir}/README.md`)
@@ -456,6 +493,7 @@ export async function readCorpus(
       ]
       return {
         number: document.number,
+        ...(document.name === undefined ? {} : { name: document.name }),
         file,
         title: document.title,
         status: document.status,

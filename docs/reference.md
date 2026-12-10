@@ -41,6 +41,8 @@ node packages/cli/dist/cli.js next ../my-repo --json
 | `accept-proposed` | Proposed decisions wait for acceptance, next to accepted ones |
 | `read-coverage` | Fewer than half of the zones of the code are covered |
 
+The Overview of the console shows the most useful step of every repository in a banner, with the only primary button of the page. The other steps are folded under it, and grouped by repository when the console reads several. The card of each repository gives its own next step as a link.
+
 The output of `compadr next` names the repository once, on its first line. Each following line names the command, or the view of `compadr console`, where a person acts on its step. The line of `accept-proposed` lists the numbers of the proposed decisions: the first five, then a count of the others.
 
 `--json` writes the list as the schema [`next-steps.schema.json`](../packages/format/schema/next-steps.schema.json) describes it. Each step has a kind, a target, a method (`automatic` or `ai`), the condition that closes it and the values of its text. A reader ignores a kind that it does not know. The command exits with 0, whatever the steps.
@@ -88,7 +90,24 @@ decisions:
 
 The settings file is `compadr.yml` at the root of the repository, or else `compadr.yml` in the folder of the records. When both exist, the file at the root applies, and the other one is not read. Only the file at the root can set `decisions.dir`.
 
-A record is a file named `NNNN-title.md`. Compadr reads only those files in the folder. The report lists the other files of the folder under `decisionsFolder.ignored`, without reading them: the first 50 by name, and their count. `README.md`, `compadr.yml`, `features.yml`, `INDEX.md` and `MAP.md` are not listed, since Compadr reads or writes them. `decisionsFolder.source` says where the folder comes from (`option`, `config`, `detected` or `default`), and `decisionsFolder.configFile` names the `compadr.yml` that was read.
+A record is a Markdown file named by its number or by its date (see [Names of the records](#names-of-the-records)). Compadr reads only those files in the folder. The report lists the other files of the folder under `decisionsFolder.ignored`, without reading them: the first 50 by name, and their count. `README.md`, `compadr.yml`, `features.yml`, `INDEX.md` and `MAP.md` are not listed, since Compadr reads or writes them. `decisionsFolder.source` says where the folder comes from (`option`, `config`, `detected` or `default`), and `decisionsFolder.configFile` names the `compadr.yml` that was read.
+
+### Names of the records
+
+Compadr reads two conventions of file names.
+
+| Convention | Examples | Number of the decision |
+|---|---|---|
+| Numbered | `0012-use-postgres.md`, `012-use-postgres.md`, `00012-use-postgres.md`, `ADR-0012-use-postgres.md`, `adr_012_use_postgres.md`, `0012_use_postgres.md`, `0012.md` | The number of the file name, from 0 to 9999 |
+| Dated (Log4brains) | `20200924-use-markdown.md`, `2020-09-24-use-markdown.md` | The rank of the record in its folder |
+
+A dated record receives as its number its rank in the order of the dates, then of the names, from 1. In a folder that also holds numbered records, the dated records take the ranks after the highest number. The report gives the name of a dated record (its file name without `.md`) in the optional field `name` of its decision. A numbered record has no `name`.
+
+The code and the other records cite a dated record by its name, as Log4brains writes it: `// @adr 20200927-avoid-default-exports`, or a link to its file in a `Superseded by` or `Amends` line. `ADR-0005` does not cite a dated record, since nobody writes its rank.
+
+The rank of a dated record can change. A record added later with an older date, or a second record of the same day whose name comes first, moves the ranks of the records after it. A numbered record added to a folder that holds dated records moves the rank of every dated record, since the dated records follow the highest number. The numbers of the report, the addresses of the console (`/decisions/5`) and the decisions that the local draft keeps by number then name other records.
+
+In a folder that holds dated records, `compadr propose`, the MCP tool `propose_decision` and the draft of the assist service name the next record by the date of the day (`20261210-title.md`, or `2026-12-10-title.md` when the latest dated record writes the date so). That record comes last, and the other ranks stay the same. Its title carries no number, and it links the records that it amends or supersedes by their file.
 
 ## Inventory of the documents
 
