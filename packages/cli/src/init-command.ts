@@ -226,7 +226,7 @@ export function buildInitCorrection(
   if (start !== undefined) {
     return startedCorrection(repository, report, request, start)
   }
-  const file = `${dir}/${INIT_FILES[request.kind]}`
+  const file = firstRecordFile(dir, request.kind)
   const zone = templateZone(report)
   return {
     repository,
@@ -253,6 +253,24 @@ export function buildInitCorrection(
   }
 }
 
+/**
+ * The path of the first record in the folder of the records. Every first
+ * record takes its file name here.
+ */
+export function firstRecordFile(
+  dir: string,
+  kind: InitKind,
+  start?: InitStart
+): string {
+  if (start?.kind === 'document') {
+    return `${dir}/0001-${slug(documentTitle(start.path, start.text))}.md`
+  }
+  if (start?.kind === 'number') {
+    return `${dir}/${pad(start.number)}-decision-cited-by-the-code.md`
+  }
+  return `${dir}/${INIT_FILES[kind]}`
+}
+
 /** The first template from a document or from a cited number. */
 function startedCorrection(
   repository: string,
@@ -266,7 +284,7 @@ function startedCorrection(
   let content: string
   let body: string
   if (start.kind === 'document') {
-    file = `${dir}/0001-${slug(documentTitle(start.path, start.text))}.md`
+    file = firstRecordFile(dir, 'template', start)
     content = documentRecord(start.path, start.text, request.today)
     body = `Compadr writes \`${file}\`, a template with the status proposed that copies \`${start.path}\`. A person keeps the parts that state the decision, then accepts it.`
   } else {
@@ -276,7 +294,7 @@ function startedCorrection(
         `the code does not cite ADR-${pad(start.number)} without a record`
       )
     }
-    file = `${dir}/${pad(start.number)}-decision-cited-by-the-code.md`
+    file = firstRecordFile(dir, 'template', start)
     content = numberRecord(start.number, files, request.today)
     body = `Compadr writes \`${file}\`, a template with the status proposed for ADR-${pad(start.number)}, which the code cites without a record. A person fills in its sections, then accepts the decision.`
   }

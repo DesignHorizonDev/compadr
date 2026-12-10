@@ -21,6 +21,7 @@ export {
 } from './checked-command.ts'
 export {
   buildInitCorrection,
+  firstRecordFile,
   INIT_FILES,
   InitCommandError,
   templateZone,
