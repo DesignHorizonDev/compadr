@@ -362,6 +362,26 @@ describe('OverviewView drift by decision', () => {
     expect(lines()).toEqual(['▸ ADR-0003 Mail'])
   })
 
+  it('labels a dated record with the label that the queue gives', async () => {
+    const { user, onOpenDecision } = renderView(
+      fakePortal({
+        overview: () => Promise.resolve(OVERVIEW),
+        queue: () =>
+          Promise.resolve({
+            rows: [
+              row({ decision: 3, decisionLabel: '2020-10-16 use-log4brains' }),
+            ],
+          }),
+      })
+    )
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Open the decision 2020-10-16 use-log4brains',
+      })
+    )
+    expect(onOpenDecision).toHaveBeenCalledWith('api', 3)
+  })
+
   it('opens the decision of a line', async () => {
     const { user, onOpenDecision } = renderDrift()
     await user.click(

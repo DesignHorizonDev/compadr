@@ -18,6 +18,7 @@ interface DecisionDrift {
   reportId: string
   repository: string
   decision: number
+  label: string
   title: string | null
   signals: QueueRow[]
   /** The most severe level among the signals. */
@@ -25,6 +26,10 @@ interface DecisionDrift {
   /** The oldest date of citation, or null when no signal has one. */
   oldest: string | null
 }
+
+/** The label that the server gives, or the label of the number. */
+const labelOf = (row: QueueRow) =>
+  row.decisionLabel ?? decisionLabel(row.decision)
 
 const rank = (level: DriftLevel) => DRIFT_LEVELS.indexOf(level)
 
@@ -40,6 +45,7 @@ function byDecision(rows: readonly QueueRow[]): DecisionDrift[] {
         reportId: row.reportId,
         repository: row.repository,
         decision: row.decision,
+        label: labelOf(row),
         title: row.decisionTitle,
         signals: [],
         worst: row.level,
@@ -103,12 +109,7 @@ export function DriftByDecision({
           row =>
             (level === 'all' || row.level === level) &&
             (text === '' ||
-              [
-                decisionLabel(row.decision),
-                row.decisionTitle ?? '',
-                row.target,
-                row.title,
-              ]
+              [labelOf(row), row.decisionTitle ?? '', row.target, row.title]
                 .join(' ')
                 .toLowerCase()
                 .includes(text))
@@ -207,8 +208,7 @@ export function DriftByDecision({
                           onClick={() => toggle(group.key)}
                         >
                           <span aria-hidden="true">{expanded ? '▾' : '▸'}</span>{' '}
-                          <code>{decisionLabel(group.decision)}</code>{' '}
-                          {group.title ?? ''}
+                          <code>{group.label}</code> {group.title ?? ''}
                         </button>
                       </td>
                       <td className="muted">{group.repository}</td>
@@ -220,7 +220,7 @@ export function DriftByDecision({
                         <button
                           type="button"
                           className="link-button"
-                          aria-label={`Open the decision ${decisionLabel(group.decision)}`}
+                          aria-label={`Open the decision ${group.label}`}
                           onClick={() =>
                             onOpenDecision(group.reportId, group.decision)
                           }
