@@ -348,12 +348,43 @@ describe('reports', () => {
   it('fills the selectors from the list of reports', async () => {
     const { container } = renderApp()
     await screen.findByText(/main at commit 4f1c2a9e/)
-    expect(options('Repository')).toEqual(['billing-api', 'billing-web'])
+    expect(options('Repository')).toEqual([
+      'All repositories',
+      'billing-api',
+      'billing-web',
+    ])
     expect(options('Git reference')).toEqual([
       'main · 4f1c2a9e',
       'develop · 9a8b7c6d',
     ])
     expect(note(container)).toMatch(/^main at commit 4f1c2a9e · scanned /)
+  })
+
+  it('names no repository on the Overview of several repositories', async () => {
+    const { user } = renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    await user.click(screen.getByRole('button', { name: 'Overview' }))
+    expect(select('Repository').value).toBe('')
+    expect(select('Repository').selectedOptions[0]?.textContent).toBe(
+      'All repositories'
+    )
+    // The breadcrumb names the page only, and no reference is offered.
+    expect(document.querySelector('.breadcrumb')?.textContent).toBe('Overview')
+    expect(screen.queryByRole('combobox', { name: 'Git reference' })).toBeNull()
+    // A repository chosen there opens its Drift view.
+    await user.selectOptions(select('Repository'), 'billing-web')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Drift' })
+    ).toBeTruthy()
+    expect(select('Repository').value).toBe('billing-web')
+    expect(document.querySelector('.breadcrumb')?.textContent).toBe(
+      'billing-web/Drift'
+    )
+    // "All repositories" opens the Overview again.
+    await user.selectOptions(select('Repository'), '')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    ).toBeTruthy()
   })
 
   it('states the report on the views that are not ready yet', async () => {

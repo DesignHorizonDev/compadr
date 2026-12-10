@@ -156,9 +156,15 @@ body {
 .breadcrumb {
   display: flex;
   gap: 8px;
+  min-width: 0;
   margin: 0;
   font-size: 13.5px;
   color: var(--compadr-text-muted);
+}
+
+.breadcrumb-repository {
+  display: flex;
+  gap: 8px;
 }
 
 .breadcrumb-link {
@@ -840,9 +846,26 @@ body {
     padding: 0 16px;
   }
 
+  /* The breadcrumb keeps the page and the level above it, on one line. The
+     repository stays in the list of the sidebar. */
+  .breadcrumb {
+    flex: 1;
+    white-space: nowrap;
+  }
+
+  .breadcrumb-repository {
+    display: none;
+  }
+
+  .breadcrumb-current {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .ref-select {
+    flex: none;
     min-width: 0;
-    max-width: 50%;
+    max-width: 55%;
   }
 
   .content {

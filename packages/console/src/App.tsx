@@ -347,6 +347,10 @@ export function App({
     ? repositoryName
     : repositories[0]
   const refs = reports.filter(report => report.repository.name === repository)
+  // The Overview covers every repository: with more than one, the header
+  // names none of them and offers no reference.
+  const everyRepository =
+    view === 'overview' && unknown === undefined && repositories.length > 1
   const selectedId = (refs.find(report => report.id === reportId) ?? refs[0])
     ?.id
 
@@ -459,6 +463,20 @@ export function App({
     setOpenFile(undefined)
   }
 
+  /**
+   * Follows the choice of the repository list. "All repositories" opens the
+   * Overview. A repository chosen on the Overview of several repositories
+   * opens its Drift view, as its card does.
+   */
+  function chooseRepository(name: string) {
+    if (name === '') {
+      selectView('overview')
+      return
+    }
+    selectRepository(name)
+    if (everyRepository) selectView('drift')
+  }
+
   /** Shows the report of a repository, by its identifier. */
   function openReport(id: string) {
     const name = reports.find(r => r.id === id)?.repository.name
@@ -560,10 +578,13 @@ export function App({
               <select
                 id={repositoryLabel}
                 className="select repository-select"
-                value={repository ?? ''}
+                value={everyRepository ? '' : (repository ?? '')}
                 disabled={repositories.length === 0}
-                onChange={event => selectRepository(event.target.value)}
+                onChange={event => chooseRepository(event.target.value)}
               >
+                {repositories.length > 1 && (
+                  <option value="">All repositories</option>
+                )}
                 {repositories.map(name => (
                   <option key={name} value={name}>
                     {name}
@@ -646,11 +667,11 @@ export function App({
           <div className="main">
             <header className="topbar">
               <p className="breadcrumb">
-                {repository && (
-                  <>
+                {repository && !everyRepository && (
+                  <span className="breadcrumb-repository">
                     <span>{repository}</span>
                     <span aria-hidden="true">/</span>
-                  </>
+                  </span>
                 )}
                 {decisionOpen ? (
                   <>
@@ -672,10 +693,15 @@ export function App({
                   </span>
                 )}
               </p>
-              <label className="visually-hidden" htmlFor={refLabel}>
+              <label
+                className="visually-hidden"
+                htmlFor={refLabel}
+                hidden={everyRepository}
+              >
                 Git reference
               </label>
               <select
+                hidden={everyRepository}
                 id={refLabel}
                 className="select ref-select"
                 value={selectedId ?? ''}
