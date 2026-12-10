@@ -396,10 +396,14 @@ export const FeatureSchema = z.object({
   id: z.string().regex(FEATURE_ID),
   label: z.string(),
   main: decisionNumber.nullable().describe('Main decision of the feature'),
+  paths: z
+    .array(z.string())
+    .optional()
+    .describe('Paths of the code of the feature, from features.yml'),
   source: z
     .enum(['declared', 'proposed'])
     .describe(
-      'declared: read in compadr.feature and the glossary; proposed: computed from the relations and the cited code files'
+      'declared: read in compadr.feature and the glossary; proposed: computed from the relations and the cited code files, or from the packages and the zones of a repository without a record'
     ),
   decisions: z
     .array(decisionNumber)
@@ -407,6 +411,24 @@ export const FeatureSchema = z.object({
   rules: ValidatedRulesSchema.optional().describe(
     'Rules in force that a person validated, from features.yml'
   ),
+  basis: z
+    .object({
+      kind: z
+        .enum(['package', 'zone'])
+        .describe(
+          'package: a folder with a package manifest; zone: a zone of the code outside the packages'
+        ),
+      path: z.string().describe('Folder of the package or of the zone'),
+      name: z
+        .string()
+        .optional()
+        .describe('Name of the package in its manifest, when it has one'),
+      files: z.int().min(1).describe('Source files of the folder'),
+    })
+    .optional()
+    .describe(
+      'What a feature proposed from the code of a repository without a record groups'
+    ),
   staleRecords: z
     .array(decisionNumber)
     .optional()

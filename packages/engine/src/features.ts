@@ -6,7 +6,17 @@ import {
   type FeatureGlossary,
   type ReplacedRule,
 } from '@compadr/format'
+import {
+  proposeFeaturesFromCode,
+  type CodePackage,
+} from './features-from-code.ts'
 import type { Corpus } from './read-corpus.ts'
+
+/** The tracked files and the packages of a repository. */
+export interface CodeOfRepository {
+  files: Iterable<string>
+  packages: readonly CodePackage[]
+}
 import { changedBy } from './relations.ts'
 
 /** A feature identifier made from a file slug: `0008-Activités.md` → `activites`. */
@@ -304,18 +314,24 @@ export function proposeFeatures(
 
 /**
  * The features of the repository: those it declares, or a proposed grouping
- * when no record and no glossary declares one.
+ * when no record and no glossary declares one. A repository without a record
+ * gets features proposed from its packages and its zones, when the caller
+ * gives its code.
  */
 export function computeFeatures(
   corpus: Corpus,
-  isFile: (path: string) => boolean = () => true
+  isFile: (path: string) => boolean = () => true,
+  code?: CodeOfRepository
 ): Feature[] {
   const declares =
     corpus.glossary.features.length > 0 ||
     corpus.decisions.some(decision => decision.feature !== null)
-  return declares
-    ? declaredFeatures(corpus.decisions, corpus.glossary)
-    : proposeFeatures(corpus.decisions, citedFiles(corpus, isFile))
+  if (declares) return declaredFeatures(corpus.decisions, corpus.glossary)
+  // Without a record, the packages and the zones of the code group it.
+  if (corpus.decisions.length === 0 && code !== undefined) {
+    return proposeFeaturesFromCode(code.files, code.packages)
+  }
+  return proposeFeatures(corpus.decisions, citedFiles(corpus, isFile))
 }
 
 /**

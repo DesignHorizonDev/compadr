@@ -10,9 +10,11 @@ import {
   computeFeatures,
   featureProblems,
   findReplacedRules,
+  type CodeOfRepository,
 } from './features.ts'
+import { packageFolders, packageName } from './features-from-code.ts'
 import { inventoryOf } from './inventory.ts'
-import { readCorpus } from './read-corpus.ts'
+import { readCorpus, type Corpus } from './read-corpus.ts'
 import { computeFamilies } from './relations.ts'
 import { Repository, toTimestamp } from './repository.ts'
 import { staleRecords } from './rules.ts'
@@ -39,6 +41,28 @@ export interface DriftReportOptions {
    * packages; a bundled command line passes its own folder.
    */
   locateWasm?: LocateWasm
+}
+
+/**
+ * The files and the packages of a repository without a record, from which
+ * the engine proposes features. A repository with records needs neither.
+ */
+async function codeOfRepository(
+  repo: Repository,
+  corpus: Corpus
+): Promise<CodeOfRepository | undefined> {
+  if (corpus.decisions.length > 0 || corpus.glossary.features.length > 0) {
+    return undefined
+  }
+  const packages = await Promise.all(
+    packageFolders(repo.files).map(async dir => ({
+      dir,
+      name: repo.files.has(`${dir}/package.json`)
+        ? packageName(await repo.read(`${dir}/package.json`))
+        : null,
+    }))
+  )
+  return { files: repo.files, packages }
 }
 
 function lastFolder(path: string): string {
@@ -92,7 +116,11 @@ export async function createDriftReport(
     citations: corpus.citations,
     signals: [...signals, ...anchors],
     families: computeFamilies(corpus.decisions),
-    features: computeFeatures(corpus, path => repo.files.has(path)),
+    features: computeFeatures(
+      corpus,
+      path => repo.files.has(path),
+      await codeOfRepository(repo, corpus)
+    ),
     featureProblems: featureProblems(corpus),
     replacedRules: findReplacedRules(corpus),
     rulePolicy: corpus.config.rulePolicy,
