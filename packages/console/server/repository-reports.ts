@@ -161,6 +161,7 @@ export interface RepositoryReports extends ReportFolder {
   inventory(id: string): Promise<Inventory | undefined>
   /** Set by the server when it can ask the assist service. */
   plain?: ConsoleReports['plain']
+  hints?: ConsoleReports['hints']
   /** Set by the server when it can ask the assist service and keeps drafts. */
   draftDecision?: ConsoleReports['draftDecision']
 }

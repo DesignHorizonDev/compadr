@@ -1,6 +1,7 @@
 // The page of one decision. The header gives its status and dates, the
 // banner its next action, and four tabs its text, its code links, the files
 // that cite it and its history.
+import { PortalHint } from '../hints.tsx'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type {
   Attribution,
@@ -795,6 +796,13 @@ export function DecisionPageView({
                     />
                   )}
               </Card>
+            )}
+            {plainOf === undefined && (
+              <PortalHint>
+                Reading a record in plain language needs an assist service: one
+                that you name with COMPADR_ASSIST_URL, or the credits of a
+                hosted portal.
+              </PortalHint>
             )}
           </aside>
         </div>

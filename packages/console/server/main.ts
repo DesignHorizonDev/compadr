@@ -314,6 +314,10 @@ export async function runConsole(
         consolidationInFolder(findingsDir, id, decision)
     }
     const env = options.env ?? process.env
+    // The same rule as the command line: a value other than empty, 0 or
+    // false hides the mentions of the hosted portal.
+    const noHints = (env.COMPADR_NO_HINTS ?? '').trim().toLowerCase()
+    if (!['', '0', 'false'].includes(noHints)) reports.hints = false
     const assistUrl = env.COMPADR_ASSIST_URL ?? ''
     const assistToken = env.COMPADR_ASSIST_TOKEN ?? ''
     if (assistUrl !== '' && assistToken === '') {

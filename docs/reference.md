@@ -213,6 +213,7 @@ The server writes only in its clone of the drafts, never in the repositories, an
 | `commands` | The kinds of commands of the command line that the pages show: `draft`, `anchor`, `mark-checked`, `assist`, `pull-request`, `drift` |
 | `maxCost` | The highest cost of a call of each kind of assist request, when the server gives one; empty otherwise |
 | `optionalViews` | Optional. The optional views that the server serves, such as `documents`. Without the field, the server serves every view |
+| `hints` | Optional. `false` when `COMPADR_NO_HINTS` hides the mentions of the hosted portal. Without the field, a local console shows them |
 
 `compadr-console` answers `mode: "local"` and `role: null`. Its `actions` hold the `draft:*` corrections, `draft:init` included, when it keeps drafts (never `draft:publish`: the draft is published by a command), `assist:plain` and `assist:draft` when it asks the assist service. Its `commands` hold every kind, and `maxCost` is empty. A page hides a command whose kind is absent, with the text that introduces it. A server without the route keeps every command. A page that `optionalViews` does not name stays out of the sidebar, its address shows "Page not found", and the Overview leaves out the step that opens it. `compadr-console` does not send the field.
 
@@ -227,6 +228,10 @@ COMPADR_REPORTS_DIR=/tmp/reports yarn workspace @compadr/console dev
 `GET /api/reports/<id>/decision-search?q=<text>` gives the numbers of the decisions whose whole file holds `<text>`, as git holds it at the commit of report `<id>`: `{ "decisions": [<n>, …] }`. The search takes the text literally and ignores case. The text has 1 to 200 characters, or the route answers 400. `compadr console` serves the route for the report of a repository and for the report of a branch, and answers 404 for a draft or an unknown report. The search in the Decisions view uses it besides its own search on numbers, titles and features. Without the route, the view keeps its own search.
 
 When `compadr console` starts on a terminal, it prints one line on the standard error about the hosted portal: `Share these decisions with your team in a hosted portal: npx compadr portal`. No other command prints it. The line does not appear when the `CI` variable is set to a value other than empty, `0` or `false`, when the standard output or error is not a terminal, with `--json` or `--format json`, or with `--help` and `--version`. `COMPADR_NO_HINTS=1` turns it off.
+
+A local console shows two mentions of the hosted portal, each in one sentence with a link to the page "Local and hosted". Reviews shows the first one when no branch proposes a decision: on a hosted portal, the GitHub App reads each push, and the page also lists the decisions that the pull requests of the team propose. The page of a decision shows the second one when the console asks no assist service: reading a record in plain language needs a service named with `COMPADR_ASSIST_URL`, or the credits of a hosted portal. A mention sends no request. A console of a portal shows neither.
+
+`COMPADR_NO_HINTS=1` also hides these mentions: the server of the console reads the variable and answers `hints: false` in its capabilities. The value follows the rule of `CI`: any value other than empty, `0` or `false` hides them. The line "Local console" of the sidebar and the page "Local and hosted" stay, since they name the mode. `compadr portal --about` stays too.
 
 ### Command line connections and CI tokens in the console
 

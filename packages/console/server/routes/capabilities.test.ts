@@ -84,6 +84,13 @@ describe('localCapabilities', () => {
   })
 })
 
+describe('the mentions of the hosted portal', () => {
+  it('says false when COMPADR_NO_HINTS hides them, and nothing otherwise', () => {
+    expect(localCapabilities(reports({ hints: false }), null).hints).toBe(false)
+    expect(localCapabilities(reports(), null)).not.toHaveProperty('hints')
+  })
+})
+
 describe('capabilitiesRoute', () => {
   it('answers GET with the capabilities, without a cache', async () => {
     const { status, headers, body } = await answer('GET', reports())

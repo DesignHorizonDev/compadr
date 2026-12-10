@@ -716,6 +716,40 @@ describe('decisions of a file', () => {
     expect(
       screen.queryByRole('region', { name: 'In plain language' })
     ).toBeNull()
+    // A local console without the service says what the reading needs.
+    expect(
+      screen.getByText(/Reading a record in plain language needs an assist/)
+    ).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Local and hosted' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Local and hosted' })
+    ).toBeTruthy()
+  })
+
+  it('hides the mentions of the hosted portal when the server says so', async () => {
+    const user = userEvent.setup()
+    const read = () =>
+      Promise.resolve({
+        version: 1 as const,
+        mode: 'local' as const,
+        role: null,
+        actions: [],
+        commands: [],
+        maxCost: {},
+        hints: false as const,
+      })
+    render(
+      <App
+        source={memorySource({ cited: makeCitedReport() })}
+        capabilities={{ read }}
+      />
+    )
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    await user.click(screen.getByRole('button', { name: 'Files' }))
+    await user.click(screen.getByRole('button', { name: 'src/a.ts' }))
+    await user.click(screen.getByRole('button', { name: /ADR-0027 Storage/ }))
+    await screen.findByRole('article', { name: 'ADR-0027' })
+    expect(screen.queryByText(/needs an assist service/)).toBeNull()
   })
 
   it('asks the source for the consolidation of a declared feature', async () => {

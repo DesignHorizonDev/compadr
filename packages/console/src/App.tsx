@@ -18,6 +18,7 @@ import {
   ServedViewsContext,
   servedView,
 } from './served-views.ts'
+import { HintsContext } from './hints.tsx'
 import {
   draftingCalling,
   plainCalling,
@@ -123,6 +124,8 @@ export function App({
   // when the server does not answer, every optional view shows.
   const [optionalViews, setOptionalViews] = useState<readonly string[]>()
   const [viewsRead, setViewsRead] = useState(capabilities === undefined)
+  // The mentions of the hosted portal, unless the server hides them.
+  const [hintsHidden, setHintsHidden] = useState(false)
   useEffect(() => {
     let active = true
     capabilities?.read().then(
@@ -133,6 +136,7 @@ export function App({
         setCommands(new Set(read.commands))
         setAcceptedActions(draftActionsOf(read))
         setOptionalViews(read.optionalViews)
+        setHintsHidden(read.hints === false)
       },
       () => {
         if (active) setViewsRead(true)
@@ -826,9 +830,17 @@ export function App({
                 )
               ) : (
                 <ServedViewsContext.Provider value={shownViews}>
-                  {viewContent(view, context) ?? (
-                    <Status list={list} report={report} />
-                  )}
+                  <HintsContext.Provider
+                    value={
+                      hosting === 'local' && viewsRead && !hintsHidden
+                        ? () => selectView('local-and-hosted')
+                        : null
+                    }
+                  >
+                    {viewContent(view, context) ?? (
+                      <Status list={list} report={report} />
+                    )}
+                  </HintsContext.Provider>
                 </ServedViewsContext.Provider>
               )}
             </main>
