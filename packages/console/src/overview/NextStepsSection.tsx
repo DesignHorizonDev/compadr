@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { parseNextSteps, type NextStepList } from '@compadr/format'
 import type { PortalOverview, RepositoryOverview } from '../portal.ts'
-import { Button, Card, StatusPill } from '../ui/index.ts'
+import { ActionBanner, Button, Card, StatusPill } from '../ui/index.ts'
 import {
   FirstRecordButton,
   type FirstRecordAction,
@@ -250,74 +250,194 @@ export function NextStepsSection({
     .sort((a, b) => a.step.rank - b.step.rank)
   const severalRepositories =
     overview.repositories.length + overview.problems.length > 1
-  const firstAction = lines.find(line => line.step.action !== null)
+  const acts = (line: StepLine) =>
+    line.step.action !== null || (line.step.firstRecord && firstRecord)
+  // The most useful step that the page can act on gets the only primary
+  // button of the page. A step that blocks the others stays in sight.
+  const primary = lines.find(acts)
+  const pinned = lines.filter(
+    line =>
+      line !== primary && !acts(line) && (line.alert || line.step.blocking)
+  )
+  const others = lines.filter(
+    line => line !== primary && !pinned.includes(line)
+  )
 
-  return (
-    <Card
+  const item = (line: StepLine, named: boolean) => (
+    <li key={line.key} className="next-step">
+      {line.step.blocking || line.alert ? (
+        // The live region sits inside the item, so that the list keeps only
+        // list items.
+        <div role={line.alert ? 'alert' : 'status'}>
+          <StepBody line={line} named={named} />
+        </div>
+      ) : (
+        <StepBody line={line} named={named} />
+      )}
+      <StepActions
+        line={line}
+        primary={false}
+        firstRecord={firstRecord}
+        severalRepositories={severalRepositories}
+        onAction={onAction}
+      />
+    </li>
+  )
+
+  if (primary === undefined) {
+    return (
+      <Card title="Next steps" flush>
+        <ol className="next-steps-list">
+          {lines.map(line => item(line, severalRepositories))}
+        </ol>
+      </Card>
+    )
+  }
+
+  const banner = (
+    <ActionBanner
+      tone={primary.step.pill.tone}
+      kicker={
+        severalRepositories
+          ? `Next step\u00a0· ${primary.repository}`
+          : 'Next step'
+      }
       title={
         <>
-          Next steps <span className="tab-count">{lines.length}</span>
+          {/* The edge of the banner shows the state of the step: its
+              label gives it to a screen reader. */}
+          <span className="visually-hidden">{primary.step.pill.label}:</span>{' '}
+          {primary.step.text}
         </>
       }
-      description="The most useful action first"
-      flush
+      actions={
+        <StepActions
+          line={primary}
+          primary
+          firstRecord={firstRecord}
+          severalRepositories={severalRepositories}
+          onAction={onAction}
+        />
+      }
     >
-      <ol className="next-steps-list">
-        {lines.map(line => (
-          <li key={line.key} className="next-step">
-            {line.step.blocking || line.alert ? (
-              // The live region sits inside the item, so that the list keeps
-              // only list items.
-              <div role={line.alert ? 'alert' : 'status'}>
-                <StepBody line={line} />
-              </div>
-            ) : (
-              <StepBody line={line} />
-            )}
-            {(line.step.action || (line.step.firstRecord && firstRecord)) && (
-              <div className="next-step-actions">
-                {line.step.method && (
-                  <span className="ui-tag">
-                    {line.step.method === 'ai' ? 'AI' : 'Automatic'}
-                  </span>
-                )}
-                {line.step.firstRecord && firstRecord && (
-                  <FirstRecordButton
-                    reportId={line.reportId}
-                    action={firstRecord}
-                    onWritten={() =>
-                      onAction(line.reportId, {
-                        view: 'draft',
-                        label: 'Open the draft',
-                      })
-                    }
-                  />
-                )}
-                {line.step.action && (
-                  <Button
-                    size="small"
-                    variant={line === firstAction ? 'primary' : 'secondary'}
-                    aria-label={
-                      severalRepositories
-                        ? `${line.step.action.label} of ${line.repository}`
-                        : undefined
-                    }
-                    onClick={() => onAction(line.reportId, line.step.action!)}
-                  >
-                    {line.step.action.label}
-                  </Button>
-                )}
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
-    </Card>
+      {primary.step.context && <p>{primary.step.context}</p>}
+      {primary.step.detail && <p>{primary.step.detail}</p>}
+    </ActionBanner>
+  )
+
+  return (
+    <section className="next-steps" aria-label="Next steps">
+      {/* A blocking step and a failure have no action: they never take the
+          banner, and stay in the list with their live region. */}
+      {banner}
+      {pinned.length > 0 && (
+        <ol className="next-steps-list next-steps-pinned">
+          {pinned.map(line => item(line, severalRepositories))}
+        </ol>
+      )}
+      {others.length > 0 && (
+        <details className="next-steps-more">
+          <summary>
+            {others.length === 1
+              ? '1 other step'
+              : `${others.length} other steps`}
+          </summary>
+          {severalRepositories ? (
+            byRepository(others).map(group => (
+              <section key={group.reportId} className="next-steps-group">
+                <h3>{group.repository}</h3>
+                <ol className="next-steps-list">
+                  {group.lines.map(line => item(line, false))}
+                </ol>
+              </section>
+            ))
+          ) : (
+            <ol className="next-steps-list">
+              {others.map(line => item(line, false))}
+            </ol>
+          )}
+        </details>
+      )}
+    </section>
   )
 }
 
-/** The pill and the sentence of a step, then its repository and context. */
-function StepBody({ line }: { line: StepLine }) {
+/** The lines by repository, in the order of the first line of each. */
+function byRepository(lines: readonly StepLine[]) {
+  const groups: { reportId: string; repository: string; lines: StepLine[] }[] =
+    []
+  for (const line of lines) {
+    let group = groups.find(g => g.reportId === line.reportId)
+    if (group === undefined) {
+      group = {
+        reportId: line.reportId,
+        repository: line.repository,
+        lines: [],
+      }
+      groups.push(group)
+    }
+    group.lines.push(line)
+  }
+  return groups
+}
+
+/** The method of a step and its buttons. */
+function StepActions({
+  line,
+  primary,
+  firstRecord,
+  severalRepositories,
+  onAction,
+}: {
+  line: StepLine
+  /** The step of the banner, whose first button is primary. */
+  primary: boolean
+  firstRecord: FirstRecordAction | undefined
+  severalRepositories: boolean
+  onAction: (reportId: string, action: StepAction) => void
+}) {
+  const writes = line.step.firstRecord && firstRecord
+  if (!line.step.action && !writes) return null
+  return (
+    <div className="next-step-actions">
+      {line.step.method && (
+        <span className="ui-tag">
+          {line.step.method === 'ai' ? 'AI' : 'Automatic'}
+        </span>
+      )}
+      {writes && (
+        <FirstRecordButton
+          reportId={line.reportId}
+          action={firstRecord}
+          variant={primary ? 'primary' : 'secondary'}
+          onWritten={() =>
+            onAction(line.reportId, { view: 'draft', label: 'Open the draft' })
+          }
+        />
+      )}
+      {line.step.action && (
+        <Button
+          size="small"
+          variant={primary && !writes ? 'primary' : 'secondary'}
+          aria-label={
+            severalRepositories
+              ? `${line.step.action.label} of ${line.repository}`
+              : undefined
+          }
+          onClick={() => onAction(line.reportId, line.step.action!)}
+        >
+          {line.step.action.label}
+        </Button>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The pill and the sentence of a step, then its context, after the name of
+ * its repository when the list mixes several.
+ */
+function StepBody({ line, named }: { line: StepLine; named: boolean }) {
   const { step } = line
   return (
     <div className="next-step-text">
@@ -330,10 +450,13 @@ function StepBody({ line }: { line: StepLine }) {
         </StatusPill>{' '}
         {step.text}
       </p>
-      <p className="next-step-context muted">
-        {line.repository}
-        {step.context && `\u00a0· ${step.context}`}
-      </p>
+      {(named || step.context) && (
+        <p className="next-step-context muted">
+          {[named ? line.repository : undefined, step.context]
+            .filter(Boolean)
+            .join('\u00a0· ')}
+        </p>
+      )}
       {step.detail && <p className="muted">{step.detail}</p>}
     </div>
   )

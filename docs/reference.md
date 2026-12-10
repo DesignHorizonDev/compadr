@@ -41,6 +41,8 @@ node packages/cli/dist/cli.js next ../my-repo --json
 | `accept-proposed` | Proposed decisions wait for acceptance, next to accepted ones |
 | `read-coverage` | Fewer than half of the zones of the code are covered |
 
+The Overview of the console shows the most useful step of every repository in a banner, with the only primary button of the page. The other steps are folded under it, and grouped by repository when the console reads several. The card of each repository gives its own next step as a link.
+
 The output of `compadr next` names the repository once, on its first line. Each following line names the command, or the view of `compadr console`, where a person acts on its step. The line of `accept-proposed` lists the numbers of the proposed decisions: the first five, then a count of the others.
 
 `--json` writes the list as the schema [`next-steps.schema.json`](../packages/format/schema/next-steps.schema.json) describes it. Each step has a kind, a target, a method (`automatic` or `ai`), the condition that closes it and the values of its text. A reader ignores a kind that it does not know. The command exits with 0, whatever the steps.
