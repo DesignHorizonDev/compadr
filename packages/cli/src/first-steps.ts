@@ -124,7 +124,8 @@ export function stepLine(
       return `The repository has ${plural(count('proposed'), 'proposed decision')} that wait${count('proposed') === 1 ? 's' : ''} for acceptance${proposed === undefined ? `, from ${decision}` : `: ${proposedList(proposed, count('proposed'))}`}. A person accepts ${count('proposed') === 1 ? 'it' : 'them'} in the Decisions view of compadr console.`
     case NEXT_STEP_KINDS.readCoverage:
       // The verb agrees with the number of covered zones, its subject:
-      // "1 of 34 zones is covered", "3 of 34 zones are covered".
+      // "1 of 34 zones is covered", "3 of 34 zones are covered". A single
+      // zone reads as one whole, covered or not: "0 of 1 zone is covered".
       return `${count('covered')} of ${plural(count('zones'), 'zone')} ${count('covered') === 1 || count('zones') === 1 ? 'is' : 'are'} covered. compadr coverage lists the zones without a decision.`
     case NEXT_STEP_KINDS.addCheckToCi:
       return `Run compadr check in the CI of the repository, so that a pull request fails when it breaks a decision.`

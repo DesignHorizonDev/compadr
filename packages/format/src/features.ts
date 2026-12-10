@@ -263,12 +263,6 @@ function mainOf(feature: FeatureEntry): number | string | null {
 }
 
 /**
- * Writes `features` into the glossary `existing` (or a new one). Other
- * features and the comments of the file are kept. A description or paths
- * given replace those of the entry, and an empty one removes them; the
- * other keys of the entry stay.
- */
-/**
  * Sets a key of the glossary, or removes it for null, only when its value
  * differs: a key that keeps its value keeps its node, and so its form, such
  * as a list written on one line.
@@ -287,6 +281,13 @@ function put(document: Document, path: string[], value: unknown): boolean {
   return true
 }
 
+/**
+ * Writes `features` into the glossary `existing` (or a new one). Other
+ * features and the comments of the file are kept. A description or paths
+ * given replace those of the entry, and an empty one removes them; the
+ * other keys of the entry stay. An entry that already reads so gives
+ * back `existing` as it was written.
+ */
 export function writeFeatureGlossary(
   existing: string | null,
   features: readonly FeatureEntry[]
