@@ -403,6 +403,11 @@ function byRepository(lines: readonly StepLine[]) {
 }
 
 /** The method of a step and its buttons. */
+/** The link to the documents folded into the step of a first record. */
+function seeDocuments(count: number): string {
+  return count === 1 ? 'See the document' : `See the ${count} documents`
+}
+
 function StepActions({
   line,
   primary,
@@ -418,7 +423,10 @@ function StepActions({
   onAction: (reportId: string, action: StepAction) => void
 }) {
   const writes = line.step.firstRecord && firstRecord
-  const documents = line.step.candidates?.documents
+  // Only the step of a first record folds the documents in, and links to them.
+  const documents = line.step.firstRecord
+    ? line.step.candidates?.documents
+    : undefined
   if (!line.step.action && !writes) return null
   return (
     <div className="next-step-actions">
@@ -459,7 +467,7 @@ function StepActions({
           variant="secondary"
           aria-label={
             severalRepositories
-              ? `See the ${documents} documents of ${line.repository}`
+              ? `${seeDocuments(documents)} of ${line.repository}`
               : undefined
           }
           onClick={() =>
@@ -469,9 +477,7 @@ function StepActions({
             })
           }
         >
-          {documents === 1
-            ? 'See the document'
-            : `See the ${documents} documents`}
+          {seeDocuments(documents)}
         </Button>
       )}
     </div>

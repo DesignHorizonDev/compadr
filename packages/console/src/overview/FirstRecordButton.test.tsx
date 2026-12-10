@@ -176,8 +176,8 @@ describe('the button of a first record', () => {
                   method: 'automatic',
                   verification: 'has-decision',
                   data: {
-                    probableDecisions: 2,
-                    drafts: 1,
+                    probableDecisions: 1,
+                    drafts: 0,
                     citations: 4,
                     citingFiles: 2,
                   },
@@ -198,11 +198,48 @@ describe('the button of a first record', () => {
     )
     await user.click(within(card).getByText('1 other step'))
     await user.click(
-      within(card).getByRole('button', { name: 'See the 3 documents of shop' })
+      within(card).getByRole('button', { name: 'See the document of shop' })
     )
     expect(onAction).toHaveBeenCalledWith('shop', {
       view: 'documents',
       label: 'Open Documents',
     })
+  })
+
+  it('links the documents once, with Open Documents, when the page writes no record', () => {
+    const [shop] = OVERVIEW.repositories
+    render(
+      <Section
+        overview={{
+          ...OVERVIEW,
+          repositories: [
+            {
+              ...shop!,
+              steps: [
+                {
+                  kind: 'candidate-documents',
+                  target: { kind: 'repository' },
+                  method: 'automatic',
+                  verification: 'has-decision',
+                  data: {
+                    probableDecisions: 1,
+                    drafts: 0,
+                    citations: 0,
+                    citingFiles: 0,
+                  },
+                },
+                ...(shop!.steps ?? []),
+              ],
+            },
+          ],
+        }}
+        onAction={() => {}}
+      />
+    )
+    const card = screen.getByRole('region', { name: /^Next steps/ })
+    expect(
+      within(card).getByRole('button', { name: 'Open Documents' })
+    ).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: /^See the/ })).toBeNull()
   })
 })
