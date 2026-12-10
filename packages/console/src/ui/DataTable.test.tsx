@@ -202,9 +202,26 @@ describe('DataTable', () => {
         rowId={d => String(d.number)}
       />
     )
-    expect(screen.queryByRole('checkbox', { name: 'Title' })).toBeNull()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Status' }))
+    expect(
+      screen.queryByRole('checkbox', { name: 'Show the column Title' })
+    ).toBeNull()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Show the column Status' })
+    )
     expect(screen.queryByRole('columnheader', { name: /Status/ })).toBeNull()
+  })
+
+  it('offers no menu of the columns for a table of one row', () => {
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS.slice(0, 1)}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+      />
+    )
+    expect(screen.queryByText('Columns')).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
   it('gives the selected rows to its actions, then clears them', () => {

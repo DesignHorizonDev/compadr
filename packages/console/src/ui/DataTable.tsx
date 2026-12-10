@@ -260,7 +260,8 @@ export function DataTable<Row extends RowData>({
             onChange={value => column.setFilterValue(value || undefined)}
           />
         ))}
-        {hideable.length > 0 && (
+        {/* A table of one row shows everything: it needs no menu. */}
+        {hideable.length > 0 && rows.length > 1 && (
           <details className="ui-table-columns">
             <summary>Columns</summary>
             <fieldset>
@@ -269,6 +270,7 @@ export function DataTable<Row extends RowData>({
                 <label key={column.id}>
                   <input
                     type="checkbox"
+                    aria-label={`Show the column ${String(column.columnDef.header)}`}
                     checked={column.getIsVisible()}
                     onChange={event =>
                       column.toggleVisibility(event.target.checked)

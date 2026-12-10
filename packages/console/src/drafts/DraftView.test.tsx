@@ -252,6 +252,7 @@ describe('the drafts of a repository', () => {
         .getAllByRole('cell')
         .map(cell => cell.textContent)
     ).toEqual(['release', '1', 'Bob, Ann', 'Use'])
+    expect(others.getByRole('columnheader', { name: 'Action' })).toBeTruthy()
     await user.click(
       others.getByRole('button', { name: 'Use the draft release' })
     )

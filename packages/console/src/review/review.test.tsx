@@ -536,6 +536,7 @@ describe('ReviewsView', () => {
             reviews: [],
             changes: [
               { ...change('fix-a'), lastCommitAt: '2026-12-01T10:00:00Z' },
+              { ...change('fix-b'), lastCommitAt: '2026-12-02T10:00:00Z' },
             ],
           }),
       }
@@ -555,7 +556,9 @@ describe('ReviewsView', () => {
       const section = table.closest('section')!
       await user.click(within(section).getByText('Columns'))
       await user.click(
-        within(section).getByRole('checkbox', { name: 'Last commit' })
+        within(section).getByRole('checkbox', {
+          name: 'Show the column Last commit',
+        })
       )
       expect(
         within(table).queryByRole('columnheader', { name: 'Last commit' })
