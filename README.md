@@ -12,9 +12,10 @@ Compadr links each architecture decision record (ADR) to the code it governs, re
 - **Drift you can trust.** Compadr dates each reference to the code. Only certain problems fail the check: a cited path that is gone, or a superseded decision that the code still cites.
 - **A check on each pull request.** With `--base`, a pull request fails on what it adds, and not on the history it starts from.
 - **A memory for your agents.** A local MCP server gives an agent the decisions that apply to a file, each with a one-sentence rule.
-- **One page per feature.** The local console groups the decisions by feature and shows the rules in force after a chain of amendments.
+- **One page per feature.** The local console groups the decisions by feature and shows the rules in force after a chain of amendments. A person declares the features that Compadr proposes, or corrects them, in a local draft.
+- **A start without records.** For a repository without a decision record, Compadr lists the documents that look like decisions and the code that cites them, proposes features from the packages and the zones of the code, and writes a first record in a local draft.
 
-Compadr reads adr-tools, MADR and Log4brains records as they are.
+Compadr reads adr-tools, MADR and Log4brains records as they are, including the records named by their date.
 
 ## Install
 
@@ -28,6 +29,15 @@ The command line needs Node 24 and git.
 ## First steps
 
 ```bash
+# Choose where to start, from the folder of the repository
+npx compadr
+
+# Open the local console on this repository
+npx compadr console .
+
+# List the documents that look like decisions
+npx compadr inventory .
+
 # Report what no longer holds
 npx compadr drift . --out /tmp/drift.json
 
@@ -37,6 +47,8 @@ npx compadr check . --base origin/main
 # Give the decisions to Claude Code
 claude mcp add compadr -- npx compadr mcp .
 ```
+
+A command can name any folder inside the repository: Compadr then reads the whole repository.
 
 The [documentation](https://compadr.io/docs/) covers the check in CI, the anchored references, the features, the MCP server and the console. The [reference](docs/reference.md) describes every command and file.
 
@@ -53,6 +65,16 @@ Three exchanges stay outside this rule:
 - The AI option, set with `COMPADR_ASSIST_URL` and `COMPADR_ASSIST_TOKEN`, sends its requests to the service that these variables name, for example a self-hosted portal.
 
 The [reference](docs/reference.md#hosted-portal) describes what each command sends to the portal.
+
+## Local and hosted
+
+| | Local console | Hosted portal |
+|---|---|---|
+| Start | `npx compadr console` | `npx compadr portal` |
+| What it is | The local console runs on your machine and reads the repositories that you name. | The hosted portal is a paid hosted product. It shows the decisions of a team in the browser. |
+| What it does | It computes the drift of each repository when a page asks for it. It lists the decisions, the drift signals, the links to repair, the files and the coverage of the code. It gathers the corrections of the pages in a local draft. It gives the command that publishes the draft as one pull request. It asks an AI service for a suggestion only when `COMPADR_ASSIST_URL` names one. | It shows the repositories of a team on one overview. It shares each draft with the team, which reviews the draft before its pull request. People sign in with GitHub, and each person has a role. Its GitHub App computes a new report at each push. It includes credits for the assist service. Readers open the decisions in the browser, without any install. |
+
+`npx compadr portal --about` prints the same comparison in the terminal, and the console shows it on its page "Local and hosted". The [pricing page](https://compadr.io/pricing/) describes the hosted portal.
 
 ## Packages
 

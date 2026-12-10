@@ -192,7 +192,7 @@ The Reviews view lists those proposed decisions. The review of one shows its fea
 | `--draft` | Name of the local draft that the actions of correction fill | `console` |
 | `--no-draft` | Give the commands of the corrections instead of filling a draft | |
 
-The actions of correction of the pages add their commit to a local draft of each repository, as `--draft` does on the command line (see [Drafts](#drafts)). "Mark as checked" on the selected links of a decision, "Accept the decision" on a proposed decision that the code applies, and the anchor proposed for a link add their commit to the draft. The Draft view lists the commits of the draft and gives the command that publishes it as one pull request, `compadr draft publish`: the console never publishes. The report of the draft joins the list of reports, next to the report of the followed reference, so that the console shows the signals that the draft resolves. The page of a decision reads that report too: when the draft already accepts the decision or checks its links, the page names the draft instead of offering the step again. The drafts stay in the cache folder, even with `--no-cache`.
+The actions of correction of the pages add their commit to a local draft of each repository, as `--draft` does on the command line (see [Drafts](#drafts)). "Mark as checked" on the selected links of a decision, "Accept the decision" on a proposed decision that the code applies, and the anchor proposed for a link add their commit to the draft. The Draft changes view lists the commits of the draft and gives the command that publishes it as one pull request, `compadr draft publish`: the console never publishes. The report of the draft joins the list of reports, next to the report of the followed reference, so that the console shows the signals that the draft resolves. The page of a decision reads that report too: when the draft already accepts the decision or checks its links, the page names the draft instead of offering the step again. The drafts stay in the cache folder, even with `--no-cache`.
 
 `POST /api/drafts/<id>/init` writes the first record of a repository in its draft, with `{ "kind": "template" }` or `{ "kind": "classic" }`. A template can take a `start`. With `{ "document": "<path>" }`, the record copies a text document of the repository (Markdown, AsciiDoc, reStructuredText or plain text, outside the folder of the records) under its Context. A Markdown document gives its first heading of level 1 as the title of the record, and loses its front matter. Its other headings, underlined or not, go two levels down, and its fenced blocks stay as they are. Another document keeps its text as it is, in a fenced block, and the record takes its title from the name of the file. With `{ "number": <n> }`, the record takes a decision number that the code cites without a record, and lists the code files that cite it. The server reads the document at the tip of the draft, writes only in the draft, and asks no service.
 
@@ -200,7 +200,7 @@ The actions of correction of the pages add their commit to a local draft of each
 
 `GET /api/drafts/<id>` gives the state of a draft. Each entry of its `commits` carries `commit`, `subject`, `author` (the name of the author, as git recorded it) and `authorEmail` (the email address of the author, as git recorded it, `%ae`). A person can change name between two commits, while the address stays the same: a server that compares the author of a commit with the person who approves the draft reads `authorEmail`. The `drafts` list keeps the names of the authors in `authors`.
 
-The server writes only in its clone of the drafts, never in the repositories, and nothing leaves the machine. A request that writes (`POST /api/drafts/<id>/checks` or `/anchors`) must carry the JSON type and the origin of the console: a page of another site cannot fill a draft. With `--host` on an address that other machines reach, a request also needs the token of the console: a program on the network without it cannot read the reports or fill the drafts. With `--no-draft`, the routes of the drafts answer 404 and the pages give the commands of the command line, as before.
+The server writes only in its clone of the drafts, never in the repositories, and nothing leaves the machine. A request that writes (every `POST /api/drafts/<id>/…`) must carry the JSON type and the origin of the console: a page of another site cannot fill a draft. With `--host` on an address that other machines reach, a request also needs the token of the console: a program on the network without it cannot read the reports or fill the drafts. With `--no-draft`, the routes of the drafts answer 404 and the pages give the commands of the command line, as before.
 
 `GET /api/capabilities` describes what the person can do on the pages. The answer is not cached (`cache-control: no-store`). It carries:
 
@@ -681,7 +681,14 @@ billing:
 - `main` gives the main decision by its number, or by the name of its record as `decisions` does. A record named by its date is given by its file name.
 - `decisions` lists the decisions of the feature, besides those whose record names the feature. An item is a decision number, or the name of a record: its file name, with or without its folder and `.md`. A record named by its date has no number of its own (its number is its rank in the folder), so the entry names it by its file name, as a citation does.
 
-A decision listed in `decisions` joins the feature, unless the engine leaves it out with a problem. The first two cases also apply to `main`: the feature then has no main decision from the glossary, except for an unknown number, which the report keeps as written. A glossary that gives `main: 3` for a record named by its date gets a problem, and the entry writes the file name of that record instead (`main: 20250301-tax-rules`). The released versions up to 0.6.0 do not read the records named by their date, so no glossary written for them is in this case.
+A decision listed in `decisions` joins the feature, unless the engine leaves it out with a problem:
+
+- the number or the name matches no record of the folder;
+- the number is the rank of a record named by its date;
+- the record names another feature in its `compadr.feature`, which comes first;
+- an earlier entry of the glossary already lists the decision.
+
+The first two cases also apply to `main`: the feature then has no main decision from the glossary, except for an unknown number, which the report keeps as written. A glossary that gives `main: 3` for a record named by its date gets a problem, and the entry writes the file name of that record instead (`main: 20250301-tax-rules`). The released versions up to 0.6.0 do not read the records named by their date, so no glossary written for them is in this case.
 
 For a feature with paths, `pathFiles` gives the files of code that the paths cover (the source files that a proposal from the code counts, listed below):
 
@@ -690,11 +697,6 @@ For a feature with paths, `pathFiles` gives the files of code that the paths cov
 - `uncited` counts the other files. For a declared feature, `uncitedFiles` lists the first 20 of them in path order. A proposed feature has no decision yet, so its uncited files are all the files of its paths, and the report does not list them.
 
 The paths only count files: a path that matches no file, or a file that no decision cites, gives no drift signal.
-
-- the number or the name matches no record of the folder;
-- the number is the rank of a record named by its date;
-- the record names another feature in its `compadr.feature`, which comes first;
-- an earlier entry of the glossary already lists the decision.
 
 The drift report lists the features in its `features` field. When a record or the glossary declares a feature, the report holds the declared features (`source: declared`). Otherwise the engine proposes a first grouping (`source: proposed`):
 
@@ -717,9 +719,11 @@ The proposed features come by number of source files, the largest first. Each on
 - The label is the name of the package, or the path of the folder for a zone and a package without a name. A Go module is labelled by the last part of its path, without its major version: `github.com/acme/pebble/v2` gives `pebble`. `basis` keeps the full name.
 - `paths` covers the source files of the feature and no other, so that a source file belongs to one proposal only. A feature that holds every source file of its folder has `<folder>/**` (`packages/billing/**`). Otherwise `paths` lists the files of the folder itself (`sstable/*`) and the subfolders that hold only its files: a zone with proposed zones below it, the package of the root (`*`), and a package with packages inside it.
 
-The proposal asks no service and changes nothing in the repository. `compadr features` lists these features as comments after the plan, since the plan holds features with a main decision only.
+The proposal asks no service and changes nothing in the repository. `compadr features` lists these features as comments after the plan, since the plan holds features with a main decision only. A person declares them in the console instead, as the paragraphs below describe: the declaration writes the entry of the feature in `features.yml`, with its label and its paths.
 
 The console shows the features in its Feature map view. Each card counts the details of a feature and shows the drift state of each decision. A card opens the page of the feature. The page reads the rules in force in order: the main decision first, then its details in number order. Each decision shows its relations, the rules it replaces, and the subsections of its `Decision` section. It also names the newer decisions of other features that change it, so that a chain of amendments stays complete from its main decision. A rule that a later decision replaces is struck through where the engine found it, followed by the number of that decision. The console renders the Markdown of the records as text: it runs no HTML and opens no link of a record.
+
+Each feature has its own address in the console: `/features/<id>` for a declared feature, and `/features/proposed/<id>` for a proposal. The page of a declared feature shows its decisions, its rules in force, its description, its paths with the number of files of each path, and its facts. A banner names the next step when a code link of its decisions is broken or to review. Its button opens the Drift view on the signals of this feature only (`/drift?feature=<id>`, or `?feature=proposed/<id>` for a proposal). On a console that keeps a draft, "Edit the feature" opens a form that corrects the label, the description, the paths and the main decision of the entry, as one commit in the draft. The page of a proposal from the code explains its grouping and offers "Declare in the draft". Once the draft declares the proposal, the page says so and offers "Open the draft" instead. The repository changes only when a person publishes the draft.
 
 `featureProblems` lists the declarations that the engine left out, with the reason: an invalid identifier, a glossary entry that is not a map, a main decision that the folder does not hold, an item of `paths` or `decisions` that the glossary cannot read, or a decision that an entry lists and that stays out of its feature.
 
