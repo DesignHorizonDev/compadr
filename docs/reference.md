@@ -261,23 +261,26 @@ The section lists each repository with its approvals and where the number comes 
 
 ## Start menu
 
-`compadr` without a command shows a menu for the current folder when the standard input, output and error are a terminal. The menu lists these choices, in this order:
+`compadr` without a command shows a menu for the current folder when the standard input, output and error are a terminal. In a folder without decision records, the menu lists these choices, in this order:
 
 | Choice | Command |
 |---|---|
 | 1. Show the next steps of this folder | `compadr next .` |
 | 2. Open the console on this folder | `compadr console .` |
-| 3. Write the first decision record, or, when the folder holds records, show the zones of the code that the decisions reach | `compadr init .`, or `compadr coverage .` |
-| 4. Run the check of the CI | `compadr check .` |
-| 5. Connect a coding agent to the decisions | `compadr mcp .`, explained without starting the server |
-| 6. Read what the hosted portal adds | `compadr portal --about` |
-| 7. Quit | |
+| 3. List the documents that look like decisions | `compadr inventory .` |
+| 4. Write the first decision record | `compadr init .` |
+| 5. Run the check of the CI | `compadr check .` |
+| 6. Connect a coding agent to the decisions | `compadr mcp .`, explained without starting the server |
+| 7. Read what the hosted portal adds | `compadr portal --about` |
+| 8. Quit | |
+
+When the folder holds decision records, the choice "Show the zones of the code that the decisions reach" (`compadr coverage .`) replaces choices 3 and 4. The other choices keep their order, and Quit becomes choice 7.
 
 Before the choices, the menu prints the first step that `compadr next .` gives, when the current folder is a repository that Compadr reads. A person answers with a number, or with `q` to quit. The menu asks again after an answer that is not a choice, and quits when the input ends.
 
 After a choice, the command line prints the equivalent command after `$ `, then runs it as if a person had typed it. The chosen command keeps its own questions, its own exit code and its own read-only guarantee. The menu adds nothing to it and removes nothing from it.
 
-Choice 5 does not start the MCP server, since a coding agent starts it and writes to its standard input. The menu prints the command to declare in the settings of the agent, with the absolute path of the current folder, and the address of [MCP server for coding agents](#mcp-server-for-coding-agents). It then exits with 0.
+The choice of the coding agent does not start the MCP server, since a coding agent starts it and writes to its standard input. The menu prints the command to declare in the settings of the agent, with the absolute path of the current folder, and the address of [MCP server for coding agents](#mcp-server-for-coding-agents). It then exits with 0.
 
 Without a terminal, or when the `CI` variable is set to a value other than empty, `0` or `false`, `compadr` asks nothing and does not read the repository. It prints the commands of a folder without records as static text, one per line, and exits with 0. `compadr --help` lists every command.
 
