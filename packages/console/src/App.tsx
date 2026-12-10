@@ -814,14 +814,14 @@ export function App({
                 </div>
               ) : waiting ? (
                 <p className="content-note" role="status">
-                  Reading the console…
+                  Loading the console…
                 </p>
               ) : portalView(view) && hosting !== 'portal' ? (
                 hosting === 'local' ? (
                   <LocalAndHostedView portalPage />
                 ) : (
                   <p className="content-note" role="status">
-                    Reading the console…
+                    Loading the console…
                   </p>
                 )
               ) : (

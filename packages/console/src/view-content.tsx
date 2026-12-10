@@ -145,7 +145,7 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
   overview: content('overview', (c, { portal, overview }) => {
     // Until the server says whether it is a portal, the view waits.
     if (portal === undefined) {
-      return <p className="muted">Reading the overview…</p>
+      return <p className="muted">Loading the overview…</p>
     }
     const view = (value: PortalOverview) => (
       <OverviewView

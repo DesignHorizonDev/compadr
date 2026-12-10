@@ -548,7 +548,7 @@ export function DecisionPageView({
       )}
       {stepInDraft === 'loading' && held === undefined && (
         <p className="content-note" role="status">
-          Reading the draft…
+          Loading the draft…
         </p>
       )}
       {next?.kind === 'applies' ? (

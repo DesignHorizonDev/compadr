@@ -93,7 +93,7 @@ export function ReviewsView({
     )
   }
   if (list.state === 'loading') {
-    return <p className="content-note">Looking for proposed decisions…</p>
+    return <p className="content-note">Loading the proposed decisions…</p>
   }
   if (list.state === 'error') {
     return (
@@ -699,7 +699,7 @@ function ReviewPageView({
       <>
         {back}
         <p className="content-note">
-          Reading the decisions of <code>{review.branch}</code>…
+          Loading the decisions of <code>{review.branch}</code>…
         </p>
       </>
     )

@@ -44,7 +44,7 @@ export function LoadOverview({
   }, [portal])
 
   if (overview.state === 'loading') {
-    return <p className="muted">Reading the reports…</p>
+    return <p className="muted">Loading the reports…</p>
   }
   if (overview.state === 'error') {
     return (

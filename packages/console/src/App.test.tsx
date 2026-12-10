@@ -226,7 +226,7 @@ describe('console shell', () => {
         />
       )
       expect(screen.getByRole('status').textContent).toBe(
-        'Reading the console…'
+        'Loading the console…'
       )
       expect(
         screen.queryByText(/This page belongs to the hosted portal\./)
@@ -559,7 +559,7 @@ describe('reports', () => {
         render(
           <App source={memorySource(REPORTS)} capabilities={capabilities} />
         )
-        expect(await screen.findByText('Reading the console…')).toBeTruthy()
+        expect(await screen.findByText('Loading the console…')).toBeTruthy()
         expect(documentsEntry()).toBeNull()
         expect(
           screen.queryByRole('heading', { level: 1, name: 'Page not found' })
@@ -780,7 +780,7 @@ describe('console of a portal', () => {
       overview: () => new Promise(resolve => (answer = resolve)),
     })
     render(<App source={memorySource(REPORTS)} portal={portal} />)
-    expect(await screen.findByText('Reading the overview…')).toBeTruthy()
+    expect(await screen.findByText('Loading the overview…')).toBeTruthy()
     answer(null)
     // The local reports hold no record: the band of the Overview says so.
     expect(
