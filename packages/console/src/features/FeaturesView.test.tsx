@@ -461,9 +461,7 @@ describe('the address of a feature page', () => {
         onFirstRecord={() => {}}
       />
     )
-    expect(
-      screen.getByText('No decision covers this feature yet')
-    ).toBeTruthy()
+    expect(screen.getByText('No decision covers this feature yet')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Rules in force' })).toBeNull()
     expect(
       screen.queryByRole('region', { name: 'Consolidated rules' })
