@@ -3,6 +3,7 @@ import {
   locateQuote,
   type Decision,
   type Feature,
+  type FeatureEntry,
   type FeatureGlossary,
   type FeatureMember,
   type ReplacedRule,
@@ -65,10 +66,14 @@ const MEMBER_PROBLEMS: Record<MemberProblem, string> = {
  * names another feature in `compadr.feature`, and a decision that an earlier
  * entry lists stay out, each with a problem.
  */
-function glossaryMembers(
-  decisions: readonly Decision[],
-  glossary: FeatureGlossary
-): GlossaryMembers {
+/**
+ * Finds the decision that a glossary entry names, by its number or by the
+ * name of its record. The rank of a record named by its date names nothing,
+ * as in a citation: it changes when an older record joins the folder.
+ */
+function memberResolver(
+  decisions: readonly Decision[]
+): (member: FeatureMember) => Decision | MemberProblem {
   const byNumber = new Map(decisions.map(d => [d.number, d]))
   const byName = new Map<string, Decision>()
   for (const decision of decisions) {
@@ -76,21 +81,62 @@ function glossaryMembers(
     byName.set(file.replace(/\.md$/i, ''), decision)
     if (decision.name !== undefined) byName.set(decision.name, decision)
   }
+  return member => {
+    if ('name' in member) return byName.get(member.name) ?? 'unknown-name'
+    const decision = byNumber.get(member.number)
+    if (decision === undefined) return 'unknown-number'
+    return decision.name === undefined ? decision : 'dated-number'
+  }
+}
+
+/** The main decision of a glossary entry, as it names it, if it names one. */
+function mainMember(entry: FeatureEntry): FeatureMember | null {
+  if (entry.mainName !== undefined) return { name: entry.mainName }
+  return entry.main === null ? null : { number: entry.main }
+}
+
+/**
+ * The main decision of each glossary entry. A main decision that names no
+ * decision of the folder stays as a number when the entry gives one, so that
+ * the report keeps what the team wrote, and is null otherwise.
+ */
+function glossaryMains(
+  decisions: readonly Decision[],
+  glossary: FeatureGlossary
+): { mains: Map<string, number | null>; problems: string[] } {
+  const resolve = memberResolver(decisions)
+  const mains = new Map<string, number | null>()
+  const problems: string[] = []
+  for (const entry of glossary.features) {
+    const member = mainMember(entry)
+    if (member === null) continue
+    const found = resolve(member)
+    if (typeof found !== 'string') {
+      mains.set(entry.id, found.number)
+      continue
+    }
+    mains.set(entry.id, found === 'unknown-number' ? entry.main : null)
+    problems.push(
+      `${entry.id}: main decision ${memberText(member)} ${MEMBER_PROBLEMS[found]}`
+    )
+  }
+  return { mains, problems }
+}
+
+function glossaryMembers(
+  decisions: readonly Decision[],
+  glossary: FeatureGlossary
+): GlossaryMembers {
+  const resolve = memberResolver(decisions)
   const added = new Map<string, number[]>()
   const owner = new Map<number, string>()
   const problems: string[] = []
   for (const entry of glossary.features) {
     for (const member of entry.decisions ?? []) {
-      let problem: MemberProblem | null = null
-      let decision: Decision | undefined
-      if ('number' in member) {
-        decision = byNumber.get(member.number)
-        if (decision === undefined) problem = 'unknown-number'
-        else if (decision.name !== undefined) problem = 'dated-number'
-      } else {
-        decision = byName.get(member.name)
-        if (decision === undefined) problem = 'unknown-name'
-      }
+      const found = resolve(member)
+      let problem: MemberProblem | null =
+        typeof found === 'string' ? found : null
+      const decision = typeof found === 'string' ? undefined : found
       if (problem === null && decision !== undefined) {
         if (decision.feature !== null && decision.feature !== entry.id) {
           problem = 'other-feature'
@@ -133,6 +179,7 @@ function declaredFeatures(
     members.set(id, [...own, ...list.filter(n => !own.includes(n))])
   }
   const entries = new Map(glossary.features.map(entry => [entry.id, entry]))
+  const { mains } = glossaryMains(decisions, glossary)
   const ids = [
     ...entries.keys(),
     ...[...members.keys()].filter(id => !entries.has(id)).sort(),
@@ -147,7 +194,9 @@ function declaredFeatures(
       const roots = list.filter(
         n => decisions.find(d => d.number === n)!.parent === null
       )
-      const main = entry?.main ?? (roots.length === 1 ? roots[0]! : null)
+      const main =
+        (mains.has(id) ? mains.get(id)! : null) ??
+        (roots.length === 1 ? roots[0]! : null)
       const all = new Set(list)
       if (main !== null && known.has(main)) all.add(main)
       return {
@@ -418,20 +467,14 @@ export function computeFeatures(
 /**
  * What keeps a declaration out of the features: the problems of the glossary,
  * a decision that an entry lists and that stays out of its feature, a record
- * whose compadr.feature is not an identifier, and a main decision that the
- * folder does not hold.
+ * whose compadr.feature is not an identifier, and a main decision that names
+ * no decision of the folder, by its number or by its name.
  */
 export function featureProblems(corpus: Corpus): string[] {
-  const known = new Set(corpus.decisions.map(decision => decision.number))
   return [
     ...corpus.glossary.problems,
+    ...glossaryMains(corpus.decisions, corpus.glossary).problems,
     ...glossaryMembers(corpus.decisions, corpus.glossary).problems,
-    ...corpus.glossary.features
-      .filter(entry => entry.main !== null && !known.has(entry.main))
-      .map(
-        entry =>
-          `${entry.id}: main decision ${pad(entry.main!)} is not in the folder`
-      ),
     ...corpus.decisions
       .filter(d => d.feature !== null && !FEATURE_ID.test(d.feature))
       .map(

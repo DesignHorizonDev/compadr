@@ -392,3 +392,48 @@ describe('createDriftReport with the decisions of a glossary entry', () => {
     ])
   })
 })
+
+describe('createDriftReport with a main decision named by its record', () => {
+  let fixture: FixtureRepo | undefined
+  afterAll(() => fixture?.remove())
+
+  it('reads the name of a record, and refuses the rank of a dated record', async () => {
+    fixture = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/adr/0001-invoices.md': record('Invoices'),
+          'docs/adr/20250301-tax-rules.md': record('Tax rules'),
+          'docs/adr/20250402-vat.md': record('VAT'),
+          'docs/adr/features.yml': [
+            'tax:',
+            '  main: docs/adr/20250301-tax-rules.md',
+            'vat:',
+            '  main: 3',
+            'gone:',
+            '  main: 20240101-missing',
+            '',
+          ].join('\n'),
+        },
+      },
+    ])
+    const report = await createDriftReport(fixture.path, {
+      generatorVersion: '0.0.0',
+    })
+    expect(
+      report.features?.map(f => ({
+        id: f.id,
+        main: f.main,
+        decisions: f.decisions,
+      }))
+    ).toEqual([
+      { id: 'tax', main: 2, decisions: [2] },
+      { id: 'vat', main: null, decisions: [] },
+      { id: 'gone', main: null, decisions: [] },
+    ])
+    expect(report.featureProblems).toEqual([
+      'vat: main decision 0003 is the rank of a record named by its date: the entry names that record by its file name',
+      'gone: main decision 20240101-missing names no record of the folder',
+    ])
+  })
+})

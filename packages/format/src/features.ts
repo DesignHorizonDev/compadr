@@ -61,8 +61,13 @@ export type FeatureMember = { number: number } | { name: string }
 export interface FeatureEntry {
   id: string
   label: string
-  /** Main decision of the feature. */
+  /** Main decision of the feature, when the entry gives its number. */
   main: number | null
+  /**
+   * Name of the record of the main decision, when the entry gives it by its
+   * file name, as a record named by its date needs.
+   */
+  mainName?: string
   /** What the feature does, in the words of the team. */
   description?: string
   /** Paths of the code of the feature, files or folders, as written. */
@@ -181,10 +186,21 @@ export function parseFeatureGlossary(text: string): FeatureGlossary {
       typeof entry.label === 'string' && entry.label.trim() !== ''
         ? entry.label.trim()
         : id
-    const main = readNumber(entry.main)
-    if (main === null && entry.main !== undefined && entry.main !== null) {
-      problems.push(`${id}: main is not a decision number`)
+    const mainMember =
+      entry.main === undefined || entry.main === null
+        ? null
+        : readMember(entry.main)
+    if (
+      mainMember === null &&
+      entry.main !== undefined &&
+      entry.main !== null
+    ) {
+      problems.push(`${id}: main is not a decision number or a record name`)
     }
+    const main =
+      mainMember !== null && 'number' in mainMember ? mainMember.number : null
+    const mainName =
+      mainMember !== null && 'name' in mainMember ? mainMember.name : undefined
     let rules: ValidatedRules | null = null
     if (entry.rules !== undefined && entry.rules !== null) {
       const parsed = ValidatedRulesSchema.safeParse(entry.rules)
@@ -219,6 +235,7 @@ export function parseFeatureGlossary(text: string): FeatureGlossary {
       id,
       label,
       main,
+      ...(mainName === undefined ? {} : { mainName }),
       ...(description === undefined ? {} : { description }),
       ...(paths === undefined ? {} : { paths }),
       ...(decisions === undefined ? {} : { decisions }),
@@ -233,6 +250,11 @@ const GLOSSARY_HEADER = [
   '# compadr.feature, and a detail decision names the main decision in',
   '# compadr.parent.',
 ].join('\n')
+
+/** The main decision that the glossary writes: its number or its name. */
+function mainOf(feature: FeatureEntry): number | string | null {
+  return feature.mainName ?? feature.main
+}
 
 /**
  * Writes `features` into the glossary `existing` (or a new one). Other
@@ -263,16 +285,17 @@ export function writeFeatureGlossary(
       document.set(
         feature.id,
         document.createNode(
-          feature.main === null
+          mainOf(feature) === null
             ? { label: feature.label }
-            : { label: feature.label, main: feature.main }
+            : { label: feature.label, main: mainOf(feature) }
         )
       )
       continue
     }
     document.setIn([feature.id, 'label'], feature.label)
-    if (feature.main === null) document.deleteIn([feature.id, 'main'])
-    else document.setIn([feature.id, 'main'], feature.main)
+    const main = mainOf(feature)
+    if (main === null) document.deleteIn([feature.id, 'main'])
+    else document.setIn([feature.id, 'main'], main)
   }
   const yaml = document.toString({
     lineWidth: 0,

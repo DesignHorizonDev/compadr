@@ -650,9 +650,10 @@ billing:
 
 - `description` is a text. The report copies it into the feature.
 - `paths` lists files or folders of the repository, relative to its root. A path that starts with `/` or holds `..` is left out.
+- `main` gives the main decision by its number, or by the name of its record as `decisions` does. A record named by its date is given by its file name.
 - `decisions` lists the decisions of the feature, besides those whose record names the feature. An item is a decision number, or the name of a record: its file name, with or without its folder and `.md`. A record named by its date has no number of its own (its number is its rank in the folder), so the entry names it by its file name, as a citation does.
 
-A decision listed in `decisions` joins the feature, unless the engine leaves it out with a problem:
+A decision listed in `decisions` joins the feature, unless the engine leaves it out with a problem. The first two cases also apply to `main`: the feature then has no main decision from the glossary, except for an unknown number, which the report keeps as written.
 
 - the number or the name matches no record of the folder;
 - the number is the rank of a record named by its date;

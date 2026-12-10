@@ -143,7 +143,7 @@ describe('glossary entries that are not maps', () => {
     ])
     expect(glossary.problems).toEqual([
       'refunds: not a map of label and main',
-      'tax: main is not a decision number',
+      'tax: main is not a decision number or a record name',
     ])
   })
 
@@ -288,5 +288,37 @@ describe('the description, the paths and the decisions of an entry', () => {
     ).toBe(
       'billing:\n  label: Invoices\n  decisions: [1, 20250301-tax-rules]\n  main: 1\n'
     )
+  })
+})
+
+describe('a main decision named by its record', () => {
+  it('reads a number as main, and a file name as mainName', () => {
+    const glossary = parseFeatureGlossary(
+      [
+        'billing:',
+        '  main: "0003"',
+        'tax:',
+        '  main: docs/adr/20250301-tax-rules.md',
+        'vat:',
+        '  main: [1]',
+        '',
+      ].join('\n')
+    )
+    expect(glossary.features).toEqual([
+      { id: 'billing', label: 'billing', main: 3 },
+      { id: 'tax', label: 'tax', main: null, mainName: '20250301-tax-rules' },
+      { id: 'vat', label: 'vat', main: null },
+    ])
+    expect(glossary.problems).toEqual([
+      'vat: main is not a decision number or a record name',
+    ])
+  })
+
+  it('writes a main decision named by its record', () => {
+    expect(
+      writeFeatureGlossary('tax:\n  label: Tax\n', [
+        { id: 'tax', label: 'Tax', main: null, mainName: '20250301-tax-rules' },
+      ])
+    ).toBe('tax:\n  label: Tax\n  main: 20250301-tax-rules\n')
   })
 })
