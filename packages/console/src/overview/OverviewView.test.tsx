@@ -221,7 +221,7 @@ describe('OverviewView', () => {
       problems: [],
     })
     const banner = await screen.findByRole('region', {
-      name: /^3 broken signals/,
+      name: /^Broken: 3 broken signals/,
     })
     expect(banner.querySelector('.ui-banner-kicker')?.textContent).toBe(
       'Next step'
@@ -373,10 +373,15 @@ describe('OverviewView next steps', () => {
   it('gives the most useful step a banner, and folds the others by repository', async () => {
     renderView()
     const banner = await screen.findByRole('region', {
-      name: /^3 broken signals/,
+      name: /^Broken: 3 broken signals/,
     })
     expect(banner.querySelector('.ui-banner-kicker')?.textContent).toBe(
       'Next step\u00a0· billing-api'
+    )
+    // The state of the step, which the edge of the banner shows, is part of
+    // its title for a screen reader.
+    expect(within(banner).getByRole('heading', { level: 2 }).textContent).toBe(
+      'Broken: 3 broken signals mark decisions that no longer match the code.'
     )
     // The first action is the only primary button of the steps.
     expect(
@@ -405,7 +410,7 @@ describe('OverviewView next steps', () => {
 
   it('opens the decision or the view that a step names', async () => {
     const { user, onOpenDecision, onOpenRepository } = renderView()
-    await screen.findByRole('region', { name: /^3 broken signals/ })
+    await screen.findByRole('region', { name: /^Broken: 3 broken signals/ })
     await user.click(within(section()).getByText('2 other steps'))
     await user.click(
       within(section()).getByRole('button', {
@@ -424,7 +429,7 @@ describe('OverviewView next steps', () => {
   it('gives the view and its tab to the console when it opens any view', async () => {
     const onOpenStep = vi.fn()
     const { user } = renderView(undefined, undefined, undefined, onOpenStep)
-    await screen.findByRole('region', { name: /^3 broken signals/ })
+    await screen.findByRole('region', { name: /^Broken: 3 broken signals/ })
     await user.click(
       within(section()).getByRole('button', {
         name: 'Open Drift of billing-api',

@@ -294,29 +294,42 @@ export function NextStepsSection({
     )
   }
 
+  const banner = (
+    <ActionBanner
+      tone={primary.step.pill.tone}
+      kicker={
+        severalRepositories
+          ? `Next step\u00a0· ${primary.repository}`
+          : 'Next step'
+      }
+      title={
+        <>
+          {/* The edge of the banner shows the state of the step: its
+              label gives it to a screen reader. */}
+          <span className="visually-hidden">{primary.step.pill.label}:</span>{' '}
+          {primary.step.text}
+        </>
+      }
+      actions={
+        <StepActions
+          line={primary}
+          primary
+          firstRecord={firstRecord}
+          severalRepositories={severalRepositories}
+          onAction={onAction}
+        />
+      }
+    >
+      {primary.step.context && <p>{primary.step.context}</p>}
+      {primary.step.detail && <p>{primary.step.detail}</p>}
+    </ActionBanner>
+  )
+
   return (
     <section className="next-steps" aria-label="Next steps">
-      <ActionBanner
-        tone={primary.step.pill.tone}
-        kicker={
-          severalRepositories
-            ? `Next step\u00a0· ${primary.repository}`
-            : 'Next step'
-        }
-        title={primary.step.text}
-        actions={
-          <StepActions
-            line={primary}
-            primary
-            firstRecord={firstRecord}
-            severalRepositories={severalRepositories}
-            onAction={onAction}
-          />
-        }
-      >
-        {primary.step.context && <p>{primary.step.context}</p>}
-        {primary.step.detail && <p>{primary.step.detail}</p>}
-      </ActionBanner>
+      {/* A blocking step and a failure have no action: they never take the
+          banner, and stay in the list with their live region. */}
+      {banner}
       {pinned.length > 0 && (
         <ol className="next-steps-list next-steps-pinned">
           {pinned.map(line => item(line, severalRepositories))}
