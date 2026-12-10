@@ -115,14 +115,14 @@ describe('withPathFiles', () => {
   })
 
   it('leaves a feature without paths as it is, and bounds the uncited files', () => {
-    const many = Array.from({ length: 150 }, (_, i) => `src/big/f-${i}.ts`)
+    const many = Array.from({ length: 30 }, (_, i) => `src/big/f-${i}.ts`)
     const [none, big] = withPathFiles(
       [feature(undefined, [1]), feature(['src/big'], [])],
       { references: [] },
       many
     )
     expect(none).toEqual(feature(undefined, [1]))
-    expect(big!.pathFiles!.uncited).toBe(150)
+    expect(big!.pathFiles!.uncited).toBe(30)
     expect(big!.pathFiles!.uncitedFiles).toHaveLength(MAX_UNCITED_FILES)
   })
 })
@@ -167,6 +167,21 @@ describe('createDriftReport with the paths of a feature', () => {
       cited: 1,
       uncited: 1,
       uncitedFiles: ['src/trash/purge.ts'],
+    })
+  })
+})
+
+describe('withPathFiles on a proposed feature', () => {
+  it('counts its files, and lists none of them', () => {
+    const [proposal] = withPathFiles(
+      [{ ...feature(['src/trash/**'], []), source: 'proposed' }],
+      { references: [] },
+      ['src/trash/a.ts', 'src/trash/b.ts']
+    )
+    expect(proposal!.pathFiles).toEqual({
+      paths: [{ path: 'src/trash/**', files: 2 }],
+      cited: 0,
+      uncited: 2,
     })
   })
 })

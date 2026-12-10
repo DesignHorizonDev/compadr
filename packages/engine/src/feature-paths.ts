@@ -5,7 +5,7 @@ import type { DriftReport, Feature } from '@compadr/format'
 import { isSourceFile } from './features-from-code.ts'
 
 /** The most uncited files that the report lists for one feature. */
-export const MAX_UNCITED_FILES = 100
+export const MAX_UNCITED_FILES = 20
 
 export type FeaturePathFiles = NonNullable<Feature['pathFiles']>
 
@@ -42,7 +42,8 @@ export function pathMatcher(pattern: string): (file: string) => boolean {
 /**
  * The files of code under the paths of each feature that has paths, and
  * how many of them a decision of the feature cites, itself or by a folder
- * that holds it. A feature without paths stays as it is.
+ * that holds it, and the first uncited files of a declared feature. A
+ * feature without paths stays as it is.
  */
 export function withPathFiles(
   features: readonly Feature[],
@@ -91,6 +92,10 @@ function pathFiles(
     paths,
     cited: covered.size - uncited.length,
     uncited: uncited.length,
-    uncitedFiles: uncited.sort().slice(0, MAX_UNCITED_FILES),
+    // A proposal has no decision yet: its uncited files are all its files,
+    // which the paths already name.
+    ...(feature.source === 'proposed'
+      ? {}
+      : { uncitedFiles: uncited.sort().slice(0, MAX_UNCITED_FILES) }),
   }
 }

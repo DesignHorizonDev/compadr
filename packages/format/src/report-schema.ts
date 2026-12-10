@@ -433,7 +433,10 @@ export const FeatureSchema = z.object({
         ),
       uncitedFiles: z
         .array(z.string())
-        .describe('The first 100 uncited files, in path order'),
+        .optional()
+        .describe(
+          'The first 20 uncited files of a declared feature, in path order. A proposed feature has none: its paths name its files'
+        ),
     })
     .optional()
     .describe(

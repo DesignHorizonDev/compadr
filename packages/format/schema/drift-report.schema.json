@@ -1683,18 +1683,17 @@
                 "description": "Files of code under the paths that no decision of the feature cites"
               },
               "uncitedFiles": {
+                "description": "The first 20 uncited files of a declared feature, in path order. A proposed feature has none: its paths name its files",
                 "type": "array",
                 "items": {
                   "type": "string"
-                },
-                "description": "The first 100 uncited files, in path order"
+                }
               }
             },
             "required": [
               "paths",
               "cited",
-              "uncited",
-              "uncitedFiles"
+              "uncited"
             ],
             "additionalProperties": false
           },

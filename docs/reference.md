@@ -683,7 +683,7 @@ For a feature with paths, `pathFiles` gives the files of code that the paths cov
 
 - `paths` gives each path with the number of files it matches. A path that matches no file gives 0.
 - `cited` counts the files under the paths that a decision of the feature cites, the file itself or a folder that holds it.
-- `uncited` counts the other files, and `uncitedFiles` lists the first 100 of them in path order.
+- `uncited` counts the other files. For a declared feature, `uncitedFiles` lists the first 20 of them in path order. A proposed feature has no decision yet, so its uncited files are all the files of its paths, and the report does not list them.
 
 The paths only count files: a path that matches no file, or a file that no decision cites, gives no drift signal.
 
