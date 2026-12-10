@@ -403,7 +403,10 @@ export function checkChange(report: DriftReport, files: ChangedFile[]) {
       decision.name === undefined ? [] : [[decision.name, decision.number]]
     )
   )
-  // A record added by the change can be cited by the same change.
+  // A numbered record added by the change can be cited by the same change.
+  // A record named by its date needs no such list: the engine reads only the
+  // names of the records it knows, so a name that the report does not hold,
+  // added by the change or not, gives no signal.
   const added = new Set(
     files
       .filter(file => file.status !== 'deleted' && file.path.startsWith(adrDir))
