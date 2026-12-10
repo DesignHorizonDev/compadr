@@ -202,9 +202,67 @@ describe('DataTable', () => {
         rowId={d => String(d.number)}
       />
     )
-    expect(screen.queryByRole('checkbox', { name: 'Title' })).toBeNull()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Status' }))
+    expect(
+      screen.queryByRole('checkbox', { name: 'Show the column Title' })
+    ).toBeNull()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Show the column Status' })
+    )
     expect(screen.queryByRole('columnheader', { name: /Status/ })).toBeNull()
+  })
+
+  it('offers no menu of the columns for a table of one row', () => {
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS.slice(0, 1)}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+      />
+    )
+    expect(screen.queryByText('Columns')).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  it('keeps the menu of a table of one row whose column starts hidden', () => {
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS.slice(0, 1)}
+        columns={COLUMNS.map(column =>
+          column.id === 'status' ? { ...column, hidden: true } : column
+        )}
+        rowId={d => String(d.number)}
+      />
+    )
+    expect(screen.getByText('Columns')).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Show the column Status' })
+    )
+    expect(screen.getByRole('columnheader', { name: /Status/ })).toBeTruthy()
+  })
+
+  it('keeps the menu once a person hides a column, when one row is left', () => {
+    const table = (rows: Decision[]) => (
+      <DataTable
+        label="Decisions"
+        rows={rows}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+      />
+    )
+    const { rerender } = render(table(ROWS))
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Show the column Status' })
+    )
+    rerender(table(ROWS.slice(0, 1)))
+    expect(screen.getByText('Columns')).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Show the column Status' })
+    )
+    expect(screen.getByRole('columnheader', { name: /Status/ })).toBeTruthy()
+    // Every column shown again, the table of one row needs no menu.
+    expect(screen.queryByText('Columns')).toBeNull()
   })
 
   it('gives the selected rows to its actions, then clears them', () => {

@@ -258,7 +258,7 @@ function draftColumns(
     },
     {
       id: 'use',
-      header: 'Use',
+      header: 'Action',
       value: () => null,
       cell: d => (
         <Button
