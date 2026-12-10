@@ -653,7 +653,7 @@ billing:
 - `main` gives the main decision by its number, or by the name of its record as `decisions` does. A record named by its date is given by its file name.
 - `decisions` lists the decisions of the feature, besides those whose record names the feature. An item is a decision number, or the name of a record: its file name, with or without its folder and `.md`. A record named by its date has no number of its own (its number is its rank in the folder), so the entry names it by its file name, as a citation does.
 
-A decision listed in `decisions` joins the feature, unless the engine leaves it out with a problem. The first two cases also apply to `main`: the feature then has no main decision from the glossary, except for an unknown number, which the report keeps as written.
+A decision listed in `decisions` joins the feature, unless the engine leaves it out with a problem. The first two cases also apply to `main`: the feature then has no main decision from the glossary, except for an unknown number, which the report keeps as written. A glossary that gives `main: 3` for a record named by its date gets a problem, and the entry writes the file name of that record instead (`main: 20250301-tax-rules`). The released versions up to 0.6.0 do not read the records named by their date, so no glossary written for them is in this case.
 
 - the number or the name matches no record of the folder;
 - the number is the rank of a record named by its date;

@@ -59,14 +59,6 @@ const MEMBER_PROBLEMS: Record<MemberProblem, string> = {
 }
 
 /**
- * The decisions that the glossary entries list. An entry names a decision
- * by its number, or by the name of its record, as a link or a citation does:
- * a record named by its date has no number of its own, so the entry names it
- * by its file name. A decision that the folder does not hold, a record that
- * names another feature in `compadr.feature`, and a decision that an earlier
- * entry lists stay out, each with a problem.
- */
-/**
  * Finds the decision that a glossary entry names, by its number or by the
  * name of its record. The rank of a record named by its date names nothing,
  * as in a citation: it changes when an older record joins the folder.
@@ -123,6 +115,14 @@ function glossaryMains(
   return { mains, problems }
 }
 
+/**
+ * The decisions that the glossary entries list. An entry names a decision
+ * by its number, or by the name of its record, as a link or a citation does:
+ * a record named by its date has no number of its own, so the entry names it
+ * by its file name. A decision that the folder does not hold, a record that
+ * names another feature in `compadr.feature`, and a decision that an earlier
+ * entry lists stay out, each with a problem.
+ */
 function glossaryMembers(
   decisions: readonly Decision[],
   glossary: FeatureGlossary
