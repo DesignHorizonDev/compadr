@@ -2,8 +2,8 @@
 // adds or changes a record with the status "proposed", compared with the
 // commit it starts from on the followed reference. Only read-only git
 // commands run, and the repository is never written.
-import { isCode, runGit } from '@compadr/engine'
-import { parseAdr, parseAdrFileName } from '@compadr/format'
+import { isCode, numberDatedRecords, runGit } from '@compadr/engine'
+import { isRecordFileName, parseAdr } from '@compadr/format'
 import type { ProposedRecord, ReviewBase } from '../src/reviews.ts'
 
 export interface Branch {
@@ -82,7 +82,7 @@ async function recordObjects(
     const [, type, object] = entry.slice(0, tab).split(' ')
     const path = entry.slice(tab + 1)
     const name = path.slice(path.lastIndexOf('/') + 1)
-    if (type === 'blob' && parseAdrFileName(name) !== null) {
+    if (type === 'blob' && isRecordFileName(name)) {
       records.set(path, object!)
     }
   }
@@ -103,15 +103,22 @@ export async function proposedRecords(
     recordObjects(repository, from, adrDir),
     recordObjects(repository, commit, adrDir),
   ])
+  // A record named by its date is numbered by its rank among the records of
+  // the branch, as the engine numbers it.
+  const dated = numberDatedRecords([...after.keys()].sort())
   const proposed: ProposedRecord[] = []
   for (const [file, object] of after) {
     const previous = before.get(file)
     if (previous === object) continue
     const content = await runGit(repository, 'show', [`${commit}:${file}`])
-    const record = parseAdr(file.slice(file.lastIndexOf('/') + 1), content)
+    const record = parseAdr(file.slice(file.lastIndexOf('/') + 1), content, {
+      number: dated.byFile.get(file),
+      names: dated.byName,
+    })
     if (record?.status !== 'proposed') continue
     proposed.push({
       number: record.number,
+      ...(record.name === undefined ? {} : { name: record.name }),
       title: record.title,
       file,
       change: previous === undefined ? 'added' : 'changed',

@@ -18,6 +18,7 @@ import {
   changesCode,
   commitDates,
   findReviews,
+  proposedRecords,
 } from './reviews.ts'
 
 // Each test reads branches of a repository with git.
@@ -697,6 +698,49 @@ describe('the reviews when the report of the reference fails', () => {
       expect(failing).not.toHaveBeenCalled()
     } finally {
       failing.mockRestore()
+    }
+  })
+})
+
+describe('proposedRecords in a folder of records named by their date', () => {
+  it('reads a dated record that a branch proposes, with its rank', async () => {
+    const dated = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/adr/20240110-pool.md':
+            '# Pool the connections\n\n- Status: accepted\n',
+          'docs/adr/template.md': '# Title\n\n- Status: proposed\n',
+        },
+      },
+      {
+        date: '2026-02-10T09:00:00Z',
+        files: {
+          'docs/adr/20240302-queue.md':
+            '# Queue the jobs\n\n- Status: proposed\n',
+        },
+      },
+    ])
+    try {
+      const tip = (ref: string) => dated.git('rev-parse', ref).trim()
+      expect(
+        await proposedRecords(
+          dated.path,
+          'docs/adr',
+          tip('HEAD~1'),
+          tip('HEAD')
+        )
+      ).toEqual([
+        {
+          number: 2,
+          name: '20240302-queue',
+          title: 'Queue the jobs',
+          file: 'docs/adr/20240302-queue.md',
+          change: 'added',
+        },
+      ])
+    } finally {
+      dated.remove()
     }
   })
 })
