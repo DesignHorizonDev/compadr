@@ -355,9 +355,10 @@ describe('ReviewsView', () => {
       name: 'develop is 134 commits behind origin/develop',
     })
     expect(banner.parentElement?.getAttribute('role')).toBe('status')
-    // Two sentences: what the list can show, and the action.
+    // Two sentences, without a command: the person who reads the page does
+    // not always have a hand on the repository.
     expect(banner.textContent).toBe(
-      'develop is 134 commits behind origin/developThe branches below can show changes that origin/develop already holds. Run git pull on develop to compare them with these commits.'
+      'develop is 134 commits behind origin/developThe branches below can show changes that origin/develop already holds. Compadr compares them again once develop holds these commits.'
     )
     unmount()
     for (const bases of [

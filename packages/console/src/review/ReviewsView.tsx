@@ -220,8 +220,8 @@ function BehindNote({ base }: { base: ReviewBase }) {
       >
         <p>
           The branches below can show changes that <code>{base.upstream}</code>{' '}
-          already holds. Run <code>git pull</code> on <code>{base.ref}</code> to
-          compare them with these commits.
+          already holds. Compadr compares them again once{' '}
+          <code>{base.ref}</code> holds these commits.
         </p>
       </ActionBanner>
     </div>
