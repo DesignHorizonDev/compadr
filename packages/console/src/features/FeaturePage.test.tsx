@@ -200,9 +200,19 @@ describe('the page of a declared feature', () => {
       screen.getByText('The glossary gives no path for this feature.')
     ).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Rules in force' })).toBeNull()
+    // The repository has no record: the Overview offers the first one.
     await user.click(
-      screen.getByRole('button', { name: 'Write a record for Notifications' })
+      screen.getByRole('button', { name: 'Write a first record' })
     )
     expect(handlers.onFirstRecord).toHaveBeenCalled()
+    cleanup()
+    const { decisions } = makeFeatureReport()
+    view({ ...report, decisions }, { id: 'notifications', proposed: false })
+    expect(
+      screen.queryByRole('button', { name: 'Write a first record' })
+    ).toBeNull()
+    expect(screen.getByText(/add its number under/).textContent).toBe(
+      'To attach a decision, add its number under decisions in the entry notifications of the glossary. The record does not change.'
+    )
   })
 })
