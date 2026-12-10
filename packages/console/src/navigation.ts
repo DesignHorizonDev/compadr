@@ -65,7 +65,18 @@ export function navCounts(
         draftCommits === 1 ? 'commit in the draft' : 'commits in the draft',
     }
   }
-  if (report === undefined || report.decisions.length === 0) return counts
+  if (report === undefined) return counts
+  // A proposal is a suggestion, not a feature of the repository yet.
+  const features = (report.features ?? []).filter(
+    feature => feature.source === 'declared'
+  ).length
+  if (features > 0) {
+    counts['feature-map'] = {
+      value: features,
+      label: features === 1 ? 'declared feature' : 'declared features',
+    }
+  }
+  if (report.decisions.length === 0) return counts
   const decisions = report.decisions.length
   counts.decisions = {
     value: decisions,

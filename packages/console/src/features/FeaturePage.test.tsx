@@ -15,6 +15,7 @@ import {
   openedFeature,
 } from './feature-page.ts'
 import { FeaturesView } from './FeaturesView.tsx'
+import { featureLinkDetail } from './feature-page.ts'
 
 afterEach(cleanup)
 
@@ -129,6 +130,40 @@ describe('the place of a feature', () => {
 })
 
 describe('the page of a declared feature', () => {
+  it('names the first broken link in decision order, then counts the others', () => {
+    const report = declaredReport()
+    const [reference] = report.references
+    const other = {
+      ...reference!,
+      id: '0003:src/old.ts:1',
+      decision: 3,
+      text: 'src/old.ts',
+      path: 'src/old.ts',
+    }
+    const detail = featureLinkDetail(
+      {
+        ...report,
+        references: [reference!, other],
+        signals: [
+          ...report.signals,
+          {
+            id: 'missing-old',
+            decision: 3,
+            type: 'path-missing',
+            level: 'broken',
+            reference: other.id,
+          },
+        ],
+      },
+      report.features![0]!,
+      'broken'
+    )
+    expect(detail).toBe(
+      'ADR-0003 cites src/old.ts, which no longer exists. 1 other link of the feature is broken.'
+    )
+    expect(featureLinkDetail(report, report.features![0]!, 'review')).toBeNull()
+  })
+
   it('shows its header, its next step, its decisions, its paths and its facts', async () => {
     const user = userEvent.setup()
     const handlers = view(declaredReport(), { id: 'billing', proposed: false })
@@ -148,6 +183,10 @@ describe('the page of a declared feature', () => {
       })
     ).toBeTruthy()
 
+    expect(screen.getByText(/^ADR-\d{4} cites /).textContent).toBe(
+      'ADR-0009 cites src/credit.ts, which no longer exists.'
+    )
+
     const description = within(
       screen.getByRole('region', { name: 'Description' })
     )
@@ -162,6 +201,7 @@ describe('the page of a declared feature', () => {
       expect.stringMatching(/^ADR-0007 Daily invoicesDetail/),
       expect.stringMatching(/^ADR-0009 Credit notesDetail/),
     ])
+    expect(screen.queryByText('Columns')).toBeNull()
     await user.click(table.getByRole('button', { name: 'ADR-0007' }))
     expect(handlers.onOpenDecision).toHaveBeenCalledWith(7)
 
@@ -169,7 +209,7 @@ describe('the page of a declared feature', () => {
 
     const paths = within(screen.getByRole('region', { name: 'Paths' }))
     expect(paths.getByText('3 files')).toBeTruthy()
-    expect(paths.getByText('no file')).toBeTruthy()
+    expect(paths.getByText('no file').className).toBe('feature-path-empty')
     expect(paths.queryByText('src/billing/a.ts')).toBeNull()
     await user.click(paths.getByRole('button', { name: 'Show the 2 files' }))
     expect(paths.getByText('src/billing/a.ts')).toBeTruthy()

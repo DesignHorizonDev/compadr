@@ -22,6 +22,7 @@ import {
 } from '../ui/index.ts'
 import {
   featureDecisionRows,
+  featureLinkDetail,
   featureLinks,
   featureOrigin,
   type FeatureDecisionRow,
@@ -193,7 +194,9 @@ function FeatureCards({
                 : 'Review the links'}
             </Button>
           }
-        />
+        >
+          <p>{featureLinkDetail(report, feature, level)}</p>
+        </ActionBanner>
       )}
       <div className="feature-columns">
         <div className="feature-main">
@@ -472,9 +475,11 @@ function DecisionTable({
   onOpenDecision?: (number: number) => void
 }) {
   const columns = useMemo<DataColumn<FeatureDecisionRow>[]>(
+    // A feature holds few decisions: every column stays, without a menu.
     () => [
       {
         id: 'decision',
+        hideable: false,
         header: 'Decision',
         value: row => `${label(row.decision)} ${row.decision.title}`,
         cell: row => (
@@ -493,11 +498,11 @@ function DecisionTable({
             {row.decision.title}
           </span>
         ),
-        hideable: false,
         sortable: false,
       },
       {
         id: 'role',
+        hideable: false,
         header: 'Role',
         value: row => row.role,
         sortable: false,
@@ -505,6 +510,7 @@ function DecisionTable({
       },
       {
         id: 'status',
+        hideable: false,
         header: 'Status',
         value: row => statusText(row.decision),
         cell: row => <DecisionStatus status={statusText(row.decision)} />,
@@ -513,6 +519,7 @@ function DecisionTable({
       },
       {
         id: 'links',
+        hideable: false,
         header: 'Links',
         value: row => row.state,
         cell: row => <StateBadge state={row.state} />,
@@ -521,6 +528,7 @@ function DecisionTable({
       },
       {
         id: 'cited',
+        hideable: false,
         header: 'Cited by',
         value: row => row.citingFiles,
         align: 'end',
@@ -564,7 +572,9 @@ function PathsCard({ feature }: { feature: Feature }) {
                 <li key={path}>
                   <code>{path}</code>
                   {matched !== undefined && (
-                    <span className={matched === 0 ? 'hint' : 'muted'}>
+                    <span
+                      className={matched === 0 ? 'feature-path-empty' : 'muted'}
+                    >
                       {matched === 0 ? 'no file' : count(matched, 'file')}
                     </span>
                   )}
@@ -574,6 +584,13 @@ function PathsCard({ feature }: { feature: Feature }) {
           </ul>
           {files !== undefined && files.cited + files.uncited > 0 && (
             <>
+              <div className="feature-path-bar" aria-hidden="true">
+                <span
+                  className="feature-path-bar-cited"
+                  style={{ flexGrow: files.cited }}
+                />
+                <span style={{ flexGrow: files.uncited }} />
+              </div>
               <dl className="facts feature-path-counts">
                 <dt>Cited by a decision of the feature</dt>
                 <dd>{files.cited}</dd>

@@ -1,12 +1,14 @@
 // What the page of a feature shows, read from the report. These functions
 // hold no state.
-import type { DriftReport, Feature } from '@compadr/format'
+import type { DriftReport, Feature, SignalType } from '@compadr/format'
 import { FEATURE_GLOSSARY } from '@compadr/format'
 import {
   decisionRows,
   referenceSignals,
   type DecisionRow,
 } from '../decisions/decisions.ts'
+import { decisionLabelIn, referenceTarget } from '../drift/signals.ts'
+import { count } from '../format.ts'
 import type { FeaturePlace } from '../place.ts'
 
 /** The place of a feature: a proposal has an address of its own. */
@@ -74,6 +76,42 @@ export function featureLinks(
     if (level === 'review') links.review++
   }
   return links
+}
+
+/** What a link of each kind of signal has become, after its target. */
+const BECAME: Partial<Record<SignalType, string>> = {
+  'path-missing': 'which no longer exists',
+  'cited-line-out-of-range': 'whose cited lines are beyond the end of the file',
+  'cited-line-changed': 'whose cited lines changed since the citation',
+  'cited-file-changed': 'which changed since the citation',
+  'anchor-symbol-missing': 'whose anchored symbol no longer exists',
+  'anchor-symbol-ambiguous': 'where several symbols bear the anchored name',
+  'anchor-content-changed': 'whose anchored symbol changed',
+  'anchor-lines-changed': 'whose tracked lines are no longer in the symbol',
+}
+
+/**
+ * The detail of the banner of a feature: its first link at that level, in
+ * decision order, then how many others there are. Null without such a link.
+ */
+export function featureLinkDetail(
+  report: DriftReport,
+  feature: Feature,
+  level: 'broken' | 'review'
+): string | null {
+  const members = new Set(feature.decisions)
+  const worst = referenceSignals(report)
+  const found = report.references
+    .filter(r => members.has(r.decision) && worst.get(r.id)?.level === level)
+    .sort((a, b) => a.decision - b.decision)
+  const first = found[0]
+  if (first === undefined) return null
+  const label = decisionLabelIn(report.decisions)
+  const became = BECAME[worst.get(first.id)!.type]
+  const sentence = `${label(first.decision)} cites ${referenceTarget(first)}${became === undefined ? '' : `, ${became}`}.`
+  const others = found.length - 1
+  if (others === 0) return sentence
+  return `${sentence} ${count(others, 'other link')} of the feature ${level === 'broken' ? (others === 1 ? 'is broken' : 'are broken') : others === 1 ? 'is to review' : 'are to review'}.`
 }
 
 /** Where the feature comes from, as the header of its page says it. */
