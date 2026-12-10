@@ -23,7 +23,7 @@ export interface InventoryOptions {
   ref?: string
   /** Folder of the decision records, as for the drift report. */
   adrDir?: string
-  /** Name shown in the inventory. Defaults to the last folder of the path. */
+  /** Name shown in the inventory. Defaults to the last folder of the root of the repository. */
   name?: string
   /** Version of the tool that produces the inventory. */
   generatorVersion: string
@@ -456,7 +456,7 @@ export async function createInventory(
   const repo = await Repository.open(path, options.ref ?? 'HEAD')
   return inventoryOf(repo, {
     ...options,
-    name: options.name ?? lastFolder(path),
+    name: options.name ?? lastFolder(repo.path),
   })
 }
 
