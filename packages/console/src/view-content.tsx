@@ -220,6 +220,13 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       report={report}
       open={c.open.feature}
       onOpen={c.selectFeature}
+      onOpenDecision={number => c.go('decisions', { decision: number })}
+      onOpenDrift={level =>
+        reportId === undefined
+          ? c.go('drift')
+          : c.go('drift', { level: { reportId, level } })
+      }
+      onFirstRecord={() => c.go('overview', { feature: undefined })}
       consolidationOf={
         c.source.consolidation === undefined || reportId === undefined
           ? undefined
