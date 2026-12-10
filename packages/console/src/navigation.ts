@@ -71,6 +71,16 @@ export function navCounts(
     value: decisions,
     label: decisions === 1 ? 'decision' : 'decisions',
   }
+  // A proposal is a suggestion, not a feature of the repository yet.
+  const features = (report.features ?? []).filter(
+    feature => feature.source === 'declared'
+  ).length
+  if (features > 0) {
+    counts['feature-map'] = {
+      value: features,
+      label: features === 1 ? 'declared feature' : 'declared features',
+    }
+  }
   const broken = report.signals.filter(s => s.level === 'broken').length
   if (broken > 0) {
     counts.drift = {
