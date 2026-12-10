@@ -110,33 +110,24 @@ function FeatureCards({
   )
   const label = useMemo(() => decisionLabelIn(report.decisions), [report])
   const proposed = feature.source === 'proposed'
+  const level =
+    links.broken > 0 ? 'broken' : links.review > 0 ? 'review' : undefined
   const origin = featureOrigin(report, feature)
   return (
     <>
-      {links.broken > 0 ? (
+      {level !== undefined && (
         <ActionBanner
-          tone="broken"
+          tone={level}
           kicker="Next step"
-          title={`${count(links.broken, 'code link')} of this feature ${links.broken === 1 ? 'is' : 'are'} broken`}
+          title={`${count(links[level], 'code link')} of this feature ${level === 'review' ? 'to review' : links.broken === 1 ? 'is broken' : 'are broken'}`}
           actions={
-            <Button variant="primary" onClick={() => onOpenDrift('broken')}>
-              Review the broken links
+            <Button variant="primary" onClick={() => onOpenDrift(level)}>
+              {level === 'broken'
+                ? 'Review the broken links'
+                : 'Review the links'}
             </Button>
           }
         />
-      ) : (
-        links.review > 0 && (
-          <ActionBanner
-            tone="review"
-            kicker="Next step"
-            title={`${count(links.review, 'code link')} of this feature to review`}
-            actions={
-              <Button variant="primary" onClick={() => onOpenDrift('review')}>
-                Review the links
-              </Button>
-            }
-          />
-        )
       )}
       <div className="feature-columns">
         <div className="feature-main">
@@ -151,17 +142,27 @@ function FeatureCards({
           </Card>
           {rows.length === 0 ? (
             <Card title="Decisions">
-              <EmptyState
-                title="No decision belongs to this feature yet"
-                action={
-                  <Button onClick={onFirstRecord}>
-                    Write a record for {feature.label}
-                  </Button>
-                }
-              >
-                A decision joins the feature through its entry in the glossary.
-                The record does not change.
-              </EmptyState>
+              {/* The Overview offers a first record only to a repository
+                  without records. */}
+              {report.decisions.length === 0 ? (
+                <EmptyState
+                  title="No decision belongs to this feature yet"
+                  action={
+                    <Button onClick={onFirstRecord}>
+                      Write a first record
+                    </Button>
+                  }
+                >
+                  This repository has no decision record yet. The Overview
+                  writes the first one.
+                </EmptyState>
+              ) : (
+                <EmptyState title="No decision belongs to this feature yet">
+                  To attach a decision, add its number under{' '}
+                  <code>decisions</code> in the entry <code>{feature.id}</code>{' '}
+                  of the glossary. The record does not change.
+                </EmptyState>
+              )}
             </Card>
           ) : (
             <Card
