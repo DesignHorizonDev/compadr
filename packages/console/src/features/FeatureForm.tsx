@@ -3,7 +3,7 @@
 // features.yml changes.
 import { useId, useState } from 'react'
 import type { DriftReport, Feature } from '@compadr/format'
-import { FEATURE_GLOSSARY } from '@compadr/format'
+import { FEATURE_GLOSSARY, isCodePath } from '@compadr/format'
 import { decisionLabelIn } from '../drift/signals.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
 import { Button, Card } from '../ui/index.ts'
@@ -22,7 +22,17 @@ export function FeatureForm({
   const [label, setLabel] = useState(feature.label)
   const [description, setDescription] = useState(feature.description ?? '')
   const [paths, setPaths] = useState((feature.paths ?? []).join('\n'))
-  const [main, setMain] = useState(feature.main)
+  // A main decision that the folder does not hold has no line in the list:
+  // the form shows None, and sends it.
+  const [main, setMain] = useState(
+    feature.main !== null && feature.decisions.includes(feature.main)
+      ? feature.main
+      : null
+  )
+  const outside = paths
+    .split('\n')
+    .map(path => path.trim())
+    .filter(path => path !== '' && !isCodePath(path))
   const name = decisionLabelIn(report.decisions)
   const titles = new Map(report.decisions.map(d => [d.number, d.title]))
   return (
@@ -51,6 +61,16 @@ export function FeatureForm({
           value={paths}
           onChange={event => setPaths(event.target.value)}
         />
+        {outside.length > 0 && (
+          <ul className="hint" role="alert">
+            {outside.map(path => (
+              <li key={path}>
+                <code>{path}</code> is absolute or leaves the repository: the
+                glossary would not read it.
+              </li>
+            ))}
+          </ul>
+        )}
         <label htmlFor={`${id}-main`}>Main decision</label>
         <select
           id={`${id}-main`}
@@ -80,6 +100,7 @@ export function FeatureForm({
           <AddToDraftButton
             primary
             label="Add the correction to the draft"
+            disabled={outside.length > 0}
             add={() =>
               correct({
                 feature: feature.id,

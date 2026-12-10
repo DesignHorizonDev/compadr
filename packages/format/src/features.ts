@@ -115,6 +115,11 @@ function readMember(value: unknown): FeatureMember | null {
   return /^[^\s/]+$/.test(name) ? { name } : null
 }
 
+/** Whether the glossary reads a path: relative to the repository, without `..`. */
+export function isCodePath(path: string): boolean {
+  return readPath(path) !== null
+}
+
 /** A path of the code: relative to the repository, without `..`. */
 function readPath(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -246,9 +251,10 @@ export function parseFeatureGlossary(text: string): FeatureGlossary {
 }
 
 const GLOSSARY_HEADER = [
-  '# Features of the decision records. Each record names its feature in',
-  '# compadr.feature, and a detail decision names the main decision in',
-  '# compadr.parent.',
+  '# Features of the decision records. Each entry gives the label of a',
+  '# feature, its main decision, and can describe it, name the paths of its',
+  '# code and list its decisions. A record can also name its feature in',
+  '# compadr.feature.',
 ].join('\n')
 
 /** The main decision that the glossary writes: its number or its name. */
@@ -299,6 +305,13 @@ export function writeFeatureGlossary(
       else document.setIn([feature.id, 'main'], main)
     }
     const { description, paths } = feature
+    // The glossary reads no other path: writing one would lose it silently.
+    const outside = paths?.find(path => !isCodePath(path))
+    if (outside !== undefined) {
+      throw new FeatureGlossaryError(
+        `${outside}: not a path of the repository (absolute, or with ..)`
+      )
+    }
     if (description === '') document.deleteIn([feature.id, 'description'])
     else if (description !== undefined)
       document.setIn([feature.id, 'description'], description)

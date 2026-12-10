@@ -103,25 +103,16 @@ describe('writeFeatureGlossary', () => {
     ])
     expect(cleared).not.toMatch(/description|paths/)
     expect(writeFeatureGlossary(written, [entry])).toBe(written)
-    expect(
-      parseFeatureGlossary(
+  })
+
+  it('refuses a path that the glossary would not read', () => {
+    for (const path of ['/etc/passwd', '../outside', 'src/../..']) {
+      expect(() =>
         writeFeatureGlossary(null, [
-          {
-            id: 'billing',
-            label: 'Billing',
-            main: null,
-            paths: ['packages/billing/**'],
-          },
+          { id: 't', label: 'T', main: null, paths: [path] },
         ])
-      ).features
-    ).toEqual([
-      {
-        id: 'billing',
-        label: 'Billing',
-        main: null,
-        paths: ['packages/billing/**'],
-      },
-    ])
+      ).toThrow(`${path}: not a path of the repository (absolute, or with ..)`)
+    }
   })
 
   it('refuses an invalid identifier', () => {

@@ -106,7 +106,7 @@ describe('buildFeatureCorrection', () => {
     })
   })
 
-  it('refuses an unknown feature, an empty label and a foreign decision', async () => {
+  it('refuses an unknown feature, a wrong label, path or decision, and no change', async () => {
     const build = (change: Partial<FeatureCorrection>) =>
       buildFeatureCorrection(
         fixture.path,
@@ -120,6 +120,16 @@ describe('buildFeatureCorrection', () => {
     await expect(build({ label: ' ' })).rejects.toThrow('the label is empty')
     await expect(build({ main: 7 })).rejects.toThrow(
       'ADR 7 is not a decision of the feature trash'
+    )
+    await expect(build({ label: 'Trash\nand more' })).rejects.toThrow(
+      'the label holds a line break'
+    )
+    await expect(build({ paths: ['../outside'] })).rejects.toThrow('../outside')
+    // The entry as it stands: nothing to commit.
+    await expect(
+      build({ label: 'Trash', description: '', paths: [], main: 1 })
+    ).rejects.toThrow(
+      'the entry trash of docs/adr/features.yml already reads so'
     )
   })
 })

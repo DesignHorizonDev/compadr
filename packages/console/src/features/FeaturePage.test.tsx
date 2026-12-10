@@ -347,10 +347,35 @@ describe('the correction of a feature in the draft', () => {
       paths: ['src/billing/**', 'src/legacy/**', 'src/pdf/**'],
       main: billing.main,
     })
+    // A path that the glossary would not read stops the correction.
+    await user.type(form.getByLabelText('Paths, one per line'), '\n../outside')
+    expect(form.getByRole('alert').textContent).toBe(
+      '../outside is absolute or leaves the repository: the glossary would not read it.'
+    )
+    expect(
+      form
+        .getByRole<HTMLButtonElement>('button', {
+          name: 'Add the correction to the draft',
+        })
+        .hasAttribute('disabled')
+    ).toBe(true)
     await user.click(form.getByRole('button', { name: 'Cancel' }))
     expect(
       screen.queryByRole('region', { name: 'Correct the feature' })
     ).toBeNull()
+  })
+
+  it('shows None for a main decision that the folder does not hold', async () => {
+    const user = userEvent.setup()
+    const report = declaredReport()
+    const billing = { ...report.features![0]!, main: 99 }
+    withDraft(
+      { ...report, features: [billing] },
+      { id: 'billing', proposed: false }
+    )
+    await user.click(screen.getByRole('button', { name: 'Edit the feature' }))
+    const main = screen.getByLabelText<HTMLSelectElement>('Main decision')
+    expect(main.value).toBe('')
   })
 
   it('declares a proposal from the code with its paths', async () => {

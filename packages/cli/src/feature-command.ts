@@ -4,6 +4,7 @@
 // features.yml changes; no record changes.
 import {
   FEATURE_GLOSSARY,
+  FeatureGlossaryError,
   writeFeatureGlossary,
   type DriftReport,
   type FeatureEntry,
@@ -38,6 +39,10 @@ export async function buildFeatureCorrection(
   }
   const label = request.label.trim()
   if (label === '') throw new FeatureCommandError('the label is empty')
+  // The label goes into the subject of the commit: one line.
+  if (/[\r\n]/.test(label)) {
+    throw new FeatureCommandError('the label holds a line break')
+  }
   if (request.main !== null && !feature.decisions.includes(request.main)) {
     throw new FeatureCommandError(
       `ADR ${request.main} is not a decision of the feature ${feature.id}`
@@ -57,6 +62,19 @@ export async function buildFeatureCorrection(
   }
   const glossaryPath = `${report.repository.adrDir}/${FEATURE_GLOSSARY}`
   const glossary = await readFile(glossaryPath)
+  let written: string
+  try {
+    written = writeFeatureGlossary(glossary, [entry])
+  } catch (error) {
+    if (!(error instanceof FeatureGlossaryError)) throw error
+    throw new FeatureCommandError(error.message)
+  }
+  // A second identical request adds no commit.
+  if (written === glossary) {
+    throw new FeatureCommandError(
+      `the entry ${feature.id} of ${glossaryPath} already reads so`
+    )
+  }
   const declares = feature.source === 'proposed'
   const commit = report.repository.commit
   return {
@@ -67,6 +85,6 @@ export async function buildFeatureCorrection(
     body: declares
       ? `Declares the feature ${label} in ${glossaryPath}, as Compadr proposed it. No record changes.`
       : `Corrects the entry ${feature.id} of ${glossaryPath}. No record changes.`,
-    files: new Map([[glossaryPath, writeFeatureGlossary(glossary, [entry])]]),
+    files: new Map([[glossaryPath, written]]),
   }
 }
