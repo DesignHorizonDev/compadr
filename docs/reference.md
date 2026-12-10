@@ -673,11 +673,19 @@ billing:
 ```
 
 - `description` is a text. The report copies it into the feature.
-- `paths` lists files or folders of the repository, relative to its root. A path that starts with `/` or holds `..` is left out.
+- `paths` lists files, folders or globs of the repository, relative to its root. A path that starts with `/` or holds `..` is left out. In a glob, `*` matches inside a folder name and `**` matches any number of folders.
 - `main` gives the main decision by its number, or by the name of its record as `decisions` does. A record named by its date is given by its file name.
 - `decisions` lists the decisions of the feature, besides those whose record names the feature. An item is a decision number, or the name of a record: its file name, with or without its folder and `.md`. A record named by its date has no number of its own (its number is its rank in the folder), so the entry names it by its file name, as a citation does.
 
 A decision listed in `decisions` joins the feature, unless the engine leaves it out with a problem. The first two cases also apply to `main`: the feature then has no main decision from the glossary, except for an unknown number, which the report keeps as written. A glossary that gives `main: 3` for a record named by its date gets a problem, and the entry writes the file name of that record instead (`main: 20250301-tax-rules`). The released versions up to 0.6.0 do not read the records named by their date, so no glossary written for them is in this case.
+
+For a feature with paths, `pathFiles` gives the files of code that the paths cover (the source files that a proposal from the code counts, listed below):
+
+- `paths` gives each path with the number of files it matches. A path that matches no file gives 0.
+- `cited` counts the files under the paths that a decision of the feature cites, the file itself or a folder that holds it.
+- `uncited` counts the other files, and `uncitedFiles` lists the first 100 of them in path order.
+
+The paths only count files: a path that matches no file, or a file that no decision cites, gives no drift signal.
 
 - the number or the name matches no record of the folder;
 - the number is the rank of a record named by its date;

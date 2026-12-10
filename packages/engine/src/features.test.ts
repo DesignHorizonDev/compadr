@@ -362,6 +362,16 @@ describe('createDriftReport with the decisions of a glossary entry', () => {
         main: 1,
         description: 'Sends the invoices of the month.',
         paths: ['src/billing/', 'src/invoice.ts'],
+        // The fixture holds no code: each path matches no file.
+        pathFiles: {
+          paths: [
+            { path: 'src/billing/', files: 0 },
+            { path: 'src/invoice.ts', files: 0 },
+          ],
+          cited: 0,
+          uncited: 0,
+          uncitedFiles: [],
+        },
         source: 'declared',
         decisions: [1, 4],
       },
