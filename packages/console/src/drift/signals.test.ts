@@ -222,4 +222,23 @@ describe('formatting', () => {
     expect(label(7)).toBe('ADR-0007')
     expect(label(9)).toBe('ADR-0009')
   })
+
+  it('adds the rest of the name when two records share their date', () => {
+    const decisions = [
+      { number: 1, name: '20201016-use-log4brains' },
+      { number: 2, name: '2020-10-16-use-the-adr-slug-as-its-unique-id' },
+      { number: 3, name: '20201020-use-markdown' },
+      { number: 4 },
+    ]
+    const label = decisionLabelIn(decisions)
+    expect(label(1)).toBe('2020-10-16 use-log4brains')
+    expect(label(2)).toBe('2020-10-16 use-the-adr-slug-as-its-unique-id')
+    expect(label(3)).toBe('2020-10-20')
+    expect(label(4)).toBe('ADR-0004')
+    expect(decisionLabel(decisions[0]!, decisions)).toBe(
+      '2020-10-16 use-log4brains'
+    )
+    // Alone, a record keeps the date only.
+    expect(decisionLabel(decisions[0]!)).toBe('2020-10-16')
+  })
 })

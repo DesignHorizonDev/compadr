@@ -7,7 +7,11 @@ import {
   type ReactNode,
 } from 'react'
 import type { DriftReport } from '@compadr/format'
-import { decisionLabel, formatDate } from '../drift/signals.ts'
+import {
+  decisionLabelIn,
+  formatDate,
+  type DecisionName,
+} from '../drift/signals.ts'
 import { Markdown } from '../features/markdown.tsx'
 import { count, shortCommit } from '../format.ts'
 import type { ReportSource } from '../reports.ts'
@@ -306,7 +310,16 @@ function ProposedTable({
   onOpen: (review: ReviewSummary, number: number) => void
 }) {
   const rows = useMemo(() => byDecision(reviews), [reviews])
-  const columns = useMemo(() => proposedColumns(onOpen), [onOpen])
+  // Two branches can propose records of the same day: their labels add the
+  // rest of their names.
+  const labelOf = useMemo(
+    () => decisionLabelIn(reviews.flatMap(review => review.proposed)),
+    [reviews]
+  )
+  const columns = useMemo(
+    () => proposedColumns(onOpen, labelOf),
+    [onOpen, labelOf]
+  )
   return (
     <DataTable
       label={label}
@@ -319,7 +332,8 @@ function ProposedTable({
 }
 
 function proposedColumns(
-  onOpen: (review: ReviewSummary, number: number) => void
+  onOpen: (review: ReviewSummary, number: number) => void,
+  label: (decision: number | DecisionName) => string
 ): DataColumn<ProposedRow>[] {
   return [
     {
@@ -328,7 +342,7 @@ function proposedColumns(
       value: row => row.number,
       cell: ({ number, title, entries }) => (
         <div className="review-decision">
-          <code>{decisionLabel(entries[0]?.record ?? number)}</code> {title}
+          <code>{label(entries[0]?.record ?? number)}</code> {title}
           <p className="signal-target muted">{changeText(entries)}</p>
         </div>
       ),
@@ -346,7 +360,7 @@ function proposedColumns(
               <button
                 type="button"
                 className="link-button"
-                aria-label={`Review ${decisionLabel(record)} on ${review.branch}`}
+                aria-label={`Review ${label(record)} on ${review.branch}`}
                 onClick={() => onOpen(review, record.number)}
               >
                 <code>{review.branch}</code>
@@ -746,6 +760,7 @@ function ReviewDetail({
   report: DriftReport
 }) {
   const page = useMemo(() => reviewPage(report, number), [report, number])
+  const label = useMemo(() => decisionLabelIn(report.decisions), [report])
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [reason, setReason] = useState('')
   const pullRequestCommands = useLocalCommand('pull-request')
@@ -753,8 +768,7 @@ function ReviewDetail({
   if (page === undefined) {
     return (
       <p className="content-note" role="alert">
-        {decisionLabel(number)} is not in the report of{' '}
-        <code>{review.branch}</code>.
+        {label(number)} is not in the report of <code>{review.branch}</code>.
       </p>
     )
   }
@@ -773,10 +787,10 @@ function ReviewDetail({
   return (
     <article
       className="decision-page"
-      aria-label={`Review of ${decisionLabel(decision)}`}
+      aria-label={`Review of ${label(decision)}`}
     >
       <h2 className="feature-title">
-        <code>{decisionLabel(decision)}</code> {decision.title}
+        <code>{label(decision)}</code> {decision.title}
       </h2>
       <p className="reading-meta">
         {decision.rawStatus || 'proposed'} ·{' '}
@@ -797,7 +811,7 @@ function ReviewDetail({
           <>
             <dt>Detail of</dt>
             <dd>
-              <code>{decisionLabel(page.detailOf)}</code> {page.detailOf.title}
+              <code>{label(page.detailOf)}</code> {page.detailOf.title}
             </dd>
           </>
         )}
@@ -820,7 +834,7 @@ function ReviewDetail({
           <ul className="overlaps">
             {page.overlaps.map(({ decision: other, reasons }) => (
               <li key={other.number}>
-                <code>{decisionLabel(other)}</code> {other.title}{' '}
+                <code>{label(other)}</code> {other.title}{' '}
                 <span className="muted">({other.status})</span>
                 <ul className="hint">
                   {reasons.map((reason, i) => (
@@ -842,7 +856,7 @@ function ReviewDetail({
             <ul className="overlaps">
               {page.sameFeature.map(other => (
                 <li key={other.number}>
-                  <code>{decisionLabel(other)}</code> {other.title}
+                  <code>{label(other)}</code> {other.title}
                 </li>
               ))}
             </ul>

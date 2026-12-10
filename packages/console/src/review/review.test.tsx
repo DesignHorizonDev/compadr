@@ -124,6 +124,32 @@ describe('reviewPage', () => {
     expect(page.files).toEqual(['src/mail.ts'])
     expect(reviewPage(branchReport(), 99)).toBeUndefined()
   })
+
+  it('names a dated record by its date in the relations of a proposal', () => {
+    const report = makeReport(
+      {},
+      {
+        decisions: [
+          makeDecision(1, { title: 'Pool', name: '20240110-pool' }),
+          makeDecision(2, {
+            title: 'Pool size',
+            name: '20240302-pool-size',
+            status: 'proposed',
+            amends: [1],
+          }),
+        ],
+      }
+    )
+    const page = reviewPage(report, 2)!
+    expect(page.overlaps[0]!.reasons).toContainEqual({
+      kind: 'relation',
+      text: 'This proposal amends 2024-01-10',
+    })
+    expect(reviewPage(report, 1)!.overlaps[0]!.reasons).toContainEqual({
+      kind: 'relation',
+      text: '2024-03-02 amends this proposal',
+    })
+  })
 })
 
 describe('reviewCommands', () => {
@@ -259,6 +285,45 @@ describe('ReviewsView', () => {
     expect(rows.map(row => row.querySelector('td')!.textContent)).toEqual([
       'ADR-0058 Queue of outgoing mailsNew record on 1 branch',
       'ADR-0058 Reply address of team mailsNew record on 1 branch',
+    ])
+  })
+
+  it('gives its own row to each dated record that two branches rank alike', async () => {
+    const dated = (branch: string, name: string, title: string) => ({
+      ...review,
+      reportId: `app--${branch}`,
+      branch,
+      pullRequest: null,
+      proposed: [
+        {
+          number: 3,
+          name,
+          title,
+          file: `docs/adr/${name}.md`,
+          change: 'added' as const,
+        },
+      ],
+    })
+    const two: ReviewSource = {
+      list: () =>
+        Promise.resolve({
+          reviews: [
+            dated('feat/pool', '20240110-pool', 'Pool the connections'),
+            dated('feat/queue', '20240110-queue', 'Queue the jobs'),
+            dated('feat/cache', '20240302-cache', 'Queue the jobs'),
+          ],
+          changes: [],
+        }),
+    }
+    render(<ReviewsView reviews={two} reports={reports} baseReportId="app" />)
+    const table = await screen.findByRole('table', {
+      name: 'Proposed decisions',
+    })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows.map(row => row.querySelector('td')!.textContent)).toEqual([
+      '2024-01-10 pool Pool the connectionsNew record on 1 branch',
+      '2024-01-10 queue Queue the jobsNew record on 1 branch',
+      '2024-03-02 Queue the jobsNew record on 1 branch',
     ])
   })
 

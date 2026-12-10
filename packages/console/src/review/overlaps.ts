@@ -8,6 +8,7 @@ import {
   type DriftReport,
   type Feature,
 } from '@compadr/format'
+import { decisionLabelIn } from '../drift/signals.ts'
 
 export type OverlapReason =
   | { kind: 'relation'; text: string }
@@ -69,8 +70,6 @@ function citedFiles(report: DriftReport): Map<number, Set<string>> {
   return files
 }
 
-const pad = (n: number) => String(n).padStart(4, '0')
-
 /** The page of a proposed decision, or undefined when the report lacks it. */
 export function reviewPage(
   report: DriftReport,
@@ -79,6 +78,7 @@ export function reviewPage(
   const decision = report.decisions.find(d => d.number === number)
   if (decision === undefined) return undefined
   const byNumber = new Map(report.decisions.map(d => [d.number, d]))
+  const label = decisionLabelIn(report.decisions)
   const feature = (report.features ?? []).find(f =>
     f.decisions.includes(number)
   )
@@ -110,7 +110,7 @@ export function reviewPage(
     if (decision.amends.includes(other.number)) {
       reasons.push({
         kind: 'relation',
-        text: `This proposal amends ${pad(other.number)}`,
+        text: `This proposal amends ${label(other)}`,
       })
     }
     if (
@@ -119,7 +119,7 @@ export function reviewPage(
     ) {
       reasons.push({
         kind: 'relation',
-        text: `${pad(other.number)} amends this proposal`,
+        text: `${label(other)} amends this proposal`,
       })
     }
     if (
@@ -129,7 +129,7 @@ export function reviewPage(
     ) {
       reasons.push({
         kind: 'relation',
-        text: `This proposal replaces a rule of ${pad(other.number)}`,
+        text: `This proposal replaces a rule of ${label(other)}`,
       })
     }
     const shared = [...(files.get(other.number) ?? [])].filter(f =>

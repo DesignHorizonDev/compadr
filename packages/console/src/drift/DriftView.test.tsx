@@ -284,4 +284,28 @@ describe('DriftView, with the findings of a semantic check', () => {
       await screen.findByText('The findings cannot be read: 500')
     ).toBeTruthy()
   })
+
+  it('tells apart in the column Decision two records of the same day', async () => {
+    const report = makeDriftReport()
+    report.decisions = report.decisions.map(decision =>
+      decision.number === 3
+        ? { ...decision, name: '20201016-use-log4brains' }
+        : decision.number === 12
+          ? { ...decision, name: '20201016-use-the-adr-slug-as-its-unique-id' }
+          : decision
+    )
+    const { user } = renderView(report)
+    const filter = screen.getByLabelText('Filter by decision')
+    const options = within(filter)
+      .getAllByRole('option')
+      .map(option => option.textContent)
+    expect(options).toContain('2020-10-16 use-log4brains')
+    expect(options).toContain('2020-10-16 use-the-adr-slug-as-its-unique-id')
+    expect(options).not.toContain('2020-10-16')
+    await user.selectOptions(filter, '2020-10-16 use-log4brains')
+    const table = screen.getByRole('table')
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.textContent).toContain('2020-10-16 use-log4brains')
+  })
 })

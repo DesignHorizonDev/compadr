@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Decision, DriftReport, Feature } from '@compadr/format'
 import { LevelBadge } from '../drift/DriftView.tsx'
-import { decisionLabel, decisionLabelIn, LEVELS } from '../drift/signals.ts'
+import { decisionLabelIn, LEVELS, type DecisionName } from '../drift/signals.ts'
 import { count, shortCommit } from '../format.ts'
 import type { ReportSource } from '../reports.ts'
 import { ConsolidatedRules } from './ConsolidatedRules.tsx'
@@ -74,6 +74,7 @@ function FeatureMapView({
   onOpen: (id: string) => void
 }) {
   const map = useMemo(() => featureMap(report), [report])
+  const label = useMemo(() => decisionLabelIn(report.decisions), [report])
   return (
     <div className="features">
       <p className="content-note">
@@ -107,6 +108,7 @@ function FeatureMapView({
             <FeatureCardItem
               key={card.feature.id}
               card={card}
+              label={label}
               onOpen={() => onOpen(card.feature.id)}
             />
           ))}
@@ -114,7 +116,7 @@ function FeatureMapView({
       )}
       {map.unassigned.length > 0 && (
         <p className="content-note unassigned">
-          In no feature: {map.unassigned.map(d => decisionLabel(d)).join(', ')}
+          In no feature: {map.unassigned.map(d => label(d)).join(', ')}
         </p>
       )}
       {(report.featureProblems ?? []).length > 0 && (
@@ -133,9 +135,11 @@ function FeatureMapView({
 
 function FeatureCardItem({
   card,
+  label,
   onOpen,
 }: {
   card: FeatureCard
+  label: (decision: number | DecisionName) => string
   onOpen: () => void
 }) {
   return (
@@ -144,7 +148,7 @@ function FeatureCardItem({
         {card.feature.label}
       </button>
       <p className="feature-card-meta">
-        {card.main ? decisionLabel(card.main) : 'No main decision'} ·{' '}
+        {card.main ? label(card.main) : 'No main decision'} ·{' '}
         {count(card.details.length, 'detail')}
       </p>
       <StateDots states={card.states} />
@@ -185,6 +189,7 @@ function FeaturePage({
     () => new Map<number, Decision>(report.decisions.map(d => [d.number, d])),
     [report]
   )
+  const label = useMemo(() => decisionLabelIn(report.decisions), [report])
   return (
     <article className="feature-page" aria-label={feature.label}>
       <button type="button" className="close" onClick={onBack}>
@@ -201,7 +206,7 @@ function FeaturePage({
       <ConsolidatedRules
         feature={feature}
         consolidationOf={consolidationOf}
-        label={decisionLabelIn(report.decisions)}
+        label={label}
       />
       <section className="rules" aria-label="Rules in force">
         <h3 className="rules-title">Rules in force</h3>
@@ -213,15 +218,14 @@ function FeaturePage({
           <section
             key={entry.decision.number}
             className="reading-entry"
-            aria-label={decisionLabel(entry.decision)}
+            aria-label={label(entry.decision)}
           >
             <header className="reading-head">
               <p className="detail-kicker">
                 {entry.role === 'main' ? 'Main decision' : 'Detail'}
               </p>
               <h4 className="reading-title">
-                <code>{decisionLabel(entry.decision)}</code>{' '}
-                {entry.decision.title}
+                <code>{label(entry.decision)}</code> {entry.decision.title}
               </h4>
               <p className="reading-meta">
                 <StateBadge state={entry.state} /> {entry.decision.rawStatus}
@@ -238,10 +242,7 @@ function FeaturePage({
             {entry.changedElsewhere.length > 0 && (
               <p className="hint">
                 Also changed by decisions of other features:{' '}
-                {entry.changedElsewhere
-                  .map(n => decisionLabel(decisions.get(n) ?? n))
-                  .join(', ')}
-                .
+                {entry.changedElsewhere.map(n => label(n)).join(', ')}.
               </p>
             )}
             {entry.replaces.length > 0 && (

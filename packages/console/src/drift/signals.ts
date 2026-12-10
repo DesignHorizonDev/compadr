@@ -91,6 +91,8 @@ export interface ReportIndex {
   report: DriftReport
   decision(number: number): Decision | undefined
   reference(id: string): CodeReference | undefined
+  /** The label of a decision among those of the report. */
+  label(decision: number | DecisionName): string
 }
 
 export function indexReport(report: DriftReport): ReportIndex {
@@ -100,6 +102,7 @@ export function indexReport(report: DriftReport): ReportIndex {
     report,
     decision: number => decisions.get(number),
     reference: id => references.get(id),
+    label: decisionLabelIn(report.decisions),
   }
 }
 
@@ -113,20 +116,50 @@ export interface DecisionName {
 // The date that starts the name of a dated record: `20200924-…`, `2020-09-24-…`.
 const NAME_DATE = /^(\d{4})-?(\d{2})-?(\d{2})-/
 
-/**
- * The label of a decision: `ADR-0012` for a numbered record, and the date of
- * its name (`2020-09-24`) for a record named by its date, whose number is a
- * rank that nobody writes.
- */
-export function decisionLabel(decision: number | DecisionName): string {
+// The day of a dated name, written with dashes, or null for another name.
+function dayOf(name: string | undefined): string | null {
+  const date = name === undefined ? null : NAME_DATE.exec(name)
+  return date === null ? null : `${date[1]}-${date[2]}-${date[3]}`
+}
+
+// The days that name more than one dated record among `decisions`.
+function sharedDays(decisions: readonly DecisionName[]): Set<string> {
+  const seen = new Map<string, string>()
+  const shared = new Set<string>()
+  for (const { name } of decisions) {
+    const day = dayOf(name)
+    if (day === null) continue
+    if (seen.has(day) && seen.get(day) !== name) shared.add(day)
+    seen.set(day, name!)
+  }
+  return shared
+}
+
+function labelWith(
+  decision: number | DecisionName,
+  shared: ReadonlySet<string>
+): string {
   const { number, name } =
     typeof decision === 'number'
       ? { number: decision, name: undefined }
       : decision
-  const date = name === undefined ? null : NAME_DATE.exec(name)
-  return date === null
-    ? `ADR-${String(number).padStart(4, '0')}`
-    : `${date[1]}-${date[2]}-${date[3]}`
+  const day = dayOf(name)
+  if (day === null) return `ADR-${String(number).padStart(4, '0')}`
+  return shared.has(day) ? `${day} ${name!.replace(NAME_DATE, '')}` : day
+}
+
+/**
+ * The label of a decision: `ADR-0012` for a numbered record, and the date of
+ * its name (`2020-09-24`) for a record named by its date, whose number is a
+ * rank that nobody writes. When another record among `among` has the same
+ * date, the label adds the rest of the name
+ * (`2020-10-16 use-the-adr-slug-as-its-unique-id`).
+ */
+export function decisionLabel(
+  decision: number | DecisionName,
+  among: readonly DecisionName[] = []
+): string {
+  return labelWith(decision, sharedDays(among))
 }
 
 /**
@@ -135,9 +168,16 @@ export function decisionLabel(decision: number | DecisionName): string {
  */
 export function decisionLabelIn(
   decisions: readonly DecisionName[]
-): (number: number) => string {
+): (decision: number | DecisionName) => string {
   const byNumber = new Map(decisions.map(d => [d.number, d]))
-  return number => decisionLabel(byNumber.get(number) ?? number)
+  const shared = sharedDays(decisions)
+  return decision =>
+    labelWith(
+      typeof decision === 'number'
+        ? (byNumber.get(decision) ?? decision)
+        : decision,
+      shared
+    )
 }
 
 /** `Oct 4, 2026`, in UTC so that every viewer reads the same date. */
@@ -220,7 +260,7 @@ export function describeSignal(
       return {
         ...base,
         target: `${signal.file}:${signal.line}`,
-        note: `replaced by ${signal.supersededBy.map(decisionLabel).join(', ')}`,
+        note: `replaced by ${signal.supersededBy.map(n => index.label(n)).join(', ')}`,
         citedAt: null,
       }
     case 'unknown-decision-cited':

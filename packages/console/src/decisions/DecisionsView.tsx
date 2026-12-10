@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { proposedApplied, type DriftReport } from '@compadr/format'
-import { decisionLabel } from '../drift/signals.ts'
+import { decisionLabelIn, type DecisionName } from '../drift/signals.ts'
 import { StateBadge } from '../features/FeaturesView.tsx'
 import { useDraft } from '../drafts/draft-context.tsx'
 import { formatDate } from '../drift/signals.ts'
@@ -115,16 +115,18 @@ const STATE_LABELS: Record<DecisionRow['state'], string> = {
   'in-sync': 'In sync',
 }
 
+type Label = (decision: number | DecisionName) => string
+
 const statusLabel = (row: DecisionRow) =>
   row.decision.status === 'unknown'
     ? row.decision.rawStatus || 'No status'
     : row.decision.status[0]!.toUpperCase() + row.decision.status.slice(1)
 
 /** The text that the search covers, beyond the columns that the table shows. */
-function searchText(row: DecisionRow): string {
+function searchText(row: DecisionRow, label: Label): string {
   const text = row.decision.text
   return [
-    decisionLabel(row.decision),
+    label(row.decision),
     ...(text?.relations ?? []),
     ...(text?.sections ?? []).flatMap(section => [
       section.heading ?? '',
@@ -136,7 +138,8 @@ function searchText(row: DecisionRow): string {
 }
 
 function decisionColumns(
-  onSelect: (number: number) => void
+  onSelect: (number: number) => void,
+  label: Label
 ): DataColumn<DecisionRow>[] {
   return [
     {
@@ -149,7 +152,7 @@ function decisionColumns(
           className="signal-title"
           onClick={() => onSelect(row.decision.number)}
         >
-          <code>{decisionLabel(row.decision)}</code> {row.decision.title}
+          <code>{label(row.decision)}</code> {row.decision.title}
         </button>
       ),
       hideable: false,
@@ -216,7 +219,7 @@ function decisionColumns(
       // The text of the decision: searched, never shown.
       id: 'text',
       header: 'Text',
-      value: searchText,
+      value: row => searchText(row, label),
       hidden: true,
       hideable: false,
       sortable: false,
@@ -364,7 +367,11 @@ function DecisionList({
     ({ decision }) => !inDraft?.decisions.has(decision.number)
   )
   const acceptedInDraft = allApplied.length - applied.length
-  const columns = useMemo(() => decisionColumns(onSelect), [onSelect])
+  const label = useMemo(() => decisionLabelIn(report.decisions), [report])
+  const columns = useMemo(
+    () => decisionColumns(onSelect, label),
+    [onSelect, label]
+  )
   const shown = useMemo(
     () => searched.filter(row => tallyOf(row, tally)),
     [searched, tally]
@@ -431,7 +438,7 @@ function DecisionList({
                   <li key={decision.number} className="proposed-applied-row">
                     <div>
                       <p className="proposed-applied-title">
-                        <code>{decisionLabel(decision)}</code> {decision.title}
+                        <code>{label(decision)}</code> {decision.title}
                       </p>
                       <p className="proposed-applied-detail muted">
                         Cited by {count(files.length, 'code file')}
@@ -442,7 +449,7 @@ function DecisionList({
                     <Button
                       size="small"
                       onClick={() => onSelect(decision.number)}
-                      aria-label={`Open the decision ${decisionLabel(decision)}`}
+                      aria-label={`Open the decision ${label(decision)}`}
                     >
                       Open the decision
                     </Button>
