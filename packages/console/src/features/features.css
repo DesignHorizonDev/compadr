@@ -149,3 +149,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The correction of a feature, in the right column of its page. */
+.feature-form {
+  display: grid;
+  gap: 6px;
+}
+
+.feature-form input,
+.feature-form textarea,
+.feature-form select {
+  font: inherit;
+  width: 100%;
+}
+
+.feature-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}

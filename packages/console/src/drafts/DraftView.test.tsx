@@ -74,6 +74,7 @@ function memoryServer() {
     anchor: () => Promise.reject(new Error('not in this test')),
     accept: () => Promise.reject(new Error('not in this test')),
     validateRules: () => Promise.reject(new Error('not in this test')),
+    feature: () => Promise.reject(new Error('not in this test')),
     init: () => Promise.reject(new Error('not in this test')),
   }
   return { source, drafts, checks }

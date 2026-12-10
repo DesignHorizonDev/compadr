@@ -106,6 +106,7 @@ function draftContext(init: (reportId: string) => Promise<DraftState>) {
     anchor: reject,
     accept: reject,
     validateRules: reject,
+    feature: reject,
     init,
     actions: new Set(['init'] as const),
     showReport: () => {},

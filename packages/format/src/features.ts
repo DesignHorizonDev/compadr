@@ -115,6 +115,11 @@ function readMember(value: unknown): FeatureMember | null {
   return /^[^\s/]+$/.test(name) ? { name } : null
 }
 
+/** Whether the glossary reads a path: relative to the repository, without `..`. */
+export function isCodePath(path: string): boolean {
+  return readPath(path) !== null
+}
+
 /** A path of the code: relative to the repository, without `..`. */
 function readPath(value: unknown): string | null {
   if (typeof value !== 'string') return null
@@ -246,9 +251,10 @@ export function parseFeatureGlossary(text: string): FeatureGlossary {
 }
 
 const GLOSSARY_HEADER = [
-  '# Features of the decision records. Each record names its feature in',
-  '# compadr.feature, and a detail decision names the main decision in',
-  '# compadr.parent.',
+  '# Features of the decision records. Each entry gives the label of a',
+  '# feature, its main decision, and can describe it, name the paths of its',
+  '# code and list its decisions. A record can also name its feature in',
+  '# compadr.feature.',
 ].join('\n')
 
 /** The main decision that the glossary writes: its number or its name. */
@@ -258,7 +264,9 @@ function mainOf(feature: FeatureEntry): number | string | null {
 
 /**
  * Writes `features` into the glossary `existing` (or a new one). Other
- * features and the comments of the file are kept.
+ * features and the comments of the file are kept. A description or paths
+ * given replace those of the entry, and an empty one removes them; the
+ * other keys of the entry stay.
  */
 export function writeFeatureGlossary(
   existing: string | null,
@@ -290,12 +298,26 @@ export function writeFeatureGlossary(
             : { label: feature.label, main: mainOf(feature) }
         )
       )
-      continue
+    } else {
+      document.setIn([feature.id, 'label'], feature.label)
+      const main = mainOf(feature)
+      if (main === null) document.deleteIn([feature.id, 'main'])
+      else document.setIn([feature.id, 'main'], main)
     }
-    document.setIn([feature.id, 'label'], feature.label)
-    const main = mainOf(feature)
-    if (main === null) document.deleteIn([feature.id, 'main'])
-    else document.setIn([feature.id, 'main'], main)
+    const { description, paths } = feature
+    // The glossary reads no other path: writing one would lose it silently.
+    const outside = paths?.find(path => !isCodePath(path))
+    if (outside !== undefined) {
+      throw new FeatureGlossaryError(
+        `${outside}: not a path of the repository (absolute, or with ..)`
+      )
+    }
+    if (description === '') document.deleteIn([feature.id, 'description'])
+    else if (description !== undefined)
+      document.setIn([feature.id, 'description'], description)
+    if (paths?.length === 0) document.deleteIn([feature.id, 'paths'])
+    else if (paths !== undefined)
+      document.setIn([feature.id, 'paths'], document.createNode(paths))
   }
   const yaml = document.toString({
     lineWidth: 0,

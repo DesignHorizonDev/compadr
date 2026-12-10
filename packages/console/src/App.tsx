@@ -440,6 +440,12 @@ export function App({
         : drafts
             .validateRules(selectedId, { ...request, draft: draftName })
             .then(changed(selectedId)),
+    feature: request =>
+      drafts === undefined || selectedId === undefined
+        ? unavailable()
+        : drafts
+            .feature(selectedId, { ...request, draft: draftName })
+            .then(changed(selectedId)),
     ...repositoryDraftActions(drafts, draftName, changed, acceptedActions),
     showReport: id => {
       setReportId(id)

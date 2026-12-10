@@ -562,6 +562,57 @@ describe('the drafts of the console server', () => {
     expect((await fetch(`${url}/api/drafts/unknown`)).status).toBe(404)
   })
 
+  it('corrects the entry of a feature once, and refuses a bad body', async () => {
+    const other = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/adr/0001-trash.md':
+            '# ADR 0001 — Trash\n\n- **Status:** Accepted\n\nSee `src/trash.ts`.\n',
+          'docs/adr/features.yml': 'trash:\n  label: Trash\n  main: 1\n',
+          'src/trash.ts': 'one\n',
+        },
+      },
+    ])
+    other.git('config', 'user.name', 'Console Author')
+    other.git('config', 'user.email', 'console@example.com')
+    const result = await runConsole(
+      [other.path, '--port', '0', '--cache-dir', cacheDir, '--no-github'],
+      { out: () => {}, err: () => {} },
+      { pages }
+    )
+    if (typeof result === 'number') throw new Error(`exit ${result}`)
+    try {
+      const address = result.address()
+      if (typeof address !== 'object' || address === null) throw new Error()
+      const at = `http://127.0.0.1:${address.port}`
+      const [otherId] = repositoryIds([other.path])
+      const correct = (paths: unknown) =>
+        fetch(`${at}/api/drafts/${otherId}/features`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin: at },
+          body: JSON.stringify({
+            ...{ feature: 'trash', label: 'Trash and restore' },
+            ...{ description: '', paths, main: 1 },
+          }),
+        }).then(async r => [r.status, (await r.json()) as unknown] as const)
+      const [status, draft] = await correct(['src/trash.ts'])
+      expect(status).toBe(200)
+      expect((draft as DraftState).commits.map(c => c.subject)).toEqual([
+        'docs(adr): correct the feature Trash and restore',
+      ])
+      // The same request again adds no commit.
+      expect(await correct(['src/trash.ts'])).toEqual([
+        400,
+        { error: 'the entry trash of docs/adr/features.yml already reads so' },
+      ])
+      expect((await correct('x'))[0]).toBe(400)
+    } finally {
+      await new Promise(done => result.close(done))
+      other.remove()
+    }
+  })
+
   it('refuses a first record in a folder that holds one, and an unknown kind', async () => {
     const held = await post(`/api/drafts/${id}/init`, { kind: 'template' })
     expect(held.status).toBe(400)
