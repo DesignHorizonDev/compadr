@@ -67,9 +67,10 @@ export function OverviewPurpose({
   repositories: readonly RepositoryOverview[]
   /** The console keeps drafts: a correction goes to a draft. */
   drafts: boolean
-  /** The first record of a repository without records, in its draft. */
-  firstInDraft?: FirstRecordInDraft
+  /** The first records of repositories without records, in their drafts. */
+  firstInDraft?: readonly FirstRecordInDraft[]
 }) {
+  const firsts = firstInDraft ?? []
   const withRecords = repositories.filter(r => r.decisions.total > 0)
   const withoutRecords = repositories.filter(r => r.decisions.total === 0)
   const sum = states(withRecords)
@@ -92,15 +93,29 @@ export function OverviewPurpose({
       })
     }
   }
-  if (withRecords.length > 0 && withoutRecords.length > 0) {
+  // A repository whose first record waits in its draft has a record to
+  // publish: the band names the draft instead.
+  const waiting = withoutRecords.filter(
+    r => !firsts.some(first => first.repository === r.name)
+  )
+  if (withRecords.length > 0 && waiting.length > 0) {
     pills.push({
       tone: 'info',
       text:
-        withoutRecords.length === 1
-          ? `${withoutRecords[0]!.name} has no record yet`
-          : `${numbers.format(withoutRecords.length)} repositories have no record yet`,
+        waiting.length === 1
+          ? `${waiting[0]!.name} has no record yet`
+          : `${numbers.format(waiting.length)} repositories have no record yet`,
     })
   }
+  const inDraft =
+    firsts.length === 0
+      ? undefined
+      : firsts
+          .map(
+            first =>
+              `The draft ${first.draft} holds the first record of ${first.repository}, ADR-${String(first.record).padStart(4, '0')}. The repository holds it once a person publishes the draft.`
+          )
+          .join(' ')
 
   return (
     <section className="overview-purpose" aria-labelledby="overview-purpose">
@@ -118,8 +133,8 @@ export function OverviewPurpose({
         <p>
           Compadr reads the decision records of a repository and compares each
           decision with the code that cites it.{' '}
-          {firstInDraft !== undefined
-            ? `The draft ${firstInDraft.draft} holds the first record of ${firstInDraft.repository}, ADR-${String(firstInDraft.record).padStart(4, '0')}. The repository holds it once a person publishes the draft.`
+          {inDraft !== undefined
+            ? inDraft
             : several
               ? 'None of these repositories has a record yet.'
               : 'This repository has no record yet.'}
@@ -128,11 +143,13 @@ export function OverviewPurpose({
             ' Once a first record exists, each correction adds a commit to the draft, and a person publishes the draft as one pull request.'}
         </p>
       ) : (
-        drafts && (
+        (drafts || inDraft !== undefined) && (
           <p>
-            {several
-              ? 'Each correction adds a commit to the draft of its repository. A person publishes each draft as one pull request.'
-              : 'Each correction adds a commit to the draft. A person publishes the draft as one pull request.'}
+            {inDraft !== undefined && `${inDraft} `}
+            {drafts &&
+              (several
+                ? 'Each correction adds a commit to the draft of its repository. A person publishes each draft as one pull request.'
+                : 'Each correction adds a commit to the draft. A person publishes the draft as one pull request.')}
           </p>
         )
       )}

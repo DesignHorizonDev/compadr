@@ -3,10 +3,7 @@ import { useEffect, useState } from 'react'
 import { decisionLabel } from '../drift/signals.ts'
 import { fetchInventory } from '../documents/inventory.ts'
 import { ActionBanner, Button } from '../ui/index.ts'
-import type {
-  FirstRecordAction,
-  FirstRecordStart,
-} from './FirstRecordButton.tsx'
+import type { FirstRecordAction, FirstRecordStart } from './first-record.ts'
 import type { StepAction, StepText } from './next-step-text.ts'
 
 const numbers = new Intl.NumberFormat('en-US')
@@ -69,6 +66,7 @@ export function FirstRecordStep({
   kicker,
   action,
   onAction,
+  primary = true,
   loadInventory = fetchInventory,
 }: {
   reportId: string
@@ -79,6 +77,8 @@ export function FirstRecordStep({
   kicker: string
   action: FirstRecordAction
   onAction: (action: StepAction) => void
+  /** The next step of the page, whose button is primary. */
+  primary?: boolean
   loadInventory?: (reportId: string) => Promise<Inventory | null>
 }) {
   const [inventory, setInventory] = useState<Inventory | null>(null)
@@ -135,7 +135,7 @@ export function FirstRecordStep({
         <div className="first-record-actions">
           <Button
             size="small"
-            variant="primary"
+            variant={primary ? 'primary' : 'secondary'}
             disabled={state.state === 'writing'}
             onClick={() => {
               setState({ state: 'writing' })

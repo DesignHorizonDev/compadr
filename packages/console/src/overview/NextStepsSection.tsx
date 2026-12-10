@@ -3,10 +3,7 @@ import { parseNextSteps, type NextStepList } from '@compadr/format'
 import type { PortalOverview, RepositoryOverview } from '../portal.ts'
 import { ActionBanner, Button, Card, StatusPill } from '../ui/index.ts'
 import { FirstRecordStep, type CitedNumber } from './FirstRecordStep.tsx'
-import {
-  FirstRecordButton,
-  type FirstRecordAction,
-} from './FirstRecordButton.tsx'
+import type { FirstRecordAction } from './first-record.ts'
 import { fetchNextSteps } from './next-steps.ts'
 import { useServedView } from '../served-views.ts'
 import type { ViewId } from '../views.ts'
@@ -70,18 +67,21 @@ export interface NextStepsSectionProps {
    * not accept it. The step of a first record then shows no button for it.
    */
   firstRecord?: FirstRecordAction
-  /** The decisions that the current draft accepts, for its repository. */
-  draft?: AcceptedInDraft
+  /**
+   * The decisions that the current draft accepts, for its repository, and
+   * the drafts that hold the first record of a repository without records.
+   */
+  drafts?: readonly AcceptedInDraft[]
   /** The numbers that the code cites without a record, by report. */
   cited?: Record<string, readonly CitedNumber[]>
 }
 
 /** The acceptances of the draft, when it starts from this report. */
 export function draftOf(
-  draft: AcceptedInDraft | undefined,
+  drafts: readonly AcceptedInDraft[],
   reportId: string
 ): DraftAcceptance | undefined {
-  return draft?.baseReportId === reportId ? draft : undefined
+  return drafts.find(draft => draft.baseReportId === reportId)
 }
 
 /** One line of the list: a step and the repository that it belongs to. */
@@ -233,7 +233,7 @@ export function NextStepsSection({
   steps,
   onAction,
   firstRecord,
-  draft,
+  drafts = [],
   cited = {},
 }: NextStepsSectionProps) {
   const served = useServedView()
@@ -243,7 +243,7 @@ export function NextStepsSection({
         r.reportId,
         r.name,
         steps[r.reportId] ?? { state: 'loading' },
-        draftOf(draft, r.reportId),
+        draftOf(drafts, r.reportId),
         served,
         firstRecord !== undefined,
         r.decisions.total === 0
@@ -275,8 +275,36 @@ export function NextStepsSection({
     line =>
       line !== primary && !acts(line) && (line.alert || line.step.blocking)
   )
+  // The first record of every other repository without records keeps the
+  // whole step, with its choice of a start, in sight.
+  const firstRecords =
+    firstRecord === undefined
+      ? []
+      : lines.filter(line => line !== primary && line.step.firstRecord)
   const others = lines.filter(
-    line => line !== primary && !pinned.includes(line)
+    line =>
+      line !== primary && !pinned.includes(line) && !firstRecords.includes(line)
+  )
+  const firstRecordStep = (line: StepLine, primaryButton: boolean) => (
+    <FirstRecordStep
+      key={line.key}
+      reportId={line.reportId}
+      repository={line.repository}
+      step={line.step}
+      cited={cited[line.reportId] ?? []}
+      // The kicker of the banner names the next step of the page; the
+      // others name their repository only.
+      kicker={
+        !primaryButton
+          ? line.repository
+          : severalRepositories
+            ? `Next step\u00a0· ${line.repository}`
+            : 'Next step'
+      }
+      action={firstRecord!}
+      primary={primaryButton}
+      onAction={action => onAction(line.reportId, action)}
+    />
   )
 
   const item = (line: StepLine, named: boolean) => (
@@ -293,7 +321,6 @@ export function NextStepsSection({
       <StepActions
         line={line}
         primary={false}
-        firstRecord={firstRecord}
         severalRepositories={severalRepositories}
         onAction={onAction}
       />
@@ -315,15 +342,7 @@ export function NextStepsSection({
     : 'Next step'
   const banner =
     primary.step.firstRecord && firstRecord ? (
-      <FirstRecordStep
-        reportId={primary.reportId}
-        repository={primary.repository}
-        step={primary.step}
-        cited={cited[primary.reportId] ?? []}
-        kicker={kicker}
-        action={firstRecord}
-        onAction={action => onAction(primary.reportId, action)}
-      />
+      firstRecordStep(primary, true)
     ) : (
       <ActionBanner
         tone={primary.step.pill.tone}
@@ -340,7 +359,6 @@ export function NextStepsSection({
           <StepActions
             line={primary}
             primary
-            firstRecord={firstRecord}
             severalRepositories={severalRepositories}
             onAction={onAction}
           />
@@ -356,6 +374,7 @@ export function NextStepsSection({
       {/* A blocking step and a failure have no action: they never take the
           banner, and stay in the list with their live region. */}
       {banner}
+      {firstRecords.map(line => firstRecordStep(line, false))}
       {pinned.length > 0 && (
         <ol className="next-steps-list next-steps-pinned">
           {pinned.map(line => item(line, severalRepositories))}
@@ -416,23 +435,20 @@ function seeDocuments(count: number): string {
 function StepActions({
   line,
   primary,
-  firstRecord,
   severalRepositories,
   onAction,
 }: {
   line: StepLine
   /** The step of the banner, whose first button is primary. */
   primary: boolean
-  firstRecord: FirstRecordAction | undefined
   severalRepositories: boolean
   onAction: (reportId: string, action: StepAction) => void
 }) {
-  const writes = line.step.firstRecord && firstRecord
   // Only the step of a first record folds the documents in, and links to them.
   const documents = line.step.firstRecord
     ? line.step.candidates?.documents
     : undefined
-  if (!line.step.action && !writes) return null
+  if (!line.step.action) return null
   return (
     <div className="next-step-actions">
       {line.step.method && (
@@ -440,20 +456,10 @@ function StepActions({
           {line.step.method === 'ai' ? 'AI' : 'Automatic'}
         </span>
       )}
-      {writes && (
-        <FirstRecordButton
-          reportId={line.reportId}
-          action={firstRecord}
-          variant={primary ? 'primary' : 'secondary'}
-          onWritten={() =>
-            onAction(line.reportId, { view: 'draft', label: 'Open the draft' })
-          }
-        />
-      )}
       {line.step.action && (
         <Button
           size="small"
-          variant={primary && !writes ? 'primary' : 'secondary'}
+          variant={primary ? 'primary' : 'secondary'}
           aria-label={
             severalRepositories
               ? `${line.step.action.label} of ${line.repository}`

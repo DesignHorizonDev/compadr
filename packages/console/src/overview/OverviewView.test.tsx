@@ -849,6 +849,136 @@ describe('OverviewView first record', () => {
     expect(screen.queryByText(/has no record yet/)).toBeNull()
   })
 
+  describe('with several repositories', () => {
+    const empty = (reportId: string, name: string) => ({
+      ...OVERVIEW.repositories[1]!,
+      reportId,
+      name,
+      decisions: { total: 0, inForce: 0, proposed: 0 },
+      signals: { broken: 0, review: 0, order: 0 },
+    })
+    const overview: PortalOverview = {
+      ...OVERVIEW,
+      repositories: [
+        OVERVIEW.repositories[0]!,
+        empty('one', 'first-empty'),
+        empty('two', 'second-empty'),
+      ],
+      problems: [],
+    }
+    const steps: Record<string, NextStepList> = {
+      api: STEPS.api!,
+      one: {
+        ...EMPTY,
+        repository: { ...EMPTY.repository, name: 'first-empty' },
+      },
+      two: {
+        ...EMPTY,
+        repository: { ...EMPTY.repository, name: 'second-empty' },
+      },
+    }
+    const reject = () => Promise.reject(new Error('not in this test'))
+    function renderSeveral(drafts: Partial<DraftContextValue>) {
+      render(
+        <DraftContext.Provider
+          value={{
+            draft: null,
+            check: reject,
+            anchor: reject,
+            accept: reject,
+            validateRules: reject,
+            feature: reject,
+            init: vi.fn(() => Promise.resolve({} as DraftState)),
+            actions: new Set(['init'] as const),
+            showReport: () => {},
+            selectDraft: () => {},
+            ...drafts,
+          }}
+        >
+          <OverviewView
+            overview={overview}
+            portal={fakePortal({ queue: () => Promise.resolve({ rows: [] }) })}
+            onOpenRepository={() => {}}
+            onOpenDecision={() => {}}
+            loadSteps={id => Promise.resolve(steps[id] ?? null)}
+            reports={{
+              get: id =>
+                Promise.resolve({
+                  decisions:
+                    id === 'two--draft'
+                      ? [{ number: 3, status: 'proposed' }]
+                      : [],
+                } as unknown as DriftReport),
+            }}
+          />
+        </DraftContext.Provider>
+      )
+      return userEvent.setup()
+    }
+
+    it('gives every repository without records the whole step of a first record, outside the other steps', async () => {
+      const init = vi.fn(() => Promise.resolve({} as DraftState))
+      const user = renderSeveral({ init })
+      const first = await screen.findByRole('region', {
+        name: /Write the first record of first-empty/,
+      })
+      const second = await screen.findByRole('region', {
+        name: /Write the first record of second-empty/,
+      })
+      for (const step of [first, second]) {
+        expect(
+          within(step).getByRole('combobox', { name: 'Start from' })
+        ).toBeTruthy()
+        expect(
+          within(step).getByRole('option', {
+            name: 'An empty record from the template',
+          })
+        ).toBeTruthy()
+        expect(step.closest('details')).toBeNull()
+      }
+      // The step of the repository with records keeps the banner.
+      expect(screen.getByText('Next step · billing-api')).toBeTruthy()
+      expect(
+        screen.queryByRole('button', {
+          name: 'Write a first record from a template',
+        })
+      ).toBeNull()
+      await user.click(
+        within(second).getByRole('button', { name: 'Write the first record' })
+      )
+      expect(init).toHaveBeenCalledWith('two', { kind: 'template' })
+    })
+
+    it('names in the top band the draft that holds the first record of another repository', async () => {
+      const read = vi.fn((reportId: string) =>
+        Promise.resolve(
+          reportId === 'two'
+            ? ({
+                name: 'console',
+                baseReportId: 'two',
+                reportId: 'two--draft',
+                commits: [
+                  { commit: 'c', subject: 's', author: 'a', authorEmail: 'e' },
+                ],
+              } as unknown as DraftState)
+            : null
+        )
+      )
+      renderSeveral({ read })
+      expect(
+        await screen.findByText(
+          'The draft console holds the first record of second-empty, ADR-0003. The repository holds it once a person publishes the draft.',
+          { exact: false }
+        )
+      ).toBeTruthy()
+      expect(screen.getByText('first-empty has no record yet')).toBeTruthy()
+      expect(screen.queryByText(/second-empty has no record yet/)).toBeNull()
+      expect(screen.queryByText(/2 repositories have no record yet/)).toBeNull()
+      expect(read).toHaveBeenCalledWith('one')
+      expect(read).toHaveBeenCalledWith('two')
+    })
+  })
+
   it('says that the steps of a repository without records wait for the list of its documents', () => {
     render(
       <OverviewView

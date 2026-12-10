@@ -38,6 +38,11 @@ export interface DraftContextValue {
   showReport: (id: string) => void
   /** Makes the actions fill another draft of the repository, by name. */
   selectDraft: (name: string) => void
+  /**
+   * Reads the draft of the repository of report `reportId`, which need not
+   * be the report on screen. Absent when the console keeps no draft.
+   */
+  read?: (reportId: string) => Promise<DraftState | null>
 }
 
 const NO_DRAFT: DraftContextValue = {
@@ -69,11 +74,12 @@ export function repositoryDraftActions(
   changed: (reportId: string) => (state: DraftState) => DraftState,
   /** The actions that the server accepts, when it says so. */
   accepted: ReadonlySet<DraftActionName> = EVERY_ACTION
-): Pick<DraftContextValue, 'init' | 'actions'> {
+): Pick<DraftContextValue, 'init' | 'actions' | 'read'> {
   if (drafts === undefined) {
     return { init: NO_DRAFT.init, actions: NO_DRAFT.actions }
   }
   return {
+    read: reportId => drafts.get(reportId, draftName),
     init: (reportId, request) =>
       drafts
         .init(reportId, { ...request, draft: draftName })
