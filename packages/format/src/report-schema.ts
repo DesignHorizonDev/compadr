@@ -406,6 +406,42 @@ export const FeatureSchema = z.object({
     .describe(
       'Paths of the code of the feature, from features.yml, or from the folder of a feature proposed from the code'
     ),
+  pathFiles: z
+    .object({
+      paths: z
+        .array(
+          z.object({
+            path: z.string(),
+            files: z
+              .int()
+              .min(0)
+              .describe('Files of code that the path matches; 0 when none'),
+          })
+        )
+        .describe('Each path of the feature, in its order'),
+      cited: z
+        .int()
+        .min(0)
+        .describe(
+          'Files of code under the paths that are linked to a decision of the feature: its record cites the file or its folder, or the file cites the decision in its code'
+        ),
+      uncited: z
+        .int()
+        .min(0)
+        .describe(
+          'Files of code under the paths that are linked to no decision of the feature'
+        ),
+      uncitedFiles: z
+        .array(z.string())
+        .optional()
+        .describe(
+          'The first 20 uncited files of a declared feature, in path order. A proposed feature has none: its paths name its files'
+        ),
+    })
+    .optional()
+    .describe(
+      'The files of code that the paths of the feature cover. The paths give no drift signal'
+    ),
   source: z
     .enum(['declared', 'proposed'])
     .describe(
