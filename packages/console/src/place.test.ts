@@ -101,7 +101,6 @@ describe('the address of a feature', () => {
   })
 
   it('names no page for a path that is not a feature', () => {
-    expect(readPlace('/features', '')).toEqual({ unknown: '/features' })
     expect(readPlace('/features/Trash', '')).toEqual({
       unknown: '/features/Trash',
     })
@@ -127,5 +126,13 @@ describe('the address of a feature', () => {
       })
     ).toBe('/features/proposed/billing')
     expect(placeAddress({ view: 'feature-map' })).toBe('/feature-map')
+  })
+
+  it('opens the map at /features, and writes its own address', () => {
+    expect(readPlace('/features', '?repository=atlas')).toEqual({
+      view: 'feature-map',
+      repository: 'atlas',
+    })
+    expect(placeAddress(readPlace('/features', ''))).toBe('/feature-map')
   })
 })

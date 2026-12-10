@@ -64,6 +64,9 @@ export function readPlace(pathname: string, search: string): Place {
   if (feature !== undefined) {
     place.view = 'feature-map'
     place.feature = feature
+  } else if (given === FEATURES && parts.length === 1) {
+    // The breadcrumb of a feature leads to /features: it opens the map.
+    place.view = 'feature-map'
   } else if (view !== undefined) {
     place.view = view
     if (viewEntry(view).item === 'decision')

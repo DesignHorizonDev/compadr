@@ -224,75 +224,87 @@ function FeaturePage({
           </span>
         }
       />
-      <ConsolidatedRules
-        feature={feature}
-        consolidationOf={consolidationOf}
-        label={label}
-      />
-      <section className="rules" aria-label="Rules in force">
-        <h3 className="rules-title">Rules in force</h3>
-        <p className="hint">
-          The main decision comes first, then its details in number order.
-          Struck-through text is a rule that a later decision replaces.
-        </p>
-        {entries.map(entry => (
-          <section
-            key={entry.decision.number}
-            className="reading-entry"
-            aria-label={label(entry.decision)}
-          >
-            <header className="reading-head">
-              <p className="detail-kicker">
-                {entry.role === 'main' ? 'Main decision' : 'Detail'}
-              </p>
-              <h4 className="reading-title">
-                <code>{label(entry.decision)}</code> {entry.decision.title}
-              </h4>
-              <p className="reading-meta">
-                <StateBadge state={entry.state} /> {entry.decision.rawStatus}
-                {entry.decision.date && ` · ${entry.decision.date}`}
-              </p>
-            </header>
-            {(entry.decision.text?.relations ?? []).length > 0 && (
-              <div className="reading-relations">
-                {entry.decision.text!.relations.map(relation => (
-                  <Markdown key={relation} source={relation} />
-                ))}
-              </div>
-            )}
-            {entry.changedElsewhere.length > 0 && (
-              <p className="hint">
-                Also changed by decisions of other features:{' '}
-                {entry.changedElsewhere.map(n => label(n)).join(', ')}.
-              </p>
-            )}
-            {entry.replaces.length > 0 && (
-              <ul className="replaced-rules" aria-label="Replaced rules">
-                {entry.replaces.map(rule => (
-                  <li key={`${rule.target}:${rule.quote}`}>
-                    <q>{rule.quote}</q>{' '}
-                    <span className="muted">
-                      {ruleWhereabouts(rule, decisions)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {entry.sections.length === 0 ? (
-              <p className="hint">This record has no Decision section.</p>
-            ) : (
-              entry.sections.map(section => (
-                <div key={section.line} className="reading-section">
-                  {section.heading && (
-                    <h5 className="reading-section-title">{section.heading}</h5>
-                  )}
-                  <Markdown source={section.markdown} marks={section.marks} />
-                </div>
-              ))
-            )}
+      {entries.length === 0 ? (
+        <p className="hint">No decision belongs to this feature yet.</p>
+      ) : (
+        <>
+          <ConsolidatedRules
+            feature={feature}
+            consolidationOf={consolidationOf}
+            label={label}
+          />
+          <section className="rules" aria-label="Rules in force">
+            <h3 className="rules-title">Rules in force</h3>
+            <p className="hint">
+              The main decision comes first, then its details in number order.
+              Struck-through text is a rule that a later decision replaces.
+            </p>
+            {entries.map(entry => (
+              <section
+                key={entry.decision.number}
+                className="reading-entry"
+                aria-label={label(entry.decision)}
+              >
+                <header className="reading-head">
+                  <p className="detail-kicker">
+                    {entry.role === 'main' ? 'Main decision' : 'Detail'}
+                  </p>
+                  <h4 className="reading-title">
+                    <code>{label(entry.decision)}</code> {entry.decision.title}
+                  </h4>
+                  <p className="reading-meta">
+                    <StateBadge state={entry.state} />{' '}
+                    {entry.decision.rawStatus}
+                    {entry.decision.date && ` · ${entry.decision.date}`}
+                  </p>
+                </header>
+                {(entry.decision.text?.relations ?? []).length > 0 && (
+                  <div className="reading-relations">
+                    {entry.decision.text!.relations.map(relation => (
+                      <Markdown key={relation} source={relation} />
+                    ))}
+                  </div>
+                )}
+                {entry.changedElsewhere.length > 0 && (
+                  <p className="hint">
+                    Also changed by decisions of other features:{' '}
+                    {entry.changedElsewhere.map(n => label(n)).join(', ')}.
+                  </p>
+                )}
+                {entry.replaces.length > 0 && (
+                  <ul className="replaced-rules" aria-label="Replaced rules">
+                    {entry.replaces.map(rule => (
+                      <li key={`${rule.target}:${rule.quote}`}>
+                        <q>{rule.quote}</q>{' '}
+                        <span className="muted">
+                          {ruleWhereabouts(rule, decisions)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {entry.sections.length === 0 ? (
+                  <p className="hint">This record has no Decision section.</p>
+                ) : (
+                  entry.sections.map(section => (
+                    <div key={section.line} className="reading-section">
+                      {section.heading && (
+                        <h5 className="reading-section-title">
+                          {section.heading}
+                        </h5>
+                      )}
+                      <Markdown
+                        source={section.markdown}
+                        marks={section.marks}
+                      />
+                    </div>
+                  ))
+                )}
+              </section>
+            ))}
           </section>
-        ))}
-      </section>
+        </>
+      )}
     </article>
   )
 }

@@ -419,4 +419,36 @@ describe('the address of a feature page', () => {
     )
     expect(screen.getByRole('button', { name: 'Billing' })).toBeTruthy()
   })
+
+  it('shows no rules in force for a feature without a decision', () => {
+    const report = makeReport(
+      {},
+      {
+        decisions: [],
+        features: [
+          {
+            id: 'vfs',
+            label: 'vfs',
+            main: null,
+            source: 'proposed',
+            decisions: [],
+          },
+        ],
+      }
+    )
+    render(
+      <FeaturesView
+        report={report}
+        open={{ id: 'vfs', proposed: true }}
+        onOpen={() => {}}
+      />
+    )
+    expect(
+      screen.getByText('No decision belongs to this feature yet.')
+    ).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Rules in force' })).toBeNull()
+    expect(
+      screen.queryByRole('region', { name: 'Consolidated rules' })
+    ).toBeNull()
+  })
 })
