@@ -240,13 +240,17 @@ describe('the drafts of a repository', () => {
       await screen.findByRole('button', { name: 'Draft changes' })
     )
     const others = within(
-      await screen.findByRole('list', {
+      await screen.findByRole('table', {
         name: 'Other drafts of the repository',
       })
     )
-    expect(others.getByRole('listitem').textContent).toBe(
-      'release · 1 commit by Bob, AnnUse'
-    )
+    const rows = others.getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(1)
+    expect(
+      within(rows[0]!)
+        .getAllByRole('cell')
+        .map(cell => cell.textContent)
+    ).toEqual(['release', '1', 'Bob, Ann', 'Use'])
     await user.click(
       others.getByRole('button', { name: 'Use the draft release' })
     )
@@ -255,7 +259,7 @@ describe('the drafts of a repository', () => {
         (_, element) =>
           element?.tagName === 'P' &&
           element.textContent ===
-            'A draft gathers the corrections made in the pages, such as “Mark as checked”, as commits. One pull request then publishes them together. The corrections go to the draft release.'
+            'The corrections of the pages go to the draft release.'
       )
     ).toBeTruthy()
     expect(asked).toContain('release')
