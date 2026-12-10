@@ -387,6 +387,16 @@ export function consoleDrafts(
     const tip = (
       await runGit(drafts.clone, 'rev-parse', [`${draft.branch}^{commit}`])
     ).trim()
+    return reportAt(repository, draft, tip)
+  }
+
+  /** The report of a commit of the draft, computed once. */
+  async function reportAt(
+    repository: DraftRepository,
+    draft: Draft,
+    tip: string
+  ): Promise<DriftReport> {
+    const drafts = await store(repository)
     let report = tips.get(tip)
     if (report === undefined) {
       report = (options.createReport ?? createDriftReport)(drafts.clone, {
@@ -710,7 +720,21 @@ export function consoleDrafts(
           'a feature needs its identifier, label, description, paths and main decision'
         )
       }
-      return add(
+      // Once the draft holds a glossary, its report proposes no feature from
+      // the code: a proposal comes from the report of the start of the draft.
+      const tipOf = async (repository: DraftRepository, draft: Draft) => {
+        const tip = await tipReport(repository, draft)
+        if (tip.features?.some(f => f.id === feature)) return tip
+        const start = await reportAt(repository, draft, draft.base)
+        const proposal = start.features?.find(
+          f => f.id === feature && f.source === 'proposed'
+        )
+        return proposal === undefined
+          ? tip
+          : { ...tip, features: [...(tip.features ?? []), proposal] }
+      }
+      return addFrom(
+        tipOf,
         reportId,
         request.draft,
         authorOf(actor),

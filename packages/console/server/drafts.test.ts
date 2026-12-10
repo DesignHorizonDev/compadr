@@ -613,6 +613,63 @@ describe('the drafts of the console server', () => {
     }
   })
 
+  it('declares a second proposal of the code once the draft holds a glossary', async () => {
+    const files: Record<string, string> = {}
+    for (const name of ['billing', 'mails']) {
+      files[`packages/${name}/package.json`] = `{ "name": "@atlas/${name}" }\n`
+      for (let index = 1; index <= 5; index++) {
+        files[`packages/${name}/src/f${index}.ts`] =
+          `export const f = ${index}\n`
+      }
+    }
+    const other = createFixtureRepo([{ date: '2026-01-10T09:00:00Z', files }])
+    other.git('config', 'user.name', 'Console Author')
+    other.git('config', 'user.email', 'console@example.com')
+    const result = await runConsole(
+      [other.path, '--port', '0', '--cache-dir', cacheDir, '--no-github'],
+      { out: () => {}, err: () => {} },
+      { pages }
+    )
+    if (typeof result === 'number') throw new Error(`exit ${result}`)
+    try {
+      const address = result.address()
+      if (typeof address !== 'object' || address === null) throw new Error()
+      const at = `http://127.0.0.1:${address.port}`
+      const [otherId] = repositoryIds([other.path])
+      const report = (await fetch(`${at}/api/reports/${otherId}`).then(r =>
+        r.json()
+      )) as DriftReport
+      const proposals = report.features!.filter(f => f.source === 'proposed')
+      expect(proposals.map(f => f.label)).toEqual([
+        '@atlas/billing',
+        '@atlas/mails',
+      ])
+      let last: DraftState | undefined
+      for (const feature of proposals) {
+        const response = await fetch(`${at}/api/drafts/${otherId}/features`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin: at },
+          body: JSON.stringify({
+            feature: feature.id,
+            label: feature.label,
+            description: '',
+            paths: feature.paths,
+            main: null,
+          }),
+        })
+        expect(response.status).toBe(200)
+        last = (await response.json()) as DraftState
+      }
+      expect(last!.commits.map(c => c.subject)).toEqual([
+        'docs(adr): declare the feature @atlas/billing',
+        'docs(adr): declare the feature @atlas/mails',
+      ])
+    } finally {
+      await new Promise(done => result.close(done))
+      other.remove()
+    }
+  })
+
   it('refuses a first record in a folder that holds one, and an unknown kind', async () => {
     const held = await post(`/api/drafts/${id}/init`, { kind: 'template' })
     expect(held.status).toBe(400)
