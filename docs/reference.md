@@ -127,6 +127,8 @@ When the folder of the records holds no record, the drift report carries a summa
 
 `compadr console` serves the console on the decisions of one or more repositories. It runs `compadr-console`, the program of `@compadr/console`: the console is under the FCL, so the command line never imports it.
 
+The Overview opens on a band that adds up the decisions of every repository by state, from the same `decisionStates`. Its title gives the number of decisions that the code departs from, which are the broken ones and those to review. A repository without a record adds no count, and the band names it. A server that leaves `decisionStates` out of a repository gets a general title without counts. A folded list under the band explains the terms of the page.
+
 The Overview gives each repository a card. The card shows a bar of its decisions by state, from `decisionStates` in each repository of the overview: `{ "broken", "review", "order", "inSync" }`. A decision counts once, in the state of its most severe signal, as the list of decisions shows it. The local console computes these counts from the report of the followed reference. A server that leaves the field out gets a bar of its signals by level instead, without an in-sync part.
 
 The server gives the inventory of the documents of a repository on `GET /api/inventory/<id>`, for the report `<id>`, as [`inventory.schema.json`](../packages/format/schema/inventory.schema.json) describes it. It computes the inventory at the commit of the report, once per commit. It answers 404 with `No such report` for an unknown report, and with `No inventory for this report` for a report without a repository, such as a local draft.
