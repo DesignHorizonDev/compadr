@@ -86,6 +86,12 @@ export interface InitDraftRequest {
    * `classic`: the first record of adr-tools, with the status accepted.
    */
   kind: 'template' | 'classic'
+  /**
+   * The start of a template: a document of the repository that looks like it
+   * holds decisions, or a decision number that the code cites without a
+   * record. Without it, the template cites the largest zone of the code.
+   */
+  start?: { document: string } | { number: number }
   draft?: string
 }
 

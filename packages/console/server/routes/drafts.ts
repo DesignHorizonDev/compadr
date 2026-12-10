@@ -121,6 +121,8 @@ const HANDLERS: { [A in DraftActionName]: DraftActionHandler<A> } = {
   init: {
     read: body => ({
       kind: body.kind as InitDraftRequest['kind'],
+      // The drafts check the start field by field.
+      start: body.start as InitDraftRequest['start'],
       draft: body.draft as string | undefined,
     }),
     run: (drafts, id, request, actor) => drafts.init(id, request, actor),

@@ -26,6 +26,7 @@ export {
   templateZone,
   type InitKind,
   type InitRequest,
+  type InitStart,
 } from './init-command.ts'
 export {
   buildProposeCorrection,
