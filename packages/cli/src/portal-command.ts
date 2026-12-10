@@ -2,6 +2,7 @@
 // the browser. The command line sends nothing over the network for it: it
 // prints a fixed address and asks the operating system to open it.
 import { spawn } from 'node:child_process'
+import type { About } from '@compadr/engine/about'
 
 /** Page of the hosted service that finds the portal of a team. */
 export const PORTAL_URL = 'https://app.compadr.io/portal'
@@ -39,7 +40,7 @@ export const openUrl: UrlOpener = url =>
 type Env = Record<string, string | undefined>
 
 /** A variable that is set, other than to "0" or "false". */
-function isOn(value: string | undefined): boolean {
+export function isOn(value: string | undefined): boolean {
   return (
     value !== undefined &&
     value !== '' &&
@@ -86,4 +87,20 @@ export function showsPortalHint(
   if (!interactive || isOn(env.CI) || isOn(env.COMPADR_NO_HINTS)) return false
   if (asksForJson(args)) return false
   return !args.some(arg => ['-h', '--help', '-v', '--version'].includes(arg))
+}
+
+/**
+ * The lines of `compadr portal --about`: each mode with its command, its
+ * sentence and its facts, then the links. The text comes from the engine,
+ * as on the page "Local and hosted" of the console.
+ */
+export function aboutLines(about: About): string[] {
+  const lines = [about.title]
+  for (const mode of about.modes) {
+    lines.push('', `${mode.name}: ${mode.command}`, `  ${mode.summary}`)
+    for (const feature of mode.features) lines.push(`  - ${feature}`)
+  }
+  lines.push('', 'Links:')
+  for (const link of about.links) lines.push(`  ${link.label}: ${link.target}`)
+  return lines
 }
