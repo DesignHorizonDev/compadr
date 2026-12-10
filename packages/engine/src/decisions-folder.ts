@@ -120,20 +120,29 @@ export function numberDatedRecords(
 /**
  * The label of each decision of a report, by its number. A record named by
  * its date is labelled by that date (`2020-09-24`), since its number is a
- * rank that nobody writes; a numbered record by `numbered`, such as
- * `ADR 0012`. A number that no decision carries takes the numbered form.
+ * rank that nobody writes. When two records share their date, the label adds
+ * the rest of the name (`2020-10-16 use-log4brains`). A numbered record
+ * takes the label of `numbered`, such as `ADR 0012`, and so does a number
+ * that no decision carries.
  */
 export function decisionLabels(
   decisions: readonly { number: number; name?: string }[],
   numbered: (number: number) => string
 ): (number: number) => string {
-  const dates = new Map<number, string>()
+  const dated = new Map<number, { date: string; slug: string }>()
+  const days = new Map<string, number>()
   for (const decision of decisions) {
     if (decision.name === undefined) continue
-    const dated = parseDatedFileName(`${decision.name}.md`)
-    if (dated !== null) dates.set(decision.number, dated.date)
+    const name = parseDatedFileName(`${decision.name}.md`)
+    if (name === null) continue
+    dated.set(decision.number, name)
+    days.set(name.date, (days.get(name.date) ?? 0) + 1)
   }
-  return number => dates.get(number) ?? numbered(number)
+  return number => {
+    const name = dated.get(number)
+    if (name === undefined) return numbered(number)
+    return days.get(name.date)! > 1 ? `${name.date} ${name.slug}` : name.date
+  }
 }
 
 function compare(a: string, b: string): number {

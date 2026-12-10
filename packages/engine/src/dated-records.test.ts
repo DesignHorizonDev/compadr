@@ -9,7 +9,7 @@ import {
 import { buildDraftRequest } from './assist.ts'
 import { checkReport } from './check.ts'
 import { renderIndex } from './generated.ts'
-import { numberDatedRecords } from './decisions-folder.ts'
+import { decisionLabels, numberDatedRecords } from './decisions-folder.ts'
 import { nextSteps } from './next-steps.ts'
 import { draftDecision, nextRecord } from './propose.ts'
 import { citedDecisions } from './read-corpus.ts'
@@ -327,5 +327,26 @@ describe('a repository of numbered records', () => {
       )
     )
     expect(withoutCommits(report)).toStrictEqual(withoutCommits(expected))
+  })
+})
+
+describe('decisionLabels', () => {
+  it('labels a dated record by its date, and adds its slug when the day is shared', () => {
+    const label = decisionLabels(
+      [
+        { number: 1, name: '20201016-use-log4brains' },
+        { number: 2, name: '2020-10-16-use-the-adr-slug-as-its-unique-id' },
+        { number: 3, name: '20201020-use-markdown' },
+        { number: 4 },
+      ],
+      n => `ADR ${n}`
+    )
+    expect([1, 2, 3, 4, 9].map(label)).toEqual([
+      '2020-10-16 use-log4brains',
+      '2020-10-16 use-the-adr-slug-as-its-unique-id',
+      '2020-10-20',
+      'ADR 4',
+      'ADR 9',
+    ])
   })
 })
