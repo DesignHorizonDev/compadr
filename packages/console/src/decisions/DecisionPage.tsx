@@ -12,6 +12,7 @@ import type { PlainSource } from '../assist.ts'
 import type { DraftState } from '../drafts.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
 import { LevelBadge } from '../drift/DriftView.tsx'
+import { LevelLegend } from '../drift/LevelLegend.tsx'
 import {
   decisionLabel,
   decisionLabelIn,
@@ -770,7 +771,10 @@ export function DecisionPageView({
               {page.links.length === 0 ? (
                 <p className="hint">The record cites no path and no symbol.</p>
               ) : (
-                <LinkSummary counts={counts} total={page.links.length} />
+                <>
+                  <LinkSummary counts={counts} total={page.links.length} />
+                  <LevelLegend />
+                </>
               )}
             </Card>
             {(plainOf !== undefined ||

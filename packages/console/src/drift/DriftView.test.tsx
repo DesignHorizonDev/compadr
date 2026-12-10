@@ -66,9 +66,12 @@ describe('DriftView', () => {
 
     await user.click(tab(/^Review order/))
     expect(screen.getAllByRole('row')).toHaveLength(1 + 2)
+    // The foot of the table and the legend both give the hint of the level.
     expect(
-      screen.getByText('Changes that order the review, without alert.')
-    ).toBeTruthy()
+      screen.getAllByText('Changes that order the review, without alert.')
+    ).toHaveLength(2)
+
+    expect(screen.getByText('What the levels mean')).toBeTruthy()
 
     await user.click(tab(/^All/))
     expect(screen.getAllByRole('row')).toHaveLength(1 + 8)

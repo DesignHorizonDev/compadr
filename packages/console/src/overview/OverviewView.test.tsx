@@ -314,6 +314,7 @@ describe('OverviewView drift by decision', () => {
     expect(lines()).toEqual(['▸ ADR-0007 Pool', '▸ ADR-0003 Mail'])
     const first = within(drift()).getAllByRole('row')[1]!
     expect(first.textContent).toContain('billing-api2Jan 10, 2026')
+    expect(within(drift()).getByText('What the levels mean')).toBeTruthy()
   })
 
   it('opens a line on the signals of its decision, by kind', async () => {
