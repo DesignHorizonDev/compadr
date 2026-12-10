@@ -135,6 +135,8 @@ The server gives the inventory of the documents of a repository on `GET /api/inv
 
 The Documents page lists that inventory. Its cards show the documents that look like decisions first, then the guides, the working rules and the broken citations. A row opens the detail of a document: its status, its marks, its short names, its rules and its citations. Without decision records, the main action is "Write a first decision", and the page names the probable decision that the code cites most as the document to read first. With decision records, the main action is "Open Decisions".
 
+The console opens on the Overview, on a portal as on a local console. Its sidebar lists the views in the order of the work on a repository: the Overview, then Understand (Decisions, Feature map, Documents, Files, Coverage), Fix (Drift, Links to repair, Reviews) and Publish (Draft changes). An entry shows a count when it has one: the decisions of the report, its broken signals, its proposed decisions and the commits of the draft. A repository without a decision record shows the count of the draft only. The guide of the MCP server is a link at the bottom of the sidebar.
+
 The views Account, People, Integrations and AI credits belong to the hosted portal. A local console leaves them out of its sidebar, and their address shows a page that says so.
 
 ```bash
