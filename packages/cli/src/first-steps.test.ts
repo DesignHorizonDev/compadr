@@ -93,7 +93,7 @@ describe('compadr next', () => {
     const { code, out, err } = await run('next', empty.path)
     expect(code).toBe(0)
     expect(out).toBe(
-      `Next steps of ${empty.path.slice(empty.path.lastIndexOf('/') + 1)}:\n1. The repository has no decision record in docs/adr.`
+      `Next steps of ${empty.path.slice(empty.path.lastIndexOf('/') + 1)}:\n1. No decision record in docs/adr.`
     )
     expect(err).toEqual([
       '◇ Compadr read docs/adr (the default folder, since no usual folder holds a record). A record is a Markdown file named by its number (NNNN-title.md) or by its date (YYYYMMDD-title.md).',
@@ -107,7 +107,7 @@ describe('compadr next', () => {
     const { code, out } = await run('next', filled.path)
     expect(code).toBe(0)
     expect(out).toBe(
-      `Next steps of ${filled.path.slice(filled.path.lastIndexOf('/') + 1)}:\n1. The repository has 1 proposed decision that waits for acceptance: ADR 0002. A person accepts it in the Decisions view of compadr console.`
+      `Next steps of ${filled.path.slice(filled.path.lastIndexOf('/') + 1)}:\n1. 1 proposed decision that waits for acceptance: ADR 0002. A person accepts it in the Decisions view of compadr console.`
     )
   })
 
@@ -293,7 +293,7 @@ describe('nextStepLines', () => {
       })
     ).toEqual([
       'Next steps of shop:',
-      '1. The repository has 1 broken signal. Each one marks a decision that no longer matches the code: run compadr check.',
+      '1. 1 broken signal. Each one marks a decision that no longer matches the code: run compadr check.',
       '2. 2 of 9 zones are covered. compadr coverage lists the zones without a decision.',
     ])
   })
@@ -330,7 +330,7 @@ describe('nextStepLines', () => {
       })
     ).toEqual([
       'Next steps of shop:',
-      '1. The repository has 14 signals to review. In the Drift view of compadr console, a person checks that the cited code still follows its decision. The command compadr mark-checked then records the check.',
+      '1. 14 signals to review. In the Drift view of compadr console, a person checks that the cited code still follows its decision. The command compadr mark-checked then records the check.',
     ])
   })
 
@@ -342,7 +342,7 @@ describe('nextStepLines', () => {
       )
     ).toEqual([
       'Next steps of shop:',
-      '1. The repository has 2 proposed decisions that wait for acceptance: ADR 0035 and 0036. A person accepts them in the Decisions view of compadr console.',
+      '1. 2 proposed decisions that wait for acceptance: ADR 0035 and 0036. A person accepts them in the Decisions view of compadr console.',
     ])
   })
 
@@ -354,7 +354,7 @@ describe('nextStepLines', () => {
       )
     ).toEqual([
       'Next steps of shop:',
-      '1. The repository has 7 proposed decisions that wait for acceptance: ADR 0035, 0036, 0037, 0038, 0039 and 2 more. A person accepts them in the Decisions view of compadr console.',
+      '1. 7 proposed decisions that wait for acceptance: ADR 0035, 0036, 0037, 0038, 0039 and 2 more. A person accepts them in the Decisions view of compadr console.',
     ])
   })
 
@@ -363,7 +363,7 @@ describe('nextStepLines', () => {
       nextStepLines({ schemaVersion: 1, repository, steps: [proposedStep(2)] })
     ).toEqual([
       'Next steps of shop:',
-      '1. The repository has 2 proposed decisions that wait for acceptance, from ADR 0035. A person accepts them in the Decisions view of compadr console.',
+      '1. 2 proposed decisions that wait for acceptance, from ADR 0035. A person accepts them in the Decisions view of compadr console.',
     ])
   })
 

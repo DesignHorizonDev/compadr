@@ -220,8 +220,12 @@ describe('the menu in a folder without decision records', () => {
     const steps = await run(['next', '.'], {})
     const { code, out } = await menu([QUIT])
     expect(code).toBe(0)
-    expect(steps.out[1]).toMatch(/^1\. /)
-    expect(out).toContain(`Next step: ${steps.out[1]!.slice(3)}`)
+    // The list leaves out the subject that its title gives; the menu shows
+    // the step as a sentence that stands alone.
+    expect(steps.out[1]).toBe('1. No decision record in docs/adr.')
+    expect(out).toContain(
+      'Next step: The repository has no decision record in docs/adr.'
+    )
     expect(out).toContain(
       '  3. Write the first decision record (compadr init .)'
     )
