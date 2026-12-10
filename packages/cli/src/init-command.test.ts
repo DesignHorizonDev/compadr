@@ -114,6 +114,40 @@ describe('buildInitCorrection', () => {
     ])
   })
 
+  it('reads no title in a fenced block, and keeps the block as it is', () => {
+    const record = documentRecordOf(
+      'docs/deploy.md',
+      'Steps to deploy.\n\n```sh\n# comment\nmake deploy\n```\n'
+    )
+    expect(record.file).toBe('docs/adr/0001-deploy.md')
+    expect(record.text).toContain('# 1. deploy\n')
+    expect(record.text).toContain('```sh\n# comment\nmake deploy\n```')
+  })
+
+  it('drops the front matter and shifts the underlined headings of Markdown', () => {
+    const record = documentRecordOf(
+      'docs/cache.md',
+      '---\nowner: web\n---\nCache of the API\n================\n\nThe API caches.\n\nExpiry\n------\n\nOne hour.\n'
+    )
+    expect(record.file).toBe('docs/adr/0001-cache-of-the-api.md')
+    expect(record.text).not.toContain('owner: web')
+    expect(record.text).toContain('#### Expiry\n\nOne hour.')
+    expect(record.text).not.toMatch(/^[=-]+$/m)
+    expect(record.text.match(/^## /gm)).toHaveLength(4)
+  })
+
+  it('copies a document that is not Markdown as it is, in a fenced block', () => {
+    for (const [path, text] of [
+      ['docs/queue.rst', 'Queue\n=====\n\nOne queue per tenant.\n'],
+      ['docs/queue.adoc', '= Queue\n\n== Tenants\n\nOne queue per tenant.\n'],
+    ] as const) {
+      const record = documentRecordOf(path, text)
+      expect(record.file).toBe('docs/adr/0001-queue.md')
+      expect(record.text).toContain('```text\n' + text.trim() + '\n```')
+      expect(record.text.match(/^## /gm)).toHaveLength(4)
+    }
+  })
+
   it('starts a template from a number that the code cites without a record', () => {
     const cited: DriftReport = {
       ...report,
@@ -152,3 +186,14 @@ describe('buildInitCorrection', () => {
     ).toThrow(InitCommandError)
   })
 })
+
+/** The file and the text of a record that starts from a document. */
+function documentRecordOf(path: string, text: string) {
+  const correction = buildInitCorrection(fixture.path, report, {
+    kind: 'template',
+    today: '2026-12-08',
+    start: { kind: 'document', path, text },
+  })
+  const [file, content] = [...correction.files][0]!
+  return { file, text: content }
+}

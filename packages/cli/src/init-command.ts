@@ -73,9 +73,84 @@ Describe what this decision makes easier, and what it makes harder.
 `
 }
 
-/** The first heading of a document, without its numbering, if any. */
+/** The documents whose headings the record shifts: the Markdown ones. */
+const MARKDOWN = /\.(md|markdown|mdx)$/i
+
+/** A heading of a Markdown document, outside its fenced blocks. */
+interface Heading {
+  /** The line of the heading. */
+  index: number
+  level: number
+  text: string
+  /** True for a setext heading, whose next line underlines it. */
+  underlined: boolean
+}
+
+/**
+ * The lines of a Markdown document without its front matter, and its
+ * headings: the ATX ones (`# Title`) and the setext ones (a line underlined
+ * by `===` or `---`). A heading inside a fenced block is code.
+ */
+function markdownOutline(text: string): {
+  lines: string[]
+  headings: Heading[]
+} {
+  let lines = text.replace(/\r\n?/g, '\n').split('\n')
+  if (lines[0]?.trim() === '---') {
+    const end = lines.findIndex(
+      (line, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(line)
+    )
+    if (end !== -1) lines = lines.slice(end + 1)
+  }
+  const headings: Heading[] = []
+  let fence: string | null = null
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    const marker = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1]
+    if (marker !== undefined) {
+      if (fence === null) fence = marker
+      else if (marker[0] === fence[0] && marker.length >= fence.length)
+        fence = null
+      continue
+    }
+    if (fence !== null) continue
+    const atx = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line)
+    if (atx) {
+      headings.push({
+        index: i,
+        level: atx[1]!.length,
+        text: atx[2]!,
+        underlined: false,
+      })
+      continue
+    }
+    const next = lines[i + 1]
+    if (
+      line.trim() !== '' &&
+      next !== undefined &&
+      /^\s{0,3}(=+|-+)\s*$/.test(next)
+    ) {
+      headings.push({
+        index: i,
+        level: next.trim().startsWith('=') ? 1 : 2,
+        text: line.trim(),
+        underlined: true,
+      })
+      i++
+    }
+  }
+  return { lines, headings }
+}
+
+/**
+ * The title of a record that starts from a document: the first heading of
+ * level 1 of a Markdown document, without its numbering, else the name of
+ * the file.
+ */
 function documentTitle(path: string, text: string): string {
-  const heading = /^#\s+(.+?)\s*#*\s*$/m.exec(text)?.[1]
+  const heading = MARKDOWN.test(path)
+    ? markdownOutline(text).headings.find(h => h.level === 1)?.text
+    : undefined
   const title = heading?.replace(/^\d+(\.\d+)*\.?\s+/, '').trim()
   if (title) return title
   const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '')
@@ -94,26 +169,38 @@ export function slug(title: string): string {
 }
 
 /**
- * The text of a document under the Context of a record: without its first
- * heading, and with its headings two levels down, so that the sections of
- * the record stay the only sections of level 2.
+ * The text of a document under the Context of a record. A Markdown document
+ * loses its front matter and its title, and its other headings go two levels
+ * down, so that the sections of the record stay the only sections of level 2.
+ * Another document keeps its text as it is, in a fenced block, since the
+ * record cannot shift headings that Markdown does not read.
  */
-function contextOf(text: string): string {
-  const lines = text.replace(/\r\n?/g, '\n').split('\n')
-  const first = lines.findIndex(line => /^#\s/.test(line))
-  if (first !== -1) lines.splice(first, 1)
-  let fence = false
-  return lines
-    .map(line => {
-      if (/^\s*(```|~~~)/.test(line)) fence = !fence
-      if (fence) return line
-      return line.replace(
-        /^(#{1,4})(\s)/,
-        (_, marks: string, space: string) => `${marks}##${space}`
-      )
-    })
-    .join('\n')
-    .trim()
+function contextOf(path: string, text: string): string {
+  if (!MARKDOWN.test(path)) {
+    const longest = Math.max(
+      2,
+      ...[...text.matchAll(/`+/g)].map(run => run[0].length)
+    )
+    const fence = '`'.repeat(longest + 1)
+    return `${fence}text\n${text.replace(/\r\n?/g, '\n').trim()}\n${fence}`
+  }
+  const { lines, headings } = markdownOutline(text)
+  const title = headings.find(h => h.level === 1)
+  const shifted = new Map(headings.map(h => [h.index, h]))
+  const out: string[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const heading = shifted.get(i)
+    if (heading === undefined) {
+      out.push(lines[i]!)
+      continue
+    }
+    if (heading !== title) {
+      out.push(`${'#'.repeat(Math.min(heading.level + 2, 6))} ${heading.text}`)
+    }
+    // The underline of a setext heading goes with it.
+    if (heading.underlined) i++
+  }
+  return out.join('\n').trim()
 }
 
 function documentRecord(path: string, text: string, today: string): string {
@@ -129,7 +216,7 @@ Proposed
 
 This record starts from \`${path}\`. The text below is a copy of that document. Keep the parts that state the decision, and remove the others.
 
-${contextOf(text)}
+${contextOf(path, text)}
 
 ## Decision
 
