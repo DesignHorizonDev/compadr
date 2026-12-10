@@ -1,7 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { Decision, DriftReport, Feature } from '@compadr/format'
+import { FEATURE_GLOSSARY } from '@compadr/format'
+import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
+import type { DraftState } from '../drafts.ts'
 import { LevelBadge } from '../drift/DriftView.tsx'
-import { decisionLabelIn, LEVELS, type DecisionName } from '../drift/signals.ts'
+import { decisionLabelIn, LEVELS } from '../drift/signals.ts'
 import { count, shortCommit } from '../format.ts'
 import type { ReportSource } from '../reports.ts'
 import { ConsolidatedRules } from './ConsolidatedRules.tsx'
@@ -14,7 +17,14 @@ import {
 } from './features.ts'
 import { Markdown } from './markdown.tsx'
 import type { FeaturePlace } from '../place.ts'
-import { Card, LocalCommand } from '../ui/index.ts'
+import {
+  Button,
+  Card,
+  DataTable,
+  FilterChips,
+  LocalCommand,
+  type DataColumn,
+} from '../ui/index.ts'
 import { featurePlaceOf, openedFeature } from './feature-page.ts'
 import { FeaturePage, type FeaturePageProps } from './FeaturePage.tsx'
 import './features.css'
@@ -78,24 +88,56 @@ export function FeaturesView({
   )
 }
 
-function StateDots({ states }: { states: DecisionState[] }) {
-  return (
-    <p className="state-dots" aria-hidden="true">
-      {states.map((state, index) => (
-        <span key={index} className={`state-dot state-dot-${state}`} />
-      ))}
-    </p>
-  )
+/** A row of the feature map. */
+interface FeatureRow {
+  card: FeatureCard
+  proposed: boolean
+  /** A proposal from the code, which the draft can declare as it stands. */
+  declarable: boolean
+  worst: DecisionState | null
+  paths: string
 }
+
+const STATE_ORDER = ['broken', 'review', 'order', 'in-sync'] as const
 
 function stateSummary(states: DecisionState[]): string {
   const counts = new Map<DecisionState, number>()
   for (const state of states) counts.set(state, (counts.get(state) ?? 0) + 1)
-  return (['broken', 'review', 'order', 'in-sync'] as const)
-    .filter(state => counts.has(state))
+  return STATE_ORDER.filter(state => counts.has(state))
     .map(state => `${counts.get(state)} ${STATE_LABELS[state].toLowerCase()}`)
     .join(' · ')
 }
+
+function pathsText(feature: Feature): string {
+  const files = feature.pathFiles
+  if ((feature.paths ?? []).length === 0 || files === undefined) {
+    return 'No paths'
+  }
+  const total = files.cited + files.uncited
+  return feature.source === 'proposed'
+    ? count(total, 'file')
+    : `${files.cited} of ${count(total, 'file')} cited`
+}
+
+function featureRows(cards: FeatureCard[]): FeatureRow[] {
+  const rows = cards.map(card => ({
+    card,
+    proposed: card.feature.source === 'proposed',
+    declarable:
+      card.feature.source === 'proposed' && card.feature.basis !== undefined,
+    worst: STATE_ORDER.find(state => card.states.includes(state)) ?? null,
+    paths: pathsText(card.feature),
+  }))
+  // The declared features come first; the proposals keep their order.
+  return [...rows.filter(r => !r.proposed), ...rows.filter(r => r.proposed)]
+}
+
+const rowKey = (feature: Feature) => `${feature.source}:${feature.id}`
+
+/** The proposals that the map shows before "N more proposals". */
+const SHOWN_PROPOSALS = 10
+
+type MapChip = 'all' | 'declared' | 'proposed'
 
 function FeatureMapView({
   report,
@@ -106,44 +148,221 @@ function FeatureMapView({
 }) {
   const map = useMemo(() => featureMap(report), [report])
   const label = useMemo(() => decisionLabelIn(report.decisions), [report])
+  const rows = useMemo(() => featureRows(map.cards), [map])
+  const { actions, feature: declare } = useDraft()
+  const canDeclare = actions.has('features')
+  const [chip, setChip] = useState<MapChip>('all')
+  const [query, setQuery] = useState('')
+  const [more, setMore] = useState(false)
+  const [declared, setDeclared] = useState<{ n: number; state: DraftState }>()
+  const proposals = rows.filter(row => row.proposed)
+  const declaredCount = rows.length - proposals.length
+  const fromCode = proposals.some(row => row.card.feature.basis !== undefined)
+  // A search reads every proposal; otherwise the first ones only show.
+  const folded = query === '' && !more
+  const shown = useMemo(() => {
+    let left = folded ? SHOWN_PROPOSALS : Infinity
+    return rows.filter(row =>
+      chip === 'all' || row.proposed === (chip === 'proposed')
+        ? !row.proposed || left-- > 0
+        : false
+    )
+  }, [rows, chip, folded])
+  const hidden =
+    chip === 'declared' || !folded
+      ? 0
+      : Math.max(0, proposals.length - SHOWN_PROPOSALS)
+  const columns = useMemo(
+    (): DataColumn<FeatureRow>[] => [
+      {
+        id: 'feature',
+        header: 'Feature',
+        value: row => row.card.feature.label,
+        cell: row => (
+          <>
+            <button
+              type="button"
+              className="feature-map-title"
+              onClick={() => onOpen(row.card.feature)}
+            >
+              {row.card.feature.label}
+            </button>
+            <div className="hint">
+              {row.proposed && row.card.feature.basis === undefined ? (
+                row.card.feature.decisions.map(n => label(n)).join(', ')
+              ) : (
+                <code>{row.card.feature.id}</code>
+              )}
+            </div>
+          </>
+        ),
+      },
+      {
+        id: 'source',
+        header: 'Source',
+        value: row => (row.proposed ? 'Proposed' : 'Declared'),
+        cell: row =>
+          row.proposed ? (
+            <span className="ui-tag">Proposed</span>
+          ) : (
+            <span className="badge badge-in-sync">Declared</span>
+          ),
+      },
+      {
+        id: 'decisions',
+        header: 'Decisions',
+        align: 'end',
+        value: row => row.card.feature.decisions.length,
+      },
+      {
+        id: 'drift',
+        header: 'Drift',
+        value: row => stateSummary(row.card.states),
+        cell: row =>
+          row.worst === null ? (
+            <span className="hint">–</span>
+          ) : (
+            <>
+              <StateBadge state={row.worst} />
+              <div className="hint">{stateSummary(row.card.states)}</div>
+            </>
+          ),
+      },
+      { id: 'paths', header: 'Paths', value: row => row.paths },
+    ],
+    [label, onOpen]
+  )
+
+  /** One commit per feature, in the order of the map. */
+  async function declareAll(ids: string[]): Promise<DraftState> {
+    const chosen = new Set(ids)
+    let state: DraftState | undefined
+    for (const { card } of proposals) {
+      if (!chosen.has(rowKey(card.feature))) continue
+      state = await declare({
+        feature: card.feature.id,
+        label: card.feature.label,
+        description: card.feature.description ?? '',
+        paths: card.feature.paths ?? [],
+        main: null,
+      })
+    }
+    return state!
+  }
+
   return (
     <div className="features">
       <p className="content-note">
         {report.repository.ref} at commit{' '}
-        {shortCommit(report.repository.commit)} ·{' '}
-        {count(map.cards.length, 'feature')} ·{' '}
-        {count(map.unassigned.length, 'decision')} in no feature
+        {shortCommit(report.repository.commit)} · {declaredCount} declared ·{' '}
+        {proposals.length} proposed · {count(map.unassigned.length, 'decision')}{' '}
+        in no feature
       </p>
-      {map.proposed && (
-        <div className="notice">
-          <p>
-            The repository declares no feature. Compadr proposes this grouping
-            from the relations between the records and the code files they cite.
-          </p>
-          <LocalCommand
-            kind="pull-request"
-            command={`compadr features <path-to-${report.repository.name}> --ref ${report.repository.ref} --out features-plan.yml\ncompadr features <path-to-${report.repository.name}> --ref ${report.repository.ref} --plan features-plan.yml --open-pr`}
-          >
-            <p>Write it as a plan, edit it, then open a pull request:</p>
-          </LocalCommand>
-        </div>
-      )}
-      {map.cards.length === 0 ? (
+      {proposals.length > 0 &&
+        (fromCode ? (
+          <div className="notice">
+            <p>
+              The repository declares no feature. Compadr proposes these
+              features from the packages and the zones of the code.{' '}
+              {canDeclare ? (
+                'Select the ones that fit and declare them in the draft, one commit per feature. Nothing changes in the repository before a person publishes the draft.'
+              ) : (
+                <>
+                  A person declares a feature in{' '}
+                  <code>
+                    {report.repository.adrDir}/{FEATURE_GLOSSARY}
+                  </code>
+                  .
+                </>
+              )}
+            </p>
+          </div>
+        ) : (
+          <div className="notice">
+            <p>
+              The repository declares no feature. Compadr proposes this grouping
+              from the relations between the records and the code files they
+              cite.
+            </p>
+            <LocalCommand
+              kind="pull-request"
+              command={`compadr features <path-to-${report.repository.name}> --ref ${report.repository.ref} --out features-plan.yml\ncompadr features <path-to-${report.repository.name}> --ref ${report.repository.ref} --plan features-plan.yml --open-pr`}
+            >
+              <p>Write it as a plan, edit it, then open a pull request:</p>
+            </LocalCommand>
+          </div>
+        ))}
+      {rows.length === 0 ? (
         <p className="empty">
           No feature is declared, and no two decisions are linked by a relation
           or by the code files they cite.
         </p>
       ) : (
-        <ul className="feature-cards">
-          {map.cards.map(card => (
-            <FeatureCardItem
-              key={card.feature.id}
-              card={card}
-              label={label}
-              onOpen={() => onOpen(card.feature)}
-            />
-          ))}
-        </ul>
+        <Card flush>
+          <DataTable
+            label="Features"
+            rows={shown}
+            columns={columns}
+            rowId={row => rowKey(row.card.feature)}
+            rowLabel={row => row.card.feature.label}
+            stack
+            search="Search a feature"
+            query={query}
+            onQuery={setQuery}
+            before={
+              proposals.length > 0 &&
+              declaredCount > 0 && (
+                <FilterChips
+                  label="Source"
+                  value={chip}
+                  onChange={setChip}
+                  chips={[
+                    { id: 'all', label: 'All', count: rows.length },
+                    { id: 'declared', label: 'Declared', count: declaredCount },
+                    {
+                      id: 'proposed',
+                      label: 'Proposed',
+                      count: proposals.length,
+                    },
+                  ]}
+                />
+              )
+            }
+            canSelect={row => canDeclare && row.declarable}
+            selectionActions={
+              canDeclare && proposals.some(row => row.declarable)
+                ? (ids, clear) => (
+                    <AddToDraftButton
+                      primary
+                      label={`Declare ${ids.length} in the draft`}
+                      add={() => declareAll(ids)}
+                      onAdded={state => {
+                        setDeclared({ n: ids.length, state })
+                        clear()
+                      }}
+                    />
+                  )
+                : undefined
+            }
+            empty="No feature matches."
+            foot={
+              hidden > 0 ? (
+                <Button onClick={() => setMore(true)}>
+                  {hidden === 1
+                    ? '1 more proposal'
+                    : `${hidden} more proposals`}
+                </Button>
+              ) : undefined
+            }
+          />
+        </Card>
+      )}
+      {declared !== undefined && (
+        <p className="content-note" role="status">
+          Declared {count(declared.n, 'feature')} in the draft{' '}
+          {declared.state.name}, which now holds{' '}
+          {count(declared.state.commits.length, 'commit')}.
+        </p>
       )}
       {map.unassigned.length > 0 && (
         <p className="content-note unassigned">
@@ -161,33 +380,6 @@ function FeatureMapView({
         </div>
       )}
     </div>
-  )
-}
-
-function FeatureCardItem({
-  card,
-  label,
-  onOpen,
-}: {
-  card: FeatureCard
-  label: (decision: number | DecisionName) => string
-  onOpen: () => void
-}) {
-  return (
-    <li className="feature-card">
-      <button type="button" className="feature-card-title" onClick={onOpen}>
-        {card.feature.label}
-      </button>
-      <p className="feature-card-meta">
-        {card.main ? label(card.main) : 'No main decision'} ·{' '}
-        {count(card.details.length, 'detail')}
-      </p>
-      <StateDots states={card.states} />
-      <p className="hint">{stateSummary(card.states)}</p>
-      {card.replaced > 0 && (
-        <p className="hint">{count(card.replaced, 'replaced rule')}</p>
-      )}
-    </li>
   )
 }
 
