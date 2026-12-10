@@ -17,13 +17,22 @@ import { FeaturesView } from './FeaturesView.tsx'
 
 type FeaturesProps = Omit<
   ComponentProps<typeof FeaturesView>,
-  'open' | 'onOpen'
+  'open' | 'onOpen' | 'onOpenDecision' | 'onOpenDrift' | 'onFirstRecord'
 >
 
 /** The view with the place of the open feature, as the console keeps it. */
 function Features(props: FeaturesProps) {
   const [open, setOpen] = useState<FeaturePlace>()
-  return <FeaturesView {...props} open={open} onOpen={setOpen} />
+  return (
+    <FeaturesView
+      {...props}
+      open={open}
+      onOpen={setOpen}
+      onOpenDecision={() => {}}
+      onOpenDrift={() => {}}
+      onFirstRecord={() => {}}
+    />
+  )
 }
 
 afterEach(cleanup)
@@ -400,6 +409,9 @@ describe('the address of a feature page', () => {
         report={makeFeatureReport()}
         open={undefined}
         onOpen={onOpen}
+        onOpenDecision={() => {}}
+        onOpenDrift={() => {}}
+        onFirstRecord={() => {}}
       />
     )
     await user.click(screen.getByRole('button', { name: 'Billing' }))
@@ -412,6 +424,9 @@ describe('the address of a feature page', () => {
         report={makeFeatureReport()}
         open={{ id: 'billing', proposed: true }}
         onOpen={() => {}}
+        onOpenDecision={() => {}}
+        onOpenDrift={() => {}}
+        onFirstRecord={() => {}}
       />
     )
     expect(screen.getByRole('alert').textContent).toBe(
@@ -441,10 +456,13 @@ describe('the address of a feature page', () => {
         report={report}
         open={{ id: 'vfs', proposed: true }}
         onOpen={() => {}}
+        onOpenDecision={() => {}}
+        onOpenDrift={() => {}}
+        onFirstRecord={() => {}}
       />
     )
     expect(
-      screen.getByText('No decision belongs to this feature yet.')
+      screen.getByText('No decision belongs to this feature yet')
     ).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Rules in force' })).toBeNull()
     expect(

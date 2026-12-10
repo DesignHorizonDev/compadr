@@ -14,8 +14,9 @@ import {
 } from './features.ts'
 import { Markdown } from './markdown.tsx'
 import type { FeaturePlace } from '../place.ts'
-import { LocalCommand, PageHeader } from '../ui/index.ts'
+import { Card, LocalCommand } from '../ui/index.ts'
 import { featurePlaceOf, openedFeature } from './feature-page.ts'
+import { FeaturePage, type FeaturePageProps } from './FeaturePage.tsx'
 import './features.css'
 
 const STATE_LABELS: Record<DecisionState, string> = {
@@ -34,12 +35,18 @@ export function FeaturesView({
   open,
   onOpen,
   consolidationOf,
+  onOpenDecision,
+  onOpenDrift,
+  onFirstRecord,
 }: {
   report: DriftReport
   open: FeaturePlace | undefined
   onOpen: (feature: FeaturePlace | undefined) => void
   /** Where a feature page reads the consolidation of its rules, when it can. */
   consolidationOf?: { source: ReportSource; id: string }
+  onOpenDecision: (number: number) => void
+  onOpenDrift: FeaturePageProps['onOpenDrift']
+  onFirstRecord: () => void
 }) {
   const feature = openedFeature(report, open)
   if (feature !== undefined) {
@@ -49,6 +56,9 @@ export function FeaturesView({
         report={report}
         feature={feature}
         consolidationOf={consolidationOf}
+        onOpenDecision={onOpenDecision}
+        onOpenDrift={onOpenDrift}
+        onFirstRecord={onFirstRecord}
       />
     )
   }
@@ -191,7 +201,8 @@ export function StateBadge({ state }: { state: DecisionState }) {
   )
 }
 
-function FeaturePage({
+/** The rules in force of a feature: its decisions, read in order. */
+export function RulesInForce({
   report,
   feature,
   consolidationOf,
@@ -210,20 +221,10 @@ function FeaturePage({
   )
   const label = useMemo(() => decisionLabelIn(report.decisions), [report])
   return (
-    <article className="feature-page" aria-label={feature.label}>
-      {/* The breadcrumb of the console leads back to the map. */}
-      <PageHeader
-        title={feature.label}
-        meta={
-          <span>
-            <code>{feature.id}</code> ·{' '}
-            {feature.source === 'proposed'
-              ? 'Proposed by Compadr'
-              : 'Declared in the repository'}{' '}
-            · {count(entries.length, 'decision')}
-          </span>
-        }
-      />
+    <Card
+      title="Rules in force"
+      description="The main decision comes first, then its details in number order. Struck-through text is a rule that a later decision replaces."
+    >
       {entries.length === 0 ? (
         <p className="hint">No decision belongs to this feature yet.</p>
       ) : (
@@ -233,12 +234,7 @@ function FeaturePage({
             consolidationOf={consolidationOf}
             label={label}
           />
-          <section className="rules" aria-label="Rules in force">
-            <h3 className="rules-title">Rules in force</h3>
-            <p className="hint">
-              The main decision comes first, then its details in number order.
-              Struck-through text is a rule that a later decision replaces.
-            </p>
+          <div className="rules">
             {entries.map(entry => (
               <section
                 key={entry.decision.number}
@@ -302,9 +298,9 @@ function FeaturePage({
                 )}
               </section>
             ))}
-          </section>
+          </div>
         </>
       )}
-    </article>
+    </Card>
   )
 }

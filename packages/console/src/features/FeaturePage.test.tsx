@@ -1,0 +1,208 @@
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { DriftReport, Feature } from '@compadr/format'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { makeFeatureReport, makeReport } from '../testing/report.ts'
+import {
+  featureDecisionRows,
+  featureLinks,
+  featurePlaceOf,
+  openedFeature,
+} from './feature-page.ts'
+import { FeaturesView } from './FeaturesView.tsx'
+
+afterEach(cleanup)
+
+/** The report of makeFeatureReport, with paths and a broken code link. */
+function declaredReport(): DriftReport {
+  const report = makeFeatureReport()
+  return {
+    ...report,
+    references: [
+      {
+        kind: 'path',
+        id: '0009:src/credit.ts:1',
+        decision: 9,
+        adrLine: 5,
+        column: 3,
+        text: 'src/credit.ts',
+        citedAt: null,
+        path: 'src/credit.ts',
+        lines: null,
+        resolvedPaths: [],
+        anchor: null,
+      },
+    ],
+    features: [
+      {
+        ...report.features![0]!,
+        description: 'Sends the **invoices** of the month.',
+        paths: ['src/billing/**', 'src/legacy/**'],
+        pathFiles: {
+          paths: [
+            { path: 'src/billing/**', files: 3 },
+            { path: 'src/legacy/**', files: 0 },
+          ],
+          cited: 1,
+          uncited: 2,
+          uncitedFiles: ['src/billing/a.ts', 'src/billing/b.ts'],
+        },
+      },
+    ],
+  }
+}
+
+const PROPOSAL: Feature = {
+  id: 'billing',
+  label: '@atlas/billing',
+  main: null,
+  paths: ['packages/billing/**'],
+  pathFiles: {
+    paths: [{ path: 'packages/billing/**', files: 23 }],
+    cited: 0,
+    uncited: 23,
+    uncitedFiles: [],
+  },
+  source: 'proposed',
+  decisions: [],
+  basis: {
+    kind: 'package',
+    path: 'packages/billing',
+    name: '@atlas/billing',
+    files: 23,
+  },
+}
+
+function view(
+  report: DriftReport,
+  open: Parameters<typeof FeaturesView>[0]['open']
+) {
+  const handlers = {
+    onOpen: vi.fn(),
+    onOpenDecision: vi.fn(),
+    onOpenDrift: vi.fn(),
+    onFirstRecord: vi.fn(),
+  }
+  render(<FeaturesView report={report} open={open} {...handlers} />)
+  return handlers
+}
+
+describe('the place of a feature', () => {
+  it('finds a declared feature and a proposal by their own address', () => {
+    const report = declaredReport()
+    const billing = report.features![0]!
+    expect(featurePlaceOf(billing)).toEqual({ id: 'billing', proposed: false })
+    expect(featurePlaceOf(PROPOSAL)).toEqual({ id: 'billing', proposed: true })
+    expect(openedFeature(report, { id: 'billing', proposed: false })).toBe(
+      billing
+    )
+    // A declared feature has no address of a proposal.
+    expect(openedFeature(report, { id: 'billing', proposed: true })).toBe(
+      undefined
+    )
+  })
+
+  it('lists the main decision first, and counts the links by their worst signal', () => {
+    const report = declaredReport()
+    const billing = report.features![0]!
+    expect(
+      featureDecisionRows(report, billing).map(row => [
+        row.decision.number,
+        row.role,
+      ])
+    ).toEqual([
+      [3, 'Main'],
+      [7, 'Detail'],
+      [9, 'Detail'],
+    ])
+    expect(featureLinks(report, billing)).toEqual({
+      total: 1,
+      broken: 1,
+      review: 0,
+    })
+  })
+})
+
+describe('the page of a declared feature', () => {
+  it('shows its header, its next step, its decisions, its paths and its facts', async () => {
+    const user = userEvent.setup()
+    const handlers = view(declaredReport(), { id: 'billing', proposed: false })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Billing'
+    )
+    expect(screen.getByText('Declared')).toBeTruthy()
+    expect(screen.getByText('3 decisions')).toBeTruthy()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Review the broken links' })
+    )
+    expect(handlers.onOpenDrift).toHaveBeenCalledWith('broken')
+    expect(
+      screen.getByRole('heading', {
+        name: '1 code link of this feature is broken',
+      })
+    ).toBeTruthy()
+
+    const description = within(
+      screen.getByRole('region', { name: 'Description' })
+    )
+    expect(description.getByText('invoices').tagName).toBe('STRONG')
+
+    const table = within(
+      screen.getByRole('table', { name: 'Decisions of the feature' })
+    )
+    const rows = table.getAllByRole('row').slice(1)
+    expect(rows.map(row => row.textContent)).toEqual([
+      expect.stringMatching(/^ADR-0003 Monthly invoicesMain/),
+      expect.stringMatching(/^ADR-0007 Daily invoicesDetail/),
+      expect.stringMatching(/^ADR-0009 Credit notesDetail/),
+    ])
+    await user.click(table.getByRole('button', { name: 'ADR-0007' }))
+    expect(handlers.onOpenDecision).toHaveBeenCalledWith(7)
+
+    expect(screen.getByRole('region', { name: 'Rules in force' })).toBeTruthy()
+
+    const paths = within(screen.getByRole('region', { name: 'Paths' }))
+    expect(paths.getByText('3 files')).toBeTruthy()
+    expect(paths.getByText('no file')).toBeTruthy()
+    expect(paths.queryByText('src/billing/a.ts')).toBeNull()
+    await user.click(paths.getByRole('button', { name: 'Show the 2 files' }))
+    expect(paths.getByText('src/billing/a.ts')).toBeTruthy()
+
+    const facts = within(screen.getByRole('region', { name: 'Facts' }))
+    expect(facts.getByText('/features/billing')).toBeTruthy()
+    expect(facts.getByText('docs/adr/features.yml')).toBeTruthy()
+    expect(facts.getByText('1 · 1 broken')).toBeTruthy()
+  })
+
+  it('says what a feature without description, paths or decision lacks', async () => {
+    const user = userEvent.setup()
+    const report = makeReport(
+      {},
+      {
+        features: [
+          {
+            id: 'notifications',
+            label: 'Notifications',
+            main: null,
+            source: 'declared',
+            decisions: [],
+          },
+        ],
+      }
+    )
+    const handlers = view(report, { id: 'notifications', proposed: false })
+    expect(screen.getByText('No decision')).toBeTruthy()
+    expect(
+      screen.getByText('The glossary gives no description for this feature.')
+    ).toBeTruthy()
+    expect(
+      screen.getByText('The glossary gives no path for this feature.')
+    ).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Rules in force' })).toBeNull()
+    await user.click(
+      screen.getByRole('button', { name: 'Write a record for Notifications' })
+    )
+    expect(handlers.onFirstRecord).toHaveBeenCalled()
+  })
+})
