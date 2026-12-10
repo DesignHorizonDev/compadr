@@ -4,6 +4,7 @@ import {
   type Decision,
   type Feature,
   type FeatureGlossary,
+  type FeatureMember,
   type ReplacedRule,
 } from '@compadr/format'
 import type { Corpus } from './read-corpus.ts'
@@ -25,6 +26,93 @@ function slugOf(decision: Decision): string {
   return name.replace(/\.md$/i, '').replace(/^\d{1,4}[-_]?/, '')
 }
 
+/** Why a decision that a glossary entry lists stays out of its feature. */
+type MemberProblem =
+  | 'unknown-number'
+  | 'dated-number'
+  | 'unknown-name'
+  | 'other-feature'
+  | 'listed-twice'
+
+interface GlossaryMembers {
+  /** The decisions that each entry adds to its feature, by feature. */
+  added: Map<string, number[]>
+  problems: string[]
+}
+
+function pad(n: number): string {
+  return String(n).padStart(4, '0')
+}
+
+function memberText(member: FeatureMember): string {
+  return 'number' in member ? pad(member.number) : member.name
+}
+
+const MEMBER_PROBLEMS: Record<MemberProblem, string> = {
+  'unknown-number': 'is not in the folder',
+  'dated-number':
+    'is the rank of a record named by its date: the entry names that record by its file name',
+  'unknown-name': 'names no record of the folder',
+  'other-feature': 'names another feature in its compadr.feature',
+  'listed-twice': 'is listed by another feature first',
+}
+
+/**
+ * The decisions that the glossary entries list. An entry names a decision
+ * by its number, or by the name of its record, as a link or a citation does:
+ * a record named by its date has no number of its own, so the entry names it
+ * by its file name. A decision that the folder does not hold, a record that
+ * names another feature in `compadr.feature`, and a decision that an earlier
+ * entry lists stay out, each with a problem.
+ */
+function glossaryMembers(
+  decisions: readonly Decision[],
+  glossary: FeatureGlossary
+): GlossaryMembers {
+  const byNumber = new Map(decisions.map(d => [d.number, d]))
+  const byName = new Map<string, Decision>()
+  for (const decision of decisions) {
+    const file = decision.file.slice(decision.file.lastIndexOf('/') + 1)
+    byName.set(file.replace(/\.md$/i, ''), decision)
+    if (decision.name !== undefined) byName.set(decision.name, decision)
+  }
+  const added = new Map<string, number[]>()
+  const owner = new Map<number, string>()
+  const problems: string[] = []
+  for (const entry of glossary.features) {
+    for (const member of entry.decisions ?? []) {
+      let problem: MemberProblem | null = null
+      let decision: Decision | undefined
+      if ('number' in member) {
+        decision = byNumber.get(member.number)
+        if (decision === undefined) problem = 'unknown-number'
+        else if (decision.name !== undefined) problem = 'dated-number'
+      } else {
+        decision = byName.get(member.name)
+        if (decision === undefined) problem = 'unknown-name'
+      }
+      if (problem === null && decision !== undefined) {
+        if (decision.feature !== null && decision.feature !== entry.id) {
+          problem = 'other-feature'
+        } else if ((owner.get(decision.number) ?? entry.id) !== entry.id) {
+          problem = 'listed-twice'
+        }
+      }
+      if (problem !== null || decision === undefined) {
+        problems.push(
+          `${entry.id}: decision ${memberText(member)} ${MEMBER_PROBLEMS[problem ?? 'unknown-name']}`
+        )
+        continue
+      }
+      owner.set(decision.number, entry.id)
+      const list = added.get(entry.id) ?? []
+      if (!list.includes(decision.number)) list.push(decision.number)
+      added.set(entry.id, list)
+    }
+  }
+  return { added, problems }
+}
+
 /** The features that the records and the glossary declare. */
 function declaredFeatures(
   decisions: readonly Decision[],
@@ -38,6 +126,11 @@ function declaredFeatures(
       ...(members.get(decision.feature) ?? []),
       decision.number,
     ])
+  }
+  // A record that names no feature joins the feature whose entry lists it.
+  for (const [id, list] of glossaryMembers(decisions, glossary).added) {
+    const own = members.get(id) ?? []
+    members.set(id, [...own, ...list.filter(n => !own.includes(n))])
   }
   const entries = new Map(glossary.features.map(entry => [entry.id, entry]))
   const ids = [
@@ -61,6 +154,10 @@ function declaredFeatures(
         id,
         label: entry?.label ?? id,
         main,
+        ...(entry?.description === undefined
+          ? {}
+          : { description: entry.description }),
+        ...(entry?.paths === undefined ? {} : { paths: entry.paths }),
         source: 'declared' as const,
         decisions: [...all].sort((a, b) => a - b),
         ...(entry?.rules === undefined ? {} : { rules: entry.rules }),
@@ -320,14 +417,15 @@ export function computeFeatures(
 
 /**
  * What keeps a declaration out of the features: the problems of the glossary,
- * a record whose compadr.feature is not an identifier, and a main decision
- * that the folder does not hold.
+ * a decision that an entry lists and that stays out of its feature, a record
+ * whose compadr.feature is not an identifier, and a main decision that the
+ * folder does not hold.
  */
 export function featureProblems(corpus: Corpus): string[] {
   const known = new Set(corpus.decisions.map(decision => decision.number))
-  const pad = (n: number) => String(n).padStart(4, '0')
   return [
     ...corpus.glossary.problems,
+    ...glossaryMembers(corpus.decisions, corpus.glossary).problems,
     ...corpus.glossary.features
       .filter(entry => entry.main !== null && !known.has(entry.main))
       .map(

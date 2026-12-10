@@ -1632,6 +1632,17 @@
             ],
             "description": "Main decision of the feature"
           },
+          "description": {
+            "description": "What the feature does, from features.yml",
+            "type": "string"
+          },
+          "paths": {
+            "description": "Paths of the code of the feature, from features.yml",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "source": {
             "type": "string",
             "enum": [
