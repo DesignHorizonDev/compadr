@@ -18,7 +18,11 @@ beforeAll(() => {
   empty = createFixtureRepo([
     {
       date: '2026-01-10T09:00:00Z',
-      files: { 'src/mail.ts': 'export {}\n' },
+      files: {
+        'src/mail.ts': '// ADR-0005\nexport {}\n',
+        'docs/architecture/mail.md':
+          '# Mail sender\n\nThe API sends mail through one queue.\n',
+      },
     },
   ])
   recorded = createFixtureRepo([
@@ -88,4 +92,65 @@ it('refuses a kind of record that it does not know', () => {
   expect(() =>
     drafts.init('repo', { kind: 'other' as 'classic', draft: 'x' })
   ).toThrow('kind must be template or classic')
+})
+
+it('starts a template from a document of the repository', async () => {
+  const drafts = draftsOf(empty)
+  const state = await drafts.init('repo', {
+    kind: 'template',
+    start: { document: 'docs/architecture/mail.md' },
+    draft: 'from-document',
+  })
+  const patch = await drafts.patch('repo', state.name)
+  expect(patch?.patch).toContain('docs/adr/0001-mail-sender.md')
+  expect(patch?.patch).toContain('+The API sends mail through one queue.')
+})
+
+it('starts a template from a number that the code cites without a record', async () => {
+  const drafts = draftsOf(empty)
+  const state = await drafts.init('repo', {
+    kind: 'template',
+    start: { number: 5 },
+    draft: 'from-number',
+  })
+  const patch = await drafts.patch('repo', state.name)
+  expect(patch?.patch).toContain('docs/adr/0005-decision-cited-by-the-code.md')
+  expect(patch?.patch).toContain('The code cites ADR-0005 in `src/mail.ts`.')
+})
+
+it('refuses a start that is not a document or a cited number', async () => {
+  const drafts = draftsOf(empty)
+  for (const start of [
+    { document: '../outside.md' },
+    { document: '/etc/hosts.md' },
+    { document: 'src/mail.ts' },
+    { number: 0 },
+    { other: 'x' },
+  ]) {
+    // The server checks the request before it reads the repository.
+    expect(() =>
+      drafts.init('repo', { kind: 'template', start } as never)
+    ).toThrow(/start/)
+  }
+  expect(() =>
+    drafts.init('repo', {
+      kind: 'classic',
+      start: { number: 5 },
+    })
+  ).toThrow('only a template takes a start')
+  await expect(
+    drafts.init('repo', {
+      kind: 'template',
+      start: { document: 'docs/missing.md' },
+    })
+  ).rejects.toThrow('docs/missing.md is not a file of the repository')
+  await expect(
+    drafts.init('repo', {
+      kind: 'template',
+      start: { document: 'docs/adr/0001-first.md' },
+    })
+  ).rejects.toThrow(/folder of the records/)
+  await expect(
+    drafts.init('repo', { kind: 'template', start: { number: 6 } })
+  ).rejects.toThrow(InitCommandError)
 })
