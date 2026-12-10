@@ -32,9 +32,11 @@ const comment = (text: string) => text.replace(/\s+/g, ' ').trim()
 export function formatFeaturePlan(report: DriftReport): string {
   const titles = new Map(report.decisions.map(d => [d.number, d.title]))
   const features = report.features ?? []
-  const source = features.some(f => f.source === 'proposed')
-    ? 'proposed by Compadr from the relations between the records and the code files they cite'
-    : 'declared in the repository'
+  const source = features.some(f => f.basis !== undefined)
+    ? 'proposed by Compadr from the packages and the zones of the code'
+    : features.some(f => f.source === 'proposed')
+      ? 'proposed by Compadr from the relations between the records and the code files they cite'
+      : 'declared in the repository'
   const lines = [
     `# Features of ${report.repository.name} at ${report.repository.commit.slice(0, 8)}, ${source}.`,
     '# Edit the identifiers, labels, main decisions and details, then write the',
@@ -42,6 +44,7 @@ export function formatFeaturePlan(report: DriftReport): string {
     'features:',
   ]
   const grouped = new Set<number>()
+  const withoutMain = features.filter(f => f.main === null)
   for (const feature of features) {
     if (feature.main === null) continue
     lines.push(
@@ -58,12 +61,44 @@ export function formatFeaturePlan(report: DriftReport): string {
       grouped.add(n)
     }
   }
+  // The plan reads features with a main decision only.
+  if (withoutMain.length === features.length) lines[lines.length - 1] += ' {}'
+  if (withoutMain.length > 0) {
+    lines.push(
+      '',
+      '# Without a main decision, so not in the plan. A first record of the',
+      '# feature gives it one; the console declares it in the glossary.'
+    )
+    for (const f of withoutMain) {
+      lines.push(`#   ${f.id}: ${comment(f.label)}${featureOrigin(f)}`)
+    }
+  }
   const rest = report.decisions.filter(d => !grouped.has(d.number))
   if (rest.length > 0) {
     lines.push('', '# Not in a feature:')
     for (const d of rest) lines.push(`#   ${pad(d.number)} ${comment(d.title)}`)
   }
   return `${lines.join('\n')}\n`
+}
+
+/** What a feature without a main decision holds, for its comment. */
+function featureOrigin(
+  feature: NonNullable<DriftReport['features']>[number]
+): string {
+  const basis = feature.basis
+  if (basis !== undefined) {
+    const what =
+      basis.kind === 'package'
+        ? `package ${basis.name ?? basis.path}`
+        : `zone ${basis.path}`
+    const files =
+      basis.files === 1 ? '1 source file' : `${basis.files} source files`
+    return ` (${what}, ${files}, paths ${(feature.paths ?? []).join(' ')})`
+  }
+  const count = feature.decisions.length
+  return count === 0
+    ? ''
+    : ` (${count === 1 ? '1 decision' : `${count} decisions`})`
 }
 
 function decisionNumber(value: unknown): number | null {

@@ -22,41 +22,48 @@ describe('isSourceFile', () => {
     expect(isSourceFile('packages/billing/dist/index.js')).toBe(false)
     expect(isSourceFile('docs/guide.md')).toBe(false)
     expect(isSourceFile('Makefile')).toBe(false)
+    expect(isSourceFile('internal/testutils/fake.go')).toBe(false)
+    expect(isSourceFile('bench/read.go')).toBe(false)
   })
 })
 
 describe('packageFolders and packageName', () => {
-  it('finds the folders of the manifests, outside the root', () => {
+  it('finds the folders of the manifests, the root included', () => {
     expect(
       packageFolders([
-        'package.json',
+        'go.mod',
         'packages/billing/package.json',
         'services/tax/pyproject.toml',
         'node_modules/x/package.json',
+        'internal/devtools/go.mod',
         'packages/billing/src/a.ts',
       ])
-    ).toEqual(['packages/billing', 'services/tax'])
+    ).toEqual(['.', 'packages/billing', 'services/tax'])
   })
 
-  it('reads the name of a package, if any', () => {
+  it('reads the name of a package or of a Go module, if any', () => {
     expect(packageName('{"name": "@atlas/billing"}')).toBe('@atlas/billing')
     expect(packageName('{"private": true}')).toBeNull()
     expect(packageName('not json')).toBeNull()
+    expect(
+      packageName('module github.com/acme/pebble\n\ngo 1.22\n', 'go.mod')
+    ).toBe('github.com/acme/pebble')
   })
 })
 
 describe('proposeFeaturesFromCode', () => {
-  it('proposes one feature per package, then per zone of the other files', () => {
+  it('proposes the packages and the zones, the largest first, named by their path', () => {
     const files = [
       ...sources('packages/billing/src', 23),
       ...sources('packages/billing/plugins/pdf', 3),
       ...sources('src/invoices', 11),
       ...sources('src/menu', 2),
-      ...sources('scripts', 4),
+      ...sources('scripts', 6),
       'index.ts',
     ]
     expect(
       proposeFeaturesFromCode(files, [
+        { dir: '.', name: 'atlas' },
         { dir: 'packages/billing', name: '@atlas/billing' },
         { dir: 'packages/billing/plugins/pdf', name: null },
         { dir: 'packages/empty', name: '@atlas/empty' },
@@ -64,7 +71,7 @@ describe('proposeFeaturesFromCode', () => {
     ).toEqual([
       {
         id: 'billing',
-        label: 'Billing',
+        label: '@atlas/billing',
         main: null,
         paths: ['packages/billing/**'],
         source: 'proposed',
@@ -77,8 +84,17 @@ describe('proposeFeaturesFromCode', () => {
         },
       },
       {
-        id: 'pdf',
-        label: 'Pdf',
+        id: 'invoices',
+        label: 'src/invoices',
+        main: null,
+        paths: ['src/invoices/**'],
+        source: 'proposed',
+        decisions: [],
+        basis: { kind: 'zone', path: 'src/invoices', files: 11 },
+      },
+      {
+        id: 'billing-plugins-pdf',
+        label: 'packages/billing/plugins/pdf',
         main: null,
         paths: ['packages/billing/plugins/pdf/**'],
         source: 'proposed',
@@ -89,30 +105,37 @@ describe('proposeFeaturesFromCode', () => {
           files: 3,
         },
       },
-      {
-        id: 'invoices',
-        label: 'Invoices',
-        main: null,
-        paths: ['src/invoices/**'],
-        source: 'proposed',
-        decisions: [],
-        basis: { kind: 'zone', path: 'src/invoices', files: 11 },
-      },
     ])
   })
 
-  it('suffixes a repeated identifier', () => {
-    const features = proposeFeaturesFromCode(
-      [...sources('a/billing', 1), ...sources('b/billing', 1)],
+  it('proposes the module of the root, and keeps a parent zone to its own folder', () => {
+    const files = [
+      ...sources('', 0),
+      ...Array.from({ length: 40 }, (_, i) => `db-${i}.go`),
+      ...Array.from({ length: 6 }, (_, i) => `sstable/table-${i}.go`),
+      ...Array.from({ length: 7 }, (_, i) => `sstable/block/block-${i}.go`),
+      ...Array.from({ length: 3 }, (_, i) => `internal/devtools/tool-${i}.go`),
+    ]
+    const features = proposeFeaturesFromCode(files, [
+      { dir: '.', name: 'github.com/acme/pebble' },
+      { dir: 'internal/devtools', name: null },
+    ])
+    expect(features.map(f => [f.id, f.label, f.paths, f.basis?.files])).toEqual(
       [
-        { dir: 'a/billing', name: null },
-        { dir: 'b/billing', name: null },
+        ['pebble', 'github.com/acme/pebble', ['*'], 40],
+        ['sstable-block', 'sstable/block', ['sstable/block/**'], 7],
+        ['sstable', 'sstable', ['sstable/*'], 6],
       ]
     )
-    expect(features.map(f => [f.id, f.label])).toEqual([
-      ['billing', 'Billing'],
-      ['billing-2', 'Billing'],
-    ])
+  })
+
+  it('leaves out a root with a few files, as a zone', () => {
+    expect(
+      proposeFeaturesFromCode(
+        ['vite.config.ts', 'eslint.config.js'],
+        [{ dir: '.', name: 'atlas' }]
+      )
+    ).toEqual([])
   })
 })
 
@@ -140,7 +163,12 @@ describe('createDriftReport of a repository without a record', () => {
       generatorVersion: '0.0.0',
     })
     expect(report.decisions).toEqual([])
+    // The zone holds more files than the package: it comes first.
     expect(report.features?.map(f => ({ id: f.id, basis: f.basis }))).toEqual([
+      {
+        id: 'server-trash',
+        basis: { kind: 'zone', path: 'server/trash', files: 5 },
+      },
       {
         id: 'billing',
         basis: {
@@ -150,7 +178,6 @@ describe('createDriftReport of a repository without a record', () => {
           files: 2,
         },
       },
-      { id: 'trash', basis: { kind: 'zone', path: 'server/trash', files: 5 } },
     ])
   })
 })

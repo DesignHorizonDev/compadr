@@ -12,7 +12,7 @@ import {
   findReplacedRules,
   type CodeOfRepository,
 } from './features.ts'
-import { packageFolders, packageName } from './features-from-code.ts'
+import { packageFolders, packageName, ROOT } from './features-from-code.ts'
 import { inventoryOf } from './inventory.ts'
 import { readCorpus, type Corpus } from './read-corpus.ts'
 import { computeFamilies } from './relations.ts'
@@ -55,12 +55,19 @@ async function codeOfRepository(
     return undefined
   }
   const packages = await Promise.all(
-    packageFolders(repo.files).map(async dir => ({
-      dir,
-      name: repo.files.has(`${dir}/package.json`)
-        ? packageName(await repo.read(`${dir}/package.json`))
-        : null,
-    }))
+    packageFolders(repo.files).map(async dir => {
+      const prefix = dir === ROOT ? '' : `${dir}/`
+      const named = ['package.json', 'go.mod']
+        .map(file => `${prefix}${file}`)
+        .find(file => repo.files.has(file))
+      return {
+        dir,
+        name:
+          named === undefined
+            ? null
+            : packageName(await repo.read(named), named),
+      }
+    })
   )
   return { files: repo.files, packages }
 }

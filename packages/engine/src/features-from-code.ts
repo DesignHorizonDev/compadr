@@ -26,7 +26,22 @@ const SKIPPED_FOLDERS = new Set([
   'fixtures',
   'examples',
   'docs',
+  // Tooling, which a team rarely calls a feature.
+  'testutil',
+  'testutils',
+  'testdata',
+  'bench',
+  'benchmarks',
+  'tools',
+  'devtools',
+  'scripts',
 ])
+
+/** Folders that name no feature: `packages/billing` is the feature `billing`. */
+const GENERIC_FOLDERS = new Set(['src', 'lib', 'app', 'packages'])
+
+/** The folder of the root of the repository. */
+export const ROOT = '.'
 
 /** A zone of fewer source files than this is not proposed. */
 export const MIN_ZONE_FILES = 5
@@ -47,28 +62,41 @@ export function isSourceFile(file: string): boolean {
   return dot > 0 && SOURCE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase())
 }
 
+/** The manifests of a package, in the order that gives its name. */
+export const MANIFESTS = [
+  'package.json',
+  'go.mod',
+  'pyproject.toml',
+  'Cargo.toml',
+]
+
 /**
- * The folders of the repository that hold a package manifest
- * (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`), outside the
- * root and the skipped folders.
+ * The folders of the repository that hold a package manifest, outside the
+ * skipped folders. The root is `.`.
  */
 export function packageFolders(files: Iterable<string>): string[] {
-  const manifests =
-    /(?:^|\/)(package\.json|pyproject\.toml|Cargo\.toml|go\.mod)$/
   const dirs = new Set<string>()
   for (const file of files) {
-    if (!manifests.test(file)) continue
     const slash = file.lastIndexOf('/')
-    if (slash === -1) continue
-    const dir = file.slice(0, slash)
+    if (!MANIFESTS.includes(file.slice(slash + 1))) continue
+    const dir = slash === -1 ? ROOT : file.slice(0, slash)
     if (dir.split('/').some(part => SKIPPED_FOLDERS.has(part))) continue
     dirs.add(dir)
   }
   return [...dirs].sort()
 }
 
-/** The name of a package in its `package.json`, if any. */
-export function packageName(manifest: string): string | null {
+/**
+ * The name of a package in its manifest: `name` of a `package.json`, or the
+ * module of a `go.mod`. Other manifests give no name.
+ */
+export function packageName(
+  manifest: string,
+  file = 'package.json'
+): string | null {
+  if (file.endsWith('go.mod')) {
+    return /^module\s+(\S+)/m.exec(manifest)?.[1] ?? null
+  }
   try {
     const name = (JSON.parse(manifest) as { name?: unknown }).name
     return typeof name === 'string' && name.trim() !== '' ? name.trim() : null
@@ -77,32 +105,41 @@ export function packageName(manifest: string): string | null {
   }
 }
 
-/** `billing-api` → `Billing api`. */
-function labelOf(id: string): string {
-  const text = id.split('-').join(' ')
-  return text.charAt(0).toUpperCase() + text.slice(1)
-}
-
 function lastPart(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
 }
 
 function inside(dir: string, file: string): boolean {
-  return file.startsWith(`${dir}/`)
+  return dir === ROOT ? !file.includes('/') : file.startsWith(`${dir}/`)
+}
+
+/**
+ * The identifier of a folder: its path without the generic folders
+ * (`packages/billing` → `billing`, `sstable/block` → `sstable-block`). Two
+ * folders never share a path, so the identifiers rarely repeat.
+ */
+function folderId(path: string): string {
+  const named = path.split('/').filter(part => !GENERIC_FOLDERS.has(part))
+  return featureId((named.length > 0 ? named : [path]).join('-'))
 }
 
 interface Group {
   basis: NonNullable<Feature['basis']>
-  /** Word the identifier comes from. */
-  word: string
+  /** The paths of the code of the feature. */
+  paths: string[]
+  id: string
+  label: string
 }
 
 /**
  * Features proposed from the code: one per package of the repository that
  * holds source files, then one per zone of the other source files that
  * holds at least MIN_ZONE_FILES of them. A package inside another one owns
- * its files. Each feature names its basis, so that a person can judge the
- * grouping without reading the code, and lists no decision.
+ * its files. The package of the root owns the files at the root only, and
+ * needs MIN_ZONE_FILES of them, as a zone does.
+ * The features come by number of files, the largest first. Each one names
+ * its basis, so that a person can judge the grouping without reading the
+ * code, and lists no decision.
  */
 export function proposeFeaturesFromCode(
   files: Iterable<string>,
@@ -110,9 +147,7 @@ export function proposeFeaturesFromCode(
 ): Feature[] {
   const sources = [...files].filter(isSourceFile)
   // The deepest package first, so that a nested package owns its files.
-  const byDepth = [...packages].sort(
-    (a, b) => b.dir.split('/').length - a.dir.split('/').length
-  )
+  const byDepth = [...packages].sort((a, b) => depth(b.dir) - depth(a.dir))
   const owned = new Map<string, number>()
   const outside: string[] = []
   for (const file of sources) {
@@ -121,9 +156,11 @@ export function proposeFeaturesFromCode(
     else owned.set(owner.dir, (owned.get(owner.dir) ?? 0) + 1)
   }
   const groups: Group[] = []
-  for (const pkg of [...packages].sort((a, b) => a.dir.localeCompare(b.dir))) {
+  for (const pkg of packages) {
     const count = owned.get(pkg.dir) ?? 0
-    if (count === 0) continue
+    const root = pkg.dir === ROOT
+    // The root of a workspace often holds a few configuration files only.
+    if (count === 0 || (root && count < MIN_ZONE_FILES)) continue
     groups.push({
       basis: {
         kind: 'package',
@@ -131,38 +168,52 @@ export function proposeFeaturesFromCode(
         ...(pkg.name === null ? {} : { name: pkg.name }),
         files: count,
       },
-      word: lastPart(pkg.name ?? pkg.dir),
+      // The package of the root holds the files at the root only.
+      paths: [root ? '*' : `${pkg.dir}/**`],
+      id: root ? featureId(lastPart(pkg.name ?? 'root')) : folderId(pkg.dir),
+      label: pkg.name ?? (root ? 'Root of the repository' : pkg.dir),
     })
   }
   const zones = new Map<string, number>()
   for (const file of outside) {
     const root = zoneRoot(file)
-    if (root === '.') continue
+    if (root === ROOT) continue
     zones.set(root, (zones.get(root) ?? 0) + 1)
   }
-  for (const [path, count] of [...zones].sort(([a], [b]) =>
-    a.localeCompare(b)
-  )) {
+  const zonePaths = [...zones.keys()]
+  for (const [path, count] of zones) {
     if (count < MIN_ZONE_FILES) continue
+    // A zone with zones below it holds the files of its own folder only.
+    const parent = zonePaths.some(other => other.startsWith(`${path}/`))
     groups.push({
       basis: { kind: 'zone', path, files: count },
-      word: lastPart(path),
+      paths: [parent ? `${path}/*` : `${path}/**`],
+      id: folderId(path),
+      label: path,
     })
   }
+  groups.sort(
+    (a, b) =>
+      b.basis.files - a.basis.files || a.basis.path.localeCompare(b.basis.path)
+  )
 
   const used = new Set<string>()
-  return groups.map(({ basis, word }) => {
-    let id = featureId(word)
-    for (let n = 2; used.has(id); n++) id = `${featureId(word)}-${n}`
+  return groups.map(({ basis, paths, id: wanted, label }) => {
+    let id = wanted
+    for (let n = 2; used.has(id); n++) id = `${wanted}-${n}`
     used.add(id)
     return {
       id,
-      label: labelOf(featureId(word)),
+      label,
       main: null,
-      paths: [`${basis.path}/**`],
+      paths,
       source: 'proposed' as const,
       decisions: [],
       basis,
     }
   })
+}
+
+function depth(dir: string): number {
+  return dir === ROOT ? 0 : dir.split('/').length
 }

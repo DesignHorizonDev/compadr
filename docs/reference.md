@@ -647,12 +647,18 @@ A decision linked to no other stays out of the features. The proposal is a start
 
 A repository without a record has no relation and no cited file to group. The engine then proposes features from its code:
 
-1. Each folder with a package manifest (`package.json`, `pyproject.toml`, `Cargo.toml` or `go.mod`), outside the root, gives a feature, when it holds source files. A package inside another one owns its files.
+1. Each folder with a package manifest (`package.json`, `go.mod`, `pyproject.toml` or `Cargo.toml`) gives a feature, when it holds source files. A package inside another one owns its files. The package of the root owns the source files at the root only, and needs five of them, as a zone does: the root of a workspace often holds a few configuration files only.
 2. The source files outside every package are grouped by zone, as the coverage groups them (see [Coverage of the code](#coverage-of-the-code)). A zone of five source files or more gives a feature.
 
-The source files are the files of code (TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, Swift, Ruby, PHP, C#, Scala, Elixir, Dart), outside the folders of tests, fixtures, examples, documentation, dependencies and builds. A test file (`.test.`, `.spec.`, `.stories.`) is not counted.
+The source files are the files of code (TypeScript, JavaScript, Vue, Svelte, Python, Go, Rust, Java, Kotlin, Swift, Ruby, PHP, C#, Scala, Elixir, Dart). The engine leaves out the folders of tests, fixtures, examples, documentation, dependencies and builds, and the folders of tooling (`testutil`, `testutils`, `testdata`, `bench`, `benchmarks`, `tools`, `devtools`, `scripts`). A test file (`.test.`, `.spec.`, `.stories.`) is not counted.
 
-Each proposed feature lists no decision. Its `paths` holds the folder of its package or zone (`packages/billing/**`), and its `basis` gives what it groups: the kind (`package` or `zone`), the folder, the name of the package in its `package.json`, and the number of source files. The identifier comes from the last part of the name of the package, or of its folder. The proposal asks no service and changes nothing in the repository.
+The proposed features come by number of source files, the largest first. Each one lists no decision. Its `basis` gives what it groups: the kind (`package` or `zone`), the folder, the name of the package in its `package.json` or its `go.mod`, and the number of source files.
+
+- The identifier comes from the path of the folder without its generic parts (`src`, `lib`, `app`, `packages`): `sstable/block` gives `sstable-block`, and `packages/billing` gives `billing`. The package of the root takes the last part of its name.
+- The label is the name of the package, or the path of the folder for a zone and a package without a name.
+- `paths` holds the folder of the feature (`packages/billing/**`). A zone with other zones below it holds the files of its own folder only (`sstable/*`), and the package of the root holds the files at the root (`*`). A package with other packages inside it keeps `<folder>/**`, which also covers the folders of those packages.
+
+The proposal asks no service and changes nothing in the repository. `compadr features` lists these features as comments after the plan, since the plan holds features with a main decision only.
 
 The console shows the features in its Feature map view. Each card counts the details of a feature and shows the drift state of each decision. A card opens the page of the feature. The page reads the rules in force in order: the main decision first, then its details in number order. Each decision shows its relations, the rules it replaces, and the subsections of its `Decision` section. It also names the newer decisions of other features that change it, so that a chain of amendments stays complete from its main decision. A rule that a later decision replaces is struck through where the engine found it, followed by the number of that decision. The console renders the Markdown of the records as text: it runs no HTML and opens no link of a record.
 
