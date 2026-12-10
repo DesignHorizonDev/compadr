@@ -113,10 +113,16 @@ export class Repository {
    * Opens the repository that holds `path` on the commit named by `ref`. A
    * folder inside the working tree opens the whole repository from its root:
    * `ls-tree`, `grep`, `log` and `blame` read their paths from the folder
-   * where they run, and `show` reads them from the root.
+   * where they run, and `show` reads them from the root. A bare repository
+   * has no working tree: the folder it names is its root.
    */
   static async open(path: string, ref = 'HEAD'): Promise<Repository> {
-    const root = (await runGit(path, 'rev-parse', ['--show-toplevel'])).trim()
+    const bare =
+      (await runGit(path, 'rev-parse', ['--is-bare-repository'])).trim() ===
+      'true'
+    const root = bare
+      ? path
+      : (await runGit(path, 'rev-parse', ['--show-toplevel'])).trim()
     const commit = (
       await runGit(root, 'rev-parse', [
         '--verify',

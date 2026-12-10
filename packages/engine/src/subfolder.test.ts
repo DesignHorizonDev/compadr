@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createInventory } from './inventory.ts'
@@ -63,5 +66,22 @@ describe('a repository named by a folder inside it', () => {
     const inventory = await createInventory(subfolder, options)
     const root = await createInventory(fixture.path, options)
     expect(inventory).toEqual(root)
+  })
+})
+
+describe('a bare repository', () => {
+  it('gives the report of its working tree', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'compadr-bare-'))
+    const bare = join(parent, 'repository.git')
+    try {
+      execFileSync('git', ['clone', '-q', '--bare', fixture.path, bare])
+      const named = { ...options, name: 'repository' }
+      const fromBare = await createDriftReport(bare, named)
+      const fromTree = await createDriftReport(fixture.path, named)
+      expect(fromBare).toEqual(fromTree)
+      expect(fromBare.decisions).toHaveLength(1)
+    } finally {
+      rmSync(parent, { recursive: true, force: true })
+    }
   })
 })
