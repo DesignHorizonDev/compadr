@@ -78,18 +78,18 @@ draft.
 
 With COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN, the page of a decision has
 the button "Read in plain language". It sends the record to the assist
-service, which writes a version in plain language. Each new version costs.
-The server keeps each version by the service and the text of the record, in
+service, which writes a version in plain language. The button gives the cost
+of a new version. The server keeps each version by the service and the text of the record, in
 the folder plain of the cache folder, and never sends a record that
 assist.exclude of compadr.yml names.
 
 With the same settings and a local draft, the Reviews page lists the branches
-that change the code without proposing a record, with the button "Draft a
-decision from this change". It sends the change of the branch to the assist
-service, which drafts a record with the status proposed. The server writes the
-record into a new local draft propose-<branch> that starts at the tip of the
-branch: its pull request goes into the branch. Each new draft costs. The
-server keeps the outcome for the commit of the branch, in the folder
+that change the code without proposing a record, with the button "Suggest a
+record from this change". It sends the change of the branch to the assist
+service, which suggests a record with the status proposed. The server writes
+the suggested record into a new local draft propose-<branch> that starts at
+the tip of the branch: its pull request goes into the branch. The button gives
+the cost of a new suggested record. The server keeps the outcome for the commit of the branch, in the folder
 draft-decision of the cache folder, and never sends a file that
 assist.exclude names.
 
@@ -361,7 +361,7 @@ export async function runConsole(
         },
       }
       output.err(
-        `compadr-console: "Read in plain language" asks the assist service at ${assistUrl}, and each new version costs`
+        `compadr-console: "Read in plain language" asks the assist service at ${assistUrl}, and its button gives the cost`
       )
       const drafts = reports.drafts
       if (drafts !== null) {
@@ -396,7 +396,7 @@ export async function runConsole(
           },
         }
         output.err(
-          'compadr-console: "Draft a decision from this change" sends the change of a branch to the assist service, and each new draft costs'
+          'compadr-console: "Suggest a record from this change" sends the change of a branch to the assist service, and its button gives the cost'
         )
       }
     }

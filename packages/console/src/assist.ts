@@ -7,14 +7,16 @@
 //   decision n of report `:id`, as the record is now, or 404, or 403 when
 //   `assist.exclude` of compadr.yml keeps the record in the repository;
 // - `POST /api/assist/:id/plain/:n` gives that version, and asks the service
-//   for a new one when none is kept. Each new version costs;
+//   for a new one when none is kept. The button gives the cost of a new
+//   version;
 // - `GET /api/assist/:id/draft` gives the outcome already kept for the change
 //   of branch report `:id` at its commit, or 404, or 403 when
 //   `assist.exclude` keeps every file of the change in the repository, or
 //   409 when the draft of the branch holds a record for an earlier commit;
 // - `POST /api/assist/:id/draft` gives that outcome, and otherwise sends the
-//   change to the service, which drafts a record. The record goes into a new
-//   local draft that starts at the tip of the branch. Each draft costs.
+//   change to the service, which suggests a record. The suggested record goes
+//   into a new local draft that starts at the tip of the branch. The button
+//   gives the cost of each suggested record.
 // - `GET /api/assist/drafts?report=:id` gives what `GET /api/assist/:id/draft`
 //   gives, for every branch of repository report `:id` that changes the code
 //   without proposing a record, in one answer. It reads no report of a
@@ -168,7 +170,7 @@ export interface DraftDecisionSource {
    * does not offer the list: the page then asks `cached` for each branch.
    */
   keptAll?(baseReportId: string): Promise<Map<string, KeptDraft> | null>
-  /** The outcome kept, or a new draft. Each new draft costs. */
+  /** The outcome kept, or a new suggested record, which costs. */
   draft(reportId: string): Promise<DraftDecisionOutcome>
   /**
    * What a draft would cost, or null when the server cannot tell. A source

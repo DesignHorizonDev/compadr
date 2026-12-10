@@ -1,6 +1,6 @@
-// The record that the assist service drafts from the change of a branch, as
-// the console asks for it. A person asks for it with a button: the change of
-// the branch leaves the machine, and each draft costs. The server writes the
+// The record that the assist service suggests from the change of a branch, as
+// the console asks for it. A person asks for it with a button that gives its
+// cost, and the change of the branch leaves the machine. The server writes the
 // record, with the status proposed, into a new local draft that starts at the
 // tip of the branch: its pull request goes into the branch, where a person
 // reviews the record with the code. The server keeps the outcome for the
@@ -321,7 +321,7 @@ export function consoleDraftDecision(
     // branch at once, and the state of a draft lists every draft.
     if (await options.drafts.exists(source.repositoryId, name)) {
       throw new DraftDecisionExistsError(
-        `the draft ${name} holds a record for this branch already: review it on the Draft page, then publish or discard it`
+        `the draft ${name} holds a record for this branch already: review it on the Draft changes page, then publish or discard it`
       )
     }
   }

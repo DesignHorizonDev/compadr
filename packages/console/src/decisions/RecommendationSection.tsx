@@ -160,7 +160,7 @@ function RecommendationBody({
             Accepting adds a commit to the local draft {draft.name}: the status
             of the record becomes accepted, with the date of today. The commit
             names the recommendation. Review the draft, then publish it from the
-            Draft page.
+            Draft changes page.
           </p>
           <AddToDraftButton
             label="Accept as recommended"

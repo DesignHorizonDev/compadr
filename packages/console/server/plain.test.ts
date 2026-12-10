@@ -162,7 +162,7 @@ describe('the plain language of the console server', () => {
         status: 200,
         body: { plain: true, draft: true },
       })
-      expect(console.err.join('\n')).toContain('each new version costs')
+      expect(console.err.join('\n')).toContain('and its button gives the cost')
       const route = `/api/assist/${id}/plain/1`
       expect((await console.ask(route)).status).toBe(404)
       expect((await console.post(route, 'https://elsewhere.test')).status).toBe(

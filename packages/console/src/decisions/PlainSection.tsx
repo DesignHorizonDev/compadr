@@ -15,7 +15,7 @@ type State =
 /**
  * The record in plain language, written by the assist service. A version
  * already kept for the record shows at once. Otherwise a person asks for
- * one: each new version costs. The record stays the reference.
+ * one: the button gives the cost of a new version. The record stays the reference.
  */
 export function PlainSection({
   source,
@@ -106,8 +106,8 @@ export function PlainSection({
         <>
           <p className="hint">
             The assist service can write this record in plain language. The text
-            of the record leaves the machine, and each new version costs. The
-            console keeps the version until the record changes.
+            of the record leaves the machine. The console keeps the version
+            until the record changes.
           </p>
           {shown.state === 'error' && (
             <p className="hint" role="alert">
