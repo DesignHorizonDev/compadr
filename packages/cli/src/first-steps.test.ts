@@ -96,7 +96,7 @@ describe('compadr next', () => {
       `Next steps of ${empty.path.slice(empty.path.lastIndexOf('/') + 1)}:\n1. The repository has no decision record in docs/adr.`
     )
     expect(err).toEqual([
-      '◇ Compadr read docs/adr (the default folder, since no usual folder holds a record). A record is a Markdown file named NNNN-title.md.',
+      '◇ Compadr read docs/adr (the default folder, since no usual folder holds a record). A record is a Markdown file named by its number (NNNN-title.md) or by its date (YYYYMMDD-title.md).',
       '◇ 1 other file of docs/adr is not named like a record, and Compadr did not read it.',
       '◇ If the records are in another folder, set decisions.dir in compadr.yml at the root of the repository, or pass --adr-dir.',
       `◇ To write a first record in a local draft, run: compadr init ${empty.path} --draft first`,

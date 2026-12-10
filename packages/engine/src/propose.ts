@@ -12,6 +12,7 @@ import {
   type DriftReport,
 } from '@compadr/format'
 import { MAX_DECISION_CHARACTERS } from './check.ts'
+import { numberDatedRecords } from './decisions-folder.ts'
 import { featureId } from './features.ts'
 
 export interface Proposal {
@@ -58,15 +59,55 @@ const SECTIONS = {
   },
 }
 
+// A relation names a numbered record by its number (`ADR 0003`), and a
+// record named by its date by a link to its file, which the parser reads.
 const RELATIONS = {
   en: {
-    amends: (n: number) => `Amends ADR ${pad(n)}.`,
-    supersedes: (n: number) => `Supersedes ADR ${pad(n)}.`,
+    record: (n: number) => `ADR ${pad(n)}`,
+    amends: (record: string) => `Amends ${record}.`,
+    supersedes: (record: string) => `Supersedes ${record}.`,
   },
   fr: {
-    amends: (n: number) => `Complète l'ADR ${pad(n)}.`,
-    supersedes: (n: number) => `Remplace l'ADR ${pad(n)}.`,
+    record: (n: number) => `l'ADR ${pad(n)}`,
+    amends: (record: string) => `Complète ${record}.`,
+    supersedes: (record: string) => `Remplace ${record}.`,
   },
+}
+
+/** The file and the number of the next record of a repository. */
+export interface NextRecord {
+  path: string
+  number: number
+  /** The name of a record named by its date, as the report will give it. */
+  name?: string
+}
+
+/**
+ * The next record of a repository. In a folder that holds records named by
+ * their date, the next record is named by `today` (`YYYYMMDD-slug.md`, or
+ * `YYYY-MM-DD-slug.md` when the latest dated record writes the date so), and
+ * its number is its rank: a numbered record there would move the rank of
+ * every dated record. Elsewhere it follows the highest number.
+ */
+export function nextRecord(
+  report: DriftReport,
+  slug: string,
+  today: string
+): NextRecord {
+  const dir = report.repository.adrDir
+  const dated = report.decisions.filter(d => d.name !== undefined)
+  if (dated.length === 0) {
+    const number = Math.max(0, ...report.decisions.map(d => d.number)) + 1
+    return { path: `${dir}/${pad(number)}-${slug}.md`, number }
+  }
+  const latest = dated.reduce((a, b) => (b.number > a.number ? b : a))
+  const date = /^\d{4}-\d{2}-\d{2}-/.test(latest.name!)
+    ? today
+    : today.replace(/-/g, '')
+  const name = `${date}-${slug}`
+  const path = `${dir}/${name}.md`
+  const ranks = numberDatedRecords([...report.decisions.map(d => d.file), path])
+  return { path, number: ranks.byFile.get(path)!, name }
 }
 
 function featureOf(report: DriftReport, number: number) {
@@ -85,12 +126,11 @@ export function draftDecision(
   today: string
 ): ProposedRecord {
   const notes: string[] = []
-  const number = Math.max(0, ...report.decisions.map(d => d.number)) + 1
   const slug =
     featureId(proposal.title) === 'feature'
       ? 'decision'
       : featureId(proposal.title)
-  const path = `${report.repository.adrDir}/${pad(number)}-${slug}.md`
+  const { path, number, name } = nextRecord(report, slug, today)
   const template = (latest ?? '').replace(/\r\n?/g, '\n')
   const french =
     /^##[ \t]+(?:Contexte|Décision|Conséquences)\b|Statut\**[ \t]*:/im.test(
@@ -103,10 +143,13 @@ export function draftDecision(
   const titleMatch = TITLE_LINE.exec(
     template.split('\n').find(l => l.startsWith('# ')) ?? ''
   )
+  // A dated record carries no number: its rank is written nowhere.
   header.push(
-    titleMatch
-      ? `# ${titleMatch[1] ?? ''}${String(number).padStart(titleMatch[2]!.length, '0')}${titleMatch[3]}${proposal.title}`
-      : `# ${number}. ${proposal.title}`
+    name !== undefined
+      ? `# ${proposal.title}`
+      : titleMatch
+        ? `# ${titleMatch[1] ?? ''}${String(number).padStart(titleMatch[2]!.length, '0')}${titleMatch[3]}${proposal.title}`
+        : `# ${number}. ${proposal.title}`
   )
   header.push('')
   const statusMatch = STATUS_LINE.exec(template)
@@ -129,8 +172,17 @@ export function draftDecision(
     n => !amends.includes(n)
   )
   const bullet = statusMatch?.[1]?.trimStart().startsWith('-') ? '- ' : ''
-  for (const n of amends) header.push(`${bullet}${relations.amends(n)}`)
-  for (const n of supersedes) header.push(`${bullet}${relations.supersedes(n)}`)
+  const names = new Map(report.decisions.map(d => [d.number, d.name]))
+  const record = (n: number) => {
+    const target = names.get(n)
+    return target === undefined
+      ? relations.record(n)
+      : `[${target}](${target}.md)`
+  }
+  for (const n of amends) header.push(`${bullet}${relations.amends(record(n))}`)
+  for (const n of supersedes) {
+    header.push(`${bullet}${relations.supersedes(record(n))}`)
+  }
 
   const placeholder = french ? '_À compléter._' : '_To be written._'
   // The form that agents read best: one rule per subsection, each with the

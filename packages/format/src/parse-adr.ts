@@ -1,7 +1,11 @@
 import { parseYaml } from './yaml.ts'
 import { findAdrNumbers } from './adr-reference.ts'
 import { readAnchors, type RecordedAnchor } from './anchor.ts'
-import { parseAdrFileName } from './adr-file.ts'
+import {
+  findDatedRecordNames,
+  parseAdrFileName,
+  parseDatedFileName,
+} from './adr-file.ts'
 import { AMENDED_BY, AMENDMENT_WORD, AMENDS } from './relation-words.ts'
 import { normalizeStatus, type DecisionStatus } from './status.ts'
 import {
@@ -17,6 +21,11 @@ import {
 export interface AdrDocument {
   number: number
   slug: string
+  /**
+   * The name of a record named by its date: its file name without the
+   * extension (`20200924-use-markdown`). Absent for a numbered record.
+   */
+  name?: string
   title: string
   /** Status as written in the file. */
   rawStatus: string
@@ -49,6 +58,39 @@ export interface AdrDocument {
   rule: string | null
   /** Number of lines of the file. */
   lineCount: number
+}
+
+/** What `parseAdr` needs to read a record named by its date. */
+export interface ParseAdrOptions {
+  /**
+   * The number of a record named by its date: its rank in its folder. A
+   * dated record without a number is not read.
+   */
+  number?: number
+  /**
+   * The numbers of the records named by their date, by name. A link to the
+   * file of one of them counts as a citation of its number.
+   */
+  names?: ReadonlyMap<string, number>
+}
+
+/**
+ * The decisions that a text cites. `ADR-0012` names a numbered record; the
+ * rank of a record named by its date is written nowhere, so only its name
+ * cites it.
+ */
+function citedNumbers(
+  text: string,
+  names: ReadonlyMap<string, number> | undefined
+): number[] {
+  if (names === undefined || names.size === 0) return findAdrNumbers(text)
+  const ranks = new Set(names.values())
+  const numbers = findAdrNumbers(text).filter(number => !ranks.has(number))
+  for (const name of findDatedRecordNames(text)) {
+    const number = names.get(name)
+    if (number !== undefined) numbers.push(number)
+  }
+  return numbers
 }
 
 /** One entry of `compadr.checked`. */
@@ -226,7 +268,8 @@ const AMENDMENT_LEVEL = /^(#{2,6})\s/
  */
 function amendmentSections(
   lines: readonly string[],
-  number: number
+  number: number,
+  names: ReadonlyMap<string, number> | undefined
 ): { amends: number[]; amendedBy: number[] } {
   const amends: number[] = []
   const amendedBy: number[] = []
@@ -252,7 +295,7 @@ function amendmentSections(
       continue
     }
     if (level === 0) continue
-    for (const named of findAdrNumbers(line)) {
+    for (const named of citedNumbers(line, names)) {
       if (named > number) amendedBy.push(named)
       else if (named < number) amends.push(named)
     }
@@ -275,16 +318,25 @@ function countLines(text: string): number {
 
 /**
  * Reads a decision record written with adr-tools, MADR or Log4brains, in
- * English or in French. Returns `null` when the file name does not follow the
- * `NNNN-title.md` convention.
+ * English or in French. Returns `null` when the file name carries neither a
+ * number (`NNNN-title.md`) nor a date (`YYYYMMDD-title.md`), and for a record
+ * named by its date when `options.number` does not give its rank.
  *
  * The status and the date are read from the YAML frontmatter, then from a
  * `Status:` line of the header, then from a `## Status` section.
  */
-export function parseAdr(path: string, content: string): AdrDocument | null {
+export function parseAdr(
+  path: string,
+  content: string,
+  options: ParseAdrOptions = {}
+): AdrDocument | null {
   const fileName = path.slice(path.lastIndexOf('/') + 1)
-  const name = parseAdrFileName(fileName)
-  if (name === null) return null
+  const numbered = parseAdrFileName(fileName)
+  const datedName = numbered === null ? parseDatedFileName(fileName) : null
+  const number =
+    numbered?.number ?? (datedName === null ? null : options.number)
+  if (number === null || number === undefined) return null
+  const { names } = options
 
   const text = content.replace(/\r\n?/g, '\n')
   const lines = text.split('\n')
@@ -332,28 +384,29 @@ export function parseAdr(path: string, content: string): AdrDocument | null {
   for (const line of header.split('\n')) {
     const passive = AMENDED_BY.test(line)
     if (!passive && !AMENDS.test(line)) continue
-    const numbers = findAdrNumbers(line)
+    const numbers = citedNumbers(line, names)
     if (passive) amendedBy.push(...numbers)
     else amends.push(...numbers)
   }
-  const sections = amendmentSections(lines.slice(bodyStart), name.number)
+  const sections = amendmentSections(lines.slice(bodyStart), number, names)
   amends.push(...sections.amends)
   amendedBy.push(...sections.amendedBy)
 
   return {
-    number: name.number,
-    slug: name.slug,
+    number,
+    slug: numbered?.slug ?? datedName!.slug,
+    ...(datedName === null ? {} : { name: datedName.name }),
     title,
     rawStatus,
     status,
     date,
-    amends: sortedUnique(amends, name.number),
-    amendedBy: sortedUnique(amendedBy, name.number),
+    amends: sortedUnique(amends, number),
+    amendedBy: sortedUnique(amendedBy, number),
     supersededBy:
       status === 'superseded'
-        ? sortedUnique(findAdrNumbers(rawStatus), name.number)
+        ? sortedUnique(citedNumbers(rawStatus, names), number)
         : [],
-    mentions: sortedUnique(findAdrNumbers(text), name.number),
+    mentions: sortedUnique(citedNumbers(text, names), number),
     feature: frontmatter?.feature ?? null,
     parent: frontmatter?.parent ?? null,
     anchors: frontmatter?.anchors ?? {},
