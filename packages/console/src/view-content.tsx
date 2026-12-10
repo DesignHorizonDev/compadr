@@ -246,6 +246,8 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
             })
       }
       onFirstRecord={() => c.go('overview', { feature: undefined })}
+      draftReports={c.source}
+      onOpenDraft={() => c.select('draft')}
       consolidationOf={
         c.source.consolidation === undefined || reportId === undefined
           ? undefined

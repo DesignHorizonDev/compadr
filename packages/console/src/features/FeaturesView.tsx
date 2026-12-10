@@ -38,6 +38,8 @@ export function FeaturesView({
   onOpenDecision,
   onOpenDrift,
   onFirstRecord,
+  draftReports,
+  onOpenDraft,
 }: {
   report: DriftReport
   open: FeaturePlace | undefined
@@ -47,6 +49,8 @@ export function FeaturesView({
   onOpenDecision: (number: number) => void
   onOpenDrift: FeaturePageProps['onOpenDrift']
   onFirstRecord: () => void
+  draftReports?: FeaturePageProps['draftReports']
+  onOpenDraft?: () => void
 }) {
   const feature = openedFeature(report, open)
   if (feature !== undefined) {
@@ -59,6 +63,8 @@ export function FeaturesView({
         onOpenDecision={onOpenDecision}
         onOpenDrift={onOpenDrift}
         onFirstRecord={onFirstRecord}
+        draftReports={draftReports}
+        onOpenDraft={onOpenDraft}
       />
     )
   }

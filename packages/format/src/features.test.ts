@@ -103,6 +103,26 @@ describe('writeFeatureGlossary', () => {
     ])
     expect(cleared).not.toMatch(/description|paths/)
     expect(writeFeatureGlossary(written, [entry])).toBe(written)
+    // A new file holds the entry with its paths.
+    expect(
+      parseFeatureGlossary(
+        writeFeatureGlossary(null, [
+          {
+            id: 'billing',
+            label: 'Billing',
+            main: null,
+            paths: ['packages/billing/**'],
+          },
+        ])
+      ).features
+    ).toEqual([
+      {
+        id: 'billing',
+        label: 'Billing',
+        main: null,
+        paths: ['packages/billing/**'],
+      },
+    ])
   })
 
   it('refuses a path that the glossary would not read', () => {
