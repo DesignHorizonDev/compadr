@@ -574,6 +574,8 @@ describe('the drafts of the console server', () => {
         },
       },
     ])
+    other.git('config', 'user.name', 'Console Author')
+    other.git('config', 'user.email', 'console@example.com')
     const result = await runConsole(
       [other.path, '--port', '0', '--cache-dir', cacheDir, '--no-github'],
       { out: () => {}, err: () => {} },
