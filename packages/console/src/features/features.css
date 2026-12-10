@@ -102,6 +102,26 @@
 .feature-uncited {
   margin-top: 8px;
 }
+/* A path that matches no file: the glossary names it wrongly, or too soon. */
+.feature-path-empty {
+  color: var(--compadr-state-review-text);
+}
+/* The share of the files under the paths that a decision cites. */
+.feature-path-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-top: 12px;
+  overflow: hidden;
+  background: var(--compadr-border-subtle);
+  border-radius: var(--compadr-radius-sm);
+}
+.feature-path-bar span {
+  flex-basis: 0;
+}
+.feature-path-bar-cited {
+  background: var(--compadr-state-in-sync);
+}
 /* The counts of the files under the paths: a label, then its number. */
 .feature-path-counts {
   grid-template-columns: 1fr auto;
