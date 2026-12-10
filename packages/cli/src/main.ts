@@ -30,7 +30,12 @@ import {
 } from '@compadr/format'
 import { formatCoverage } from './coverage-command.ts'
 import { formatInventory } from './inventory-command.ts'
-import { nextStepLines, noDecisionLines, shellArgument } from './first-steps.ts'
+import {
+  firstStepLine,
+  nextStepLines,
+  noDecisionLines,
+  shellArgument,
+} from './first-steps.ts'
 import {
   buildInitCorrection,
   InitCommandError,
@@ -2594,9 +2599,8 @@ async function readFolder(
       generatorVersion: packageJson.version,
       locateWasm: options.locateWasm,
     })
-    const lines = nextStepLines(nextStepList(report), report)
     return {
-      nextStep: (lines[1] ?? lines[0]!).replace(/^1\. /, ''),
+      nextStep: firstStepLine(nextStepList(report), report),
       hasRecords: report.decisions.length > 0,
     }
   } catch {

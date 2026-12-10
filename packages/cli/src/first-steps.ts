@@ -131,6 +131,38 @@ export function stepLine(
   }
 }
 
+const SUBJECT = 'The repository has '
+
+/**
+ * A step under the title that names the repository: the line leaves out the
+ * subject that the title gives (`1 broken signal.`, not `The repository has
+ * 1 broken signal.`).
+ */
+function underTitle(line: string): string {
+  if (!line.startsWith(SUBJECT)) return line
+  const rest = line.slice(SUBJECT.length)
+  return rest[0]!.toUpperCase() + rest.slice(1)
+}
+
+/**
+ * The first step of a repository as a sentence that stands alone, as the
+ * start menu shows it, or the line that says there is none.
+ */
+export function firstStepLine(
+  list: NextStepList,
+  report?: DriftReport
+): string {
+  const proposed = report?.decisions
+    .filter(d => d.status === 'proposed')
+    .map(d => d.number)
+    .sort((a, b) => a - b)
+  for (const step of list.steps) {
+    const line = stepLine(step, list, proposed)
+    if (line !== null) return line
+  }
+  return nextStepLines(list, report)[0]!
+}
+
 /**
  * The lines of `compadr next`: the name of the repository, then one line per
  * step that this version knows. With the report, the step of the proposed
@@ -147,6 +179,7 @@ export function nextStepLines(
   const lines = list.steps
     .map(step => stepLine(step, list, proposed))
     .filter((line): line is string => line !== null)
+    .map(underTitle)
   if (lines.length === 0) {
     return [
       `${list.repository.name} has no broken signal and no signal to review.`,
