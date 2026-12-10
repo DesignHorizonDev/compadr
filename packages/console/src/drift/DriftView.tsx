@@ -17,6 +17,7 @@ import {
 import { count as count_, shortCommit } from '../format.ts'
 import { Card, DataTable, Tallies, type DataColumn } from '../ui/index.ts'
 import { FindingsSection } from './FindingsSection.tsx'
+import { LevelLegend } from './LevelLegend.tsx'
 import { SignalDetail } from './SignalDetail.tsx'
 import './drift.css'
 
@@ -177,6 +178,7 @@ export function DriftView({
           value={tab}
           onChange={setTab}
         />
+        <LevelLegend />
 
         <Card flush>
           <DataTable

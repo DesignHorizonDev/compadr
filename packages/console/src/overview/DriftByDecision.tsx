@@ -1,5 +1,6 @@
 import { Fragment, useId, useMemo, useState } from 'react'
 import { LevelBadge } from '../drift/DriftView.tsx'
+import { LevelLegend } from '../drift/LevelLegend.tsx'
 import {
   DRIFT_LEVELS,
   decisionLabel,
@@ -274,6 +275,7 @@ export function DriftByDecision({
           {groups.length === 1 ? '1 decision' : `${groups.length} decisions`}
         </div>
       </div>
+      <LevelLegend />
     </Card>
   )
 }

@@ -13,3 +13,36 @@
   border: 1px solid var(--compadr-border);
   border-radius: var(--compadr-radius-xl);
 }
+
+/* The legend of the levels, folded under its summary. */
+.level-legend {
+  margin: 8px 0 12px;
+  font-size: 13px;
+  color: var(--compadr-text-secondary);
+}
+.level-legend summary {
+  cursor: pointer;
+}
+.level-legend dl {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+.level-legend dl div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 12px;
+}
+.level-legend dt {
+  font-weight: 600;
+  color: var(--compadr-text);
+}
+.level-legend dd {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .level-legend dl div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

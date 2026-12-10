@@ -557,6 +557,8 @@ describe('DecisionsView', () => {
       'Cited by 2 files',
       'History 0',
     ])
+    // The summary of the links folds the legend of the levels.
+    expect(page.getByText('What the levels mean')).toBeTruthy()
   })
 
   it('finds the decisions whose whole file holds the search, as the server says', async () => {
