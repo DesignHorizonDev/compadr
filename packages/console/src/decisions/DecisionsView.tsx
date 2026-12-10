@@ -17,6 +17,7 @@ import {
   type DataColumn,
 } from '../ui/index.ts'
 import { DecisionPageView } from './DecisionPage.tsx'
+import { FirstRecordOfReport } from './FirstRecordOfReport.tsx'
 import './decisions.css'
 import {
   decisionPage,
@@ -39,8 +40,11 @@ export function DecisionsView({
   onOpenDraft,
   checkedAt,
   searchOf,
+  reportId,
 }: {
   report: DriftReport
+  /** The identifier of the report, for the actions of the draft. */
+  reportId?: string
   selected: number | undefined
   onSelect: (number: number | undefined) => void
   /** Shows the Draft view, once a person added to the draft. */
@@ -88,6 +92,8 @@ export function DecisionsView({
       checkedAt={checkedAt}
       searchOf={searchOf}
       draftReports={draftReports}
+      reportId={reportId}
+      onOpenDraft={onOpenDraft}
     />
   )
 }
@@ -343,8 +349,12 @@ function DecisionList({
   checkedAt,
   searchOf,
   draftReports,
+  reportId,
+  onOpenDraft,
 }: {
   report: DriftReport
+  reportId?: string
+  onOpenDraft?: () => void
   query: string
   onQuery: (query: string) => void
   tally: Tally
@@ -490,6 +500,14 @@ function DecisionList({
               . This page lists the records once the first one is on{' '}
               {report.repository.ref}.
             </p>
+            {reportId !== undefined && (
+              <FirstRecordOfReport
+                report={report}
+                reportId={reportId}
+                draftReports={draftReports}
+                onOpenDraft={onOpenDraft}
+              />
+            )}
           </EmptyState>
         ) : (
           <DataTable

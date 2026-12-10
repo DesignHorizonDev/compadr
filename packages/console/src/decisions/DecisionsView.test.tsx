@@ -1453,3 +1453,120 @@ describe('DecisionsView', () => {
     expect(screen.getByRole('article', { name: 'ADR-0027' })).toBeTruthy()
   })
 })
+
+describe('the empty Decisions page', () => {
+  const reject = () => Promise.reject(new Error('not in this test'))
+  const empty = {
+    ...makeReport({}, { decisions: [] }),
+    signals: [
+      {
+        id: 'u1',
+        decision: 3,
+        type: 'unknown-decision-cited',
+        level: 'broken',
+        file: 'src/a.ts',
+        line: 1,
+      },
+    ],
+  } as unknown as DriftReport
+  const context = (over: object) => ({
+    draft: null,
+    check: reject,
+    anchor: reject,
+    init: reject,
+    accept: reject,
+    validateRules: reject,
+    feature: reject,
+    actions: new Set(['init'] as const),
+    showReport: () => {},
+    selectDraft: () => {},
+    ...over,
+  })
+
+  it('offers the step of a first record, with the choice of its start', async () => {
+    const asked: unknown[] = []
+    let opened = false
+    render(
+      <DraftContext.Provider
+        value={context({
+          init: (id: string, request: unknown) => {
+            asked.push([id, request])
+            return Promise.resolve({} as DraftState)
+          },
+        })}
+      >
+        <DecisionsView
+          report={empty}
+          reportId="shop"
+          selected={undefined}
+          onSelect={() => {}}
+          onOpenDraft={() => {
+            opened = true
+          }}
+        />
+      </DraftContext.Provider>
+    )
+    expect(screen.getByText('No decision record yet')).toBeTruthy()
+    const select = screen.getByRole('combobox', { name: 'Start from' })
+    expect(
+      within(select).getByRole('option', {
+        name: 'ADR-0003, cited once by the code without a record',
+      })
+    ).toBeTruthy()
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Write the first record' }))
+    expect(asked).toEqual([
+      ['shop', { kind: 'template', start: { number: 3 } }],
+    ])
+    expect(opened).toBe(true)
+  })
+
+  it('names the draft that holds the first record instead', async () => {
+    const draft = {
+      name: 'console',
+      repository: '/repo',
+      baseReportId: 'shop',
+      reportId: 'shop--draft.console',
+      base: null,
+      baseBranch: null,
+      commits: [],
+      drafts: [],
+    } satisfies DraftState
+    render(
+      <DraftContext.Provider value={context({ draft })}>
+        <DecisionsView
+          report={empty}
+          reportId="shop"
+          selected={undefined}
+          onSelect={() => {}}
+          onOpenDraft={() => {}}
+          draftReports={{
+            get: () =>
+              Promise.resolve(makeReport({}, { decisions: [makeDecision(3)] })),
+          }}
+        />
+      </DraftContext.Provider>
+    )
+    const open = await screen.findByRole('button', { name: 'Open the draft' })
+    expect(open.parentElement?.textContent).toContain(
+      'The draft console holds the first record of this repository.'
+    )
+    expect(screen.queryByRole('combobox', { name: 'Start from' })).toBeNull()
+  })
+
+  it('offers nothing to write when the server writes no first record', () => {
+    render(
+      <DraftContext.Provider value={context({ actions: new Set() })}>
+        <DecisionsView
+          report={empty}
+          reportId="shop"
+          selected={undefined}
+          onSelect={() => {}}
+        />
+      </DraftContext.Provider>
+    )
+    expect(screen.getByText('No decision record yet')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /first record/ })).toBeNull()
+  })
+})

@@ -3,10 +3,7 @@ import { useEffect, useState } from 'react'
 import { decisionLabel } from '../drift/signals.ts'
 import { fetchInventory } from '../documents/inventory.ts'
 import { ActionBanner, Button } from '../ui/index.ts'
-import type {
-  FirstRecordAction,
-  FirstRecordStart,
-} from './FirstRecordButton.tsx'
+import type { FirstRecordAction, FirstRecordStart } from './first-record.ts'
 import type { StepAction, StepText } from './next-step-text.ts'
 
 const numbers = new Intl.NumberFormat('en-US')
@@ -69,6 +66,8 @@ export function FirstRecordStep({
   kicker,
   action,
   onAction,
+  primary = true,
+  named = false,
   loadInventory = fetchInventory,
 }: {
   reportId: string
@@ -79,6 +78,13 @@ export function FirstRecordStep({
   kicker: string
   action: FirstRecordAction
   onAction: (action: StepAction) => void
+  /** The next step of the page, whose button is primary. */
+  primary?: boolean
+  /**
+   * Several repositories show this step: the button and the list name the
+   * repository, so that a screen reader tells them apart.
+   */
+  named?: boolean
   loadInventory?: (reportId: string) => Promise<Inventory | null>
 }) {
   const [inventory, setInventory] = useState<Inventory | null>(null)
@@ -135,8 +141,13 @@ export function FirstRecordStep({
         <div className="first-record-actions">
           <Button
             size="small"
-            variant="primary"
+            variant={primary ? 'primary' : 'secondary'}
             disabled={state.state === 'writing'}
+            aria-label={
+              named && state.state !== 'writing'
+                ? `Write the first record of ${repository}`
+                : undefined
+            }
             onClick={() => {
               setState({ state: 'writing' })
               action.init(reportId, selected.start).then(
@@ -186,6 +197,9 @@ export function FirstRecordStep({
         <span>Start from</span>
         <select
           className="select"
+          aria-label={
+            named ? `Start the record of ${repository} from` : undefined
+          }
           value={selected.key}
           onChange={event => setChosen(event.target.value)}
         >

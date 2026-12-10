@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDraft } from '../drafts/draft-context.tsx'
+import type { DraftState } from '../drafts.ts'
 import { LicenseNote } from '../license/LicenseNote.tsx'
 import { UnservedNote } from './UnservedNote.tsx'
 import type { NextStepList } from '@compadr/format'
@@ -10,7 +11,7 @@ import {
   citedByReport,
   withoutRecords,
 } from './CitedWithoutRecord.tsx'
-import type { FirstRecordStart } from './FirstRecordButton.tsx'
+import type { FirstRecordStart } from './first-record.ts'
 import {
   proposedInDraft,
   type DraftAcceptance,
@@ -51,18 +52,99 @@ const numbers = new Intl.NumberFormat('en-US')
 /** The draft that holds the first record of a repository without records. */
 function firstInDraftOf(
   repositories: readonly RepositoryOverview[],
-  draft: AcceptedInDraft | undefined
-): FirstRecordInDraft | undefined {
-  if (draft === undefined || draft.records.size === 0) return undefined
-  const repository = repositories.find(
-    r => r.reportId === draft.baseReportId && r.decisions.total === 0
-  )
-  if (repository === undefined) return undefined
-  return {
-    draft: draft.name,
-    repository: repository.name,
-    record: Math.min(...draft.records),
-  }
+  drafts: readonly AcceptedInDraft[]
+): FirstRecordInDraft[] {
+  return drafts.flatMap(draft => {
+    if (draft.records.size === 0) return []
+    const repository = repositories.find(
+      r => r.reportId === draft.baseReportId && r.decisions.total === 0
+    )
+    if (repository === undefined) return []
+    return [
+      {
+        draft: draft.name,
+        repository: repository.name,
+        record: Math.min(...draft.records),
+      },
+    ]
+  })
+}
+
+/**
+ * The drafts of the repositories without records, other than the draft on
+ * screen, that already hold records: the first record of the repository
+ * waits in them.
+ */
+function useFirstRecordDrafts(
+  overview: PortalOverview,
+  current: string | undefined,
+  read: ((reportId: string) => Promise<DraftState | null>) | undefined,
+  reports: Pick<ReportSource, 'get'> | undefined
+): AcceptedInDraft[] {
+  const [found, setFound] = useState<{
+    overview: PortalOverview
+    drafts: AcceptedInDraft[]
+  }>()
+  // The context gives a new function on each render: the reading follows
+  // the overview, not the function.
+  const reader = useRef(read)
+  useEffect(() => {
+    reader.current = read
+  })
+  const reads = read !== undefined
+  useEffect(() => {
+    const read = reader.current
+    if (!reads || read === undefined || reports === undefined) return
+    let active = true
+    const empty = overview.repositories.filter(
+      r => r.decisions.total === 0 && r.reportId !== current
+    )
+    Promise.all(
+      empty.map(async (r): Promise<AcceptedInDraft[]> => {
+        const state = await read(r.reportId).catch(() => null)
+        if (state === null) return []
+        // Each draft of the repository, by its own name: the first record
+        // may wait in any of them.
+        const named =
+          state.drafts.length > 0
+            ? state.drafts
+            : state.reportId === null
+              ? []
+              : [
+                  {
+                    name: state.name,
+                    reportId: state.reportId,
+                    commits: state.commits.length,
+                  },
+                ]
+        for (const draft of named) {
+          if (draft.commits === 0) continue
+          const tip = await reports.get(draft.reportId).catch(() => null)
+          if (tip === null || tip.decisions.length === 0) continue
+          return [
+            {
+              name: draft.name,
+              baseReportId: r.reportId,
+              decisions: new Set(
+                tip.decisions
+                  .filter(d => d.status === 'accepted')
+                  .map(d => d.number)
+              ),
+              records: new Set(tip.decisions.map(d => d.number)),
+            },
+          ]
+        }
+        return []
+      })
+    ).then(
+      all => active && setFound({ overview, drafts: all.flat() }),
+      () => {}
+    )
+    return () => {
+      active = false
+    }
+  }, [overview, current, reads, reports])
+  return found?.overview === overview ? found.drafts : []
 }
 
 function errorMessage(error: unknown): string {
@@ -105,6 +187,14 @@ export function OverviewView({
 }: OverviewViewProps) {
   const accepted = useAcceptedInDraft(reports)
   const drafts = useDraft()
+  const firstDrafts = useFirstRecordDrafts(
+    overview,
+    accepted?.baseReportId,
+    drafts.read,
+    reports
+  )
+  const known =
+    accepted === undefined ? firstDrafts : [accepted, ...firstDrafts]
   const served = useServedView()
   // The server accepts the action of a first record: the step offers it.
   const firstRecord = drafts.actions.has('init')
@@ -153,7 +243,7 @@ export function OverviewView({
       <OverviewPurpose
         repositories={overview.repositories}
         drafts={drafts.actions.size > 0}
-        firstInDraft={firstInDraftOf(overview.repositories, accepted)}
+        firstInDraft={firstInDraftOf(overview.repositories, known)}
       />
       <UnservedNote repositories={overview.unserved ?? []} />
       <p className="content-note overview-meta">
@@ -173,7 +263,7 @@ export function OverviewView({
         overview={overview}
         steps={steps}
         firstRecord={firstRecord}
-        draft={accepted}
+        drafts={known}
         cited={queue.state === 'ready' ? citedByReport(queue.value) : {}}
         onAction={openStep}
       />
@@ -185,13 +275,13 @@ export function OverviewView({
             repository={r}
             next={firstStep(
               steps[r.reportId],
-              draftOf(accepted, r.reportId),
+              draftOf(known, r.reportId),
               served,
               firstRecord !== undefined
             )}
             inDraft={acceptedOnCard(
               steps[r.reportId],
-              draftOf(accepted, r.reportId)
+              draftOf(known, r.reportId)
             )}
             onOpen={() => onOpenRepository(r.reportId)}
             onStep={action => openStep(r.reportId, action)}

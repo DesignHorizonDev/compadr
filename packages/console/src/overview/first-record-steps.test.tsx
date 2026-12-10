@@ -61,7 +61,7 @@ function renderSection(init?: (reportId: string) => Promise<DraftState>) {
   return { user: userEvent.setup(), onAction, card }
 }
 
-describe('the button of a first record', () => {
+describe('the step of a first record', () => {
   it('stays away when the server does not accept the action', () => {
     const { card } = renderSection()
     expect(
@@ -143,7 +143,7 @@ describe('the button of a first record', () => {
     ).toBeNull()
   })
 
-  it('keeps the documents of a repository whose first record is not the main step', async () => {
+  it('keeps in sight the whole step of a repository whose first record is not the main step', async () => {
     const [shop] = OVERVIEW.repositories
     const onAction = vi.fn()
     render(
@@ -196,9 +196,27 @@ describe('the button of a first record', () => {
     expect(card.querySelector('.ui-banner-kicker')?.textContent).toBe(
       'Next step\u00a0· api'
     )
-    await user.click(within(card).getByText('1 other step'))
+    // The step keeps its choice of a start, outside the folded steps.
+    expect(within(card).queryByText(/other step/)).toBeNull()
+    const step = within(card).getByRole('region', {
+      name: /Write the first record of shop/,
+    })
+    expect(
+      within(step).getByRole('combobox', {
+        name: 'Start the record of shop from',
+      })
+    ).toBeTruthy()
+    expect(
+      within(step)
+        .getAllByRole('button')
+        .map(button => button.textContent)
+    ).toEqual([
+      'Write the first record',
+      'See the 1 document',
+      'See how to start',
+    ])
     await user.click(
-      within(card).getByRole('button', { name: 'See the document of shop' })
+      within(step).getByRole('button', { name: 'See the 1 document' })
     )
     expect(onAction).toHaveBeenCalledWith('shop', {
       view: 'documents',

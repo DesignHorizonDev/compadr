@@ -83,7 +83,9 @@ describe('OverviewPurpose', () => {
       <OverviewPurpose
         repositories={[empty('atlas-web')]}
         drafts
-        firstInDraft={{ draft: 'console', repository: 'atlas-web', record: 1 }}
+        firstInDraft={[
+          { draft: 'console', repository: 'atlas-web', record: 1 },
+        ]}
       />
     )
     expect(
