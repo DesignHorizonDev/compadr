@@ -20,9 +20,9 @@
   min-height: 32px;
   padding: 5px 12px 5px 10px;
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--compadr-type-body-size);
   font-weight: 500;
-  line-height: 20px;
+  line-height: var(--compadr-type-body-line);
   text-align: left;
   cursor: pointer;
   border-radius: var(--compadr-radius-md);
@@ -32,7 +32,8 @@
 .ui-assist-small {
   min-height: 28px;
   padding: 3px 10px 3px 8px;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
 }
 
 .ui-assist:focus-visible,
@@ -199,8 +200,8 @@
   padding: 0;
   margin: auto;
   overflow: hidden auto;
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text);
   background: var(--compadr-surface);
   border: 1px solid var(--compadr-border);
@@ -229,10 +230,11 @@
   align-items: center;
   margin: 0 0 6px;
   font-family: var(--compadr-font-mono);
-  font-size: 10.5px;
+  font-size: var(--compadr-type-label-size);
+  line-height: var(--compadr-type-label-line);
   color: var(--compadr-cobalt);
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
 }
 
 .ui-dialog-kicker .ui-assist-spark {
@@ -242,9 +244,9 @@
 
 .ui-dialog-title {
   margin: 0;
-  font-size: 16.5px;
+  font-size: var(--compadr-type-heading-size);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: var(--compadr-type-heading-line);
   color: var(--compadr-ink);
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
