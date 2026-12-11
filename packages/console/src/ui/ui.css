@@ -17,9 +17,9 @@
 
 .ui-page-title {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--compadr-type-title-size);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: var(--compadr-type-title-line);
   letter-spacing: -0.01em;
 }
 
@@ -29,7 +29,8 @@
   gap: 8px 14px;
   align-items: center;
   margin-top: 8px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-tertiary);
 }
 
@@ -46,7 +47,9 @@
   align-items: center;
   padding: 6px 12px;
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--compadr-type-body-size);
+  /* The line of a field: a button is 32px high, as the field beside it. */
+  line-height: 18px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -87,7 +90,8 @@
 
 .ui-button-small {
   padding: 3px 10px;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
 }
 
 /* Pill and status of a decision */
@@ -97,7 +101,8 @@
   gap: 6px;
   align-items: center;
   padding: 1px 9px;
-  font-size: 12px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   font-weight: 500;
   white-space: nowrap;
   border-radius: var(--compadr-radius-full);
@@ -176,13 +181,15 @@
 
 .ui-card-title {
   margin: 0;
-  font-size: 14.5px;
+  font-size: var(--compadr-type-subheading-size);
+  line-height: var(--compadr-type-subheading-line);
   font-weight: 600;
 }
 
 .ui-card-description {
   margin: 2px 0 0;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-muted);
 }
 
@@ -288,11 +295,13 @@
 }
 
 .ui-banner-kicker {
-  font-size: 11px;
-  font-weight: 600;
+  font-family: var(--compadr-font-mono);
+  font-size: var(--compadr-type-label-size);
+  line-height: var(--compadr-type-label-line);
+  font-weight: 500;
   color: var(--compadr-state-review-text);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
 }
 
 .ui-banner-broken .ui-banner-kicker {
@@ -313,14 +322,16 @@
 
 .ui-banner-title {
   margin: 0 0 4px;
-  font-size: 16px;
+  font-size: var(--compadr-type-heading-size);
+  line-height: var(--compadr-type-heading-line);
   font-weight: 600;
   color: var(--compadr-text);
 }
 
 .ui-banner-text .ui-banner-fine {
   margin-top: 6px;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-muted);
 }
 
@@ -348,7 +359,8 @@
 /* Empty state */
 .ui-empty {
   padding: 20px;
-  font-size: 13.5px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-muted);
   background: var(--compadr-surface);
   border: 1px dashed var(--compadr-border-strong);
@@ -357,7 +369,8 @@
 
 .ui-empty-title {
   margin: 0 0 6px;
-  font-size: 14.5px;
+  font-size: var(--compadr-type-subheading-size);
+  line-height: var(--compadr-type-subheading-line);
   font-weight: 600;
   color: var(--compadr-text);
 }
@@ -396,7 +409,7 @@
   min-width: 220px;
   padding: 6px 10px;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
   line-height: 18px;
   background: var(--compadr-surface);
   border: 1px solid var(--compadr-border-strong);
@@ -412,7 +425,8 @@
 
 .ui-table-columns {
   position: relative;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
 }
 
 .ui-table-columns summary {
@@ -452,19 +466,22 @@
   gap: 8px;
   align-items: center;
   margin-left: auto;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-secondary);
 }
 
 .ui-table-grid {
   width: 100%;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   border-collapse: collapse;
 }
 
 .ui-table-grid th {
   padding: 8px 12px;
-  font-size: 12px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   font-weight: 500;
   color: var(--compadr-text-muted);
   text-align: left;
@@ -504,7 +521,8 @@
 
 .ui-table-empty {
   padding: 16px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-muted);
 }
 
@@ -514,7 +532,8 @@
   align-items: center;
   justify-content: flex-end;
   margin-top: 10px;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-muted);
 }
 
@@ -531,7 +550,8 @@
   align-items: center;
   padding: 3px 10px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-secondary);
   background: var(--compadr-surface);
   border: 1px solid var(--compadr-border-strong);
@@ -563,7 +583,8 @@
 
 .ui-table-foot {
   padding: 8px 12px;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-muted);
   border-top: 1px solid var(--compadr-border-subtle);
 }
@@ -571,7 +592,8 @@
 /* A short label, such as the kind of a file */
 .ui-tag {
   padding: 1px 6px;
-  font-size: 11px;
+  font-size: var(--compadr-type-label-size);
+  line-height: var(--compadr-type-label-line);
   color: var(--compadr-text-tertiary);
   white-space: nowrap;
   background: var(--compadr-state-info-bg);
@@ -660,7 +682,8 @@
     gap: 4px 14px;
     align-items: baseline;
     padding: 8px 12px;
-    font-size: 12px;
+    font-size: var(--compadr-type-small-size);
+    line-height: var(--compadr-type-small-line);
     border-bottom: 1px solid var(--compadr-border);
   }
 
@@ -709,7 +732,8 @@
 
   .ui-table-stack td[data-label]::before {
     content: attr(data-label) ' ';
-    font-size: 12px;
+    font-size: var(--compadr-type-small-size);
+    line-height: var(--compadr-type-small-line);
     color: var(--compadr-text-muted);
   }
 
@@ -775,7 +799,8 @@
 }
 
 .ui-tally-value {
-  font-size: 22px;
+  font-size: var(--compadr-type-title-size);
+  line-height: var(--compadr-type-title-line);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -784,11 +809,13 @@
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-secondary);
 }
 
 .ui-tally-detail {
-  font-size: 12px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-muted);
 }

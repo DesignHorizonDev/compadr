@@ -27,8 +27,8 @@
 .reading-entry {
   margin-top: 16px;
   padding: 16px 20px;
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   background: var(--compadr-surface);
   border: 1px solid var(--compadr-border);
   border-radius: var(--compadr-radius-xl);
@@ -38,7 +38,8 @@
 }
 .reading-title {
   margin: 2px 0 6px;
-  font-size: 15px;
+  font-size: var(--compadr-type-heading-size);
+  line-height: var(--compadr-type-heading-line);
 }
 .md-list {
   margin: 0 0 8px;
@@ -60,7 +61,8 @@
   margin-left: 4px;
   padding: 0 5px;
   font-family: var(--compadr-font-mono);
-  font-size: 11px;
+  font-size: var(--compadr-type-label-size);
+  line-height: var(--compadr-type-label-line);
   color: var(--compadr-state-broken-text);
   background: var(--compadr-state-broken-bg);
   border-radius: var(--compadr-radius-sm);

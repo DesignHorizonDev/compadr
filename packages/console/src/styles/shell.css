@@ -7,12 +7,22 @@
   box-sizing: border-box;
 }
 
+/* The page sets the Body style of the type scale. Every other text names
+   its style through the tokens --compadr-type-*. */
 body {
   margin: 0;
   font-family: var(--compadr-font-sans);
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text);
   background: var(--compadr-canvas);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Bold text takes the heaviest weight of the type scale. */
+b,
+strong {
+  font-weight: 600;
 }
 
 .visually-hidden {
@@ -77,7 +87,7 @@ body {
    height, font and border (ui.css). */
 .select {
   font: inherit;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
   line-height: 18px;
   color: var(--compadr-text-secondary);
   background: var(--compadr-surface);
@@ -99,15 +109,17 @@ body {
 
 .repository-select {
   width: 100%;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
 }
 
 .nav-group-title {
   margin: 20px 10px 6px;
   font-family: var(--compadr-font-mono);
-  font-size: 10.5px;
+  font-size: var(--compadr-type-label-size);
+  line-height: var(--compadr-type-label-line);
   font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--compadr-text-muted);
 }
@@ -123,7 +135,8 @@ body {
   width: 100%;
   padding: 7px 10px;
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   text-align: left;
   color: var(--compadr-text-secondary);
   background: none;
@@ -154,7 +167,7 @@ button.nav-item {
   min-width: 20px;
   padding: 0 7px;
   font-family: var(--compadr-font-mono);
-  font-size: 11px;
+  font-size: var(--compadr-type-label-size);
   font-weight: 600;
   line-height: 18px;
   text-align: center;
@@ -204,7 +217,8 @@ button.nav-item {
   gap: 8px;
   min-width: 0;
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-muted);
 }
 
@@ -226,7 +240,7 @@ button.nav-item {
 
 .ref-select {
   font-family: var(--compadr-font-mono);
-  font-size: 12px;
+  font-size: var(--compadr-type-code-size);
   border-radius: var(--compadr-radius-md);
   padding: 5px 9px;
 }
@@ -243,7 +257,8 @@ button.nav-item {
 
 .content-note {
   margin: 4px 0 0;
-  font-size: 13.5px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-muted);
 }
 
@@ -254,7 +269,7 @@ button.nav-item {
 .content code,
 .code-block {
   font-family: var(--compadr-font-mono);
-  font-size: 12px;
+  font-size: var(--compadr-type-code-size);
   color: var(--compadr-text);
   background: var(--compadr-border-subtle);
   border-radius: var(--compadr-radius-sm);
@@ -287,7 +302,8 @@ button.nav-item {
   display: inline-flex;
   gap: 5px;
   padding: 3px 8px;
-  font-size: 12px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   font-weight: 500;
   white-space: nowrap;
   border-radius: var(--compadr-radius-full);
@@ -320,7 +336,8 @@ button.nav-item {
 .tab {
   padding: 6px 12px;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-tertiary);
   background: none;
   border: 0;
@@ -337,13 +354,15 @@ button.nav-item {
 
 .tab-count {
   font-family: var(--compadr-font-mono);
-  font-size: 11.5px;
+  font-size: var(--compadr-type-label-size);
+  line-height: var(--compadr-type-label-line);
   color: var(--compadr-text-muted);
 }
 
 .tab-hint {
   margin: 8px 0 0;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-muted);
 }
 
@@ -360,13 +379,15 @@ button.nav-item {
 .empty {
   margin: 0;
   padding: 16px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-muted);
 }
 
 .signals {
   width: 100%;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-secondary);
   border-collapse: collapse;
 }
@@ -374,9 +395,10 @@ button.nav-item {
 .signals th {
   padding: 9px 16px;
   font-family: var(--compadr-font-mono);
-  font-size: 10.5px;
+  font-size: var(--compadr-type-label-size);
+  line-height: var(--compadr-type-label-line);
   font-weight: 500;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
   text-align: left;
   text-transform: uppercase;
   color: var(--compadr-text-muted);
@@ -432,7 +454,8 @@ button.nav-item {
 
 .signal-target {
   margin: 3px 0 0;
-  font-size: 12px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   overflow-wrap: anywhere;
 }
 
@@ -442,7 +465,8 @@ button.nav-item {
 }
 
 .area {
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
 }
 
 .detail {
@@ -453,7 +477,8 @@ button.nav-item {
   max-height: calc(100vh - 104px);
   overflow-y: auto;
   padding: 20px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   background: var(--compadr-surface);
   border: 1px solid var(--compadr-border);
   border-radius: var(--compadr-radius-xl);
@@ -468,8 +493,10 @@ button.nav-item {
 .detail-kicker {
   margin: 0;
   font-family: var(--compadr-font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
+  font-size: var(--compadr-type-label-size);
+  line-height: var(--compadr-type-label-line);
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--compadr-text-muted);
 }
@@ -477,7 +504,8 @@ button.nav-item {
 .close {
   padding: 4px 8px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-secondary);
   background: var(--compadr-surface);
   border: 1px solid var(--compadr-border-strong);
@@ -487,9 +515,9 @@ button.nav-item {
 
 .detail-title {
   margin: 8px 0;
-  font-size: 17px;
+  font-size: var(--compadr-type-heading-size);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: var(--compadr-type-heading-line);
 }
 
 .facts {
@@ -527,21 +555,24 @@ button.nav-item {
 
 .hint {
   margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-muted);
 }
 
 .proposal-title {
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: var(--compadr-type-subheading-size);
+  line-height: var(--compadr-type-subheading-line);
   font-weight: 600;
 }
 
 .proposal-label {
   font-family: var(--compadr-font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
+  font-size: var(--compadr-type-label-size);
+  line-height: var(--compadr-type-label-line);
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--compadr-text-muted);
 }
@@ -568,7 +599,8 @@ button.nav-item {
 .notice {
   margin: 16px 0;
   padding: 12px 16px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   background: var(--compadr-surface-subtle);
   border: 1px solid var(--compadr-border);
   border-radius: var(--compadr-radius-lg);
@@ -582,18 +614,21 @@ button.nav-item {
 }
 .feature-title {
   margin: 16px 0 4px;
-  font-size: 20px;
+  font-size: var(--compadr-type-heading-size);
+  line-height: var(--compadr-type-heading-line);
 }
 .rules {
   margin-top: 20px;
 }
 .rules-title {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: var(--compadr-type-heading-size);
+  line-height: var(--compadr-type-heading-line);
 }
 .reading-meta {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-secondary);
 }
 .reading-relations {
@@ -615,7 +650,8 @@ button.nav-item {
 }
 .reading-section-title {
   margin: 0 0 4px;
-  font-size: 13.5px;
+  font-size: var(--compadr-type-subheading-size);
+  line-height: var(--compadr-type-subheading-line);
   font-weight: 600;
 }
 .markdown p {
@@ -633,7 +669,8 @@ button.nav-item {
   margin: 14px 0 10px;
   padding: 7px 10px;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text);
   background: var(--compadr-surface);
   border: 1px solid var(--compadr-border);
@@ -651,7 +688,8 @@ button.nav-item {
 }
 .path-list li {
   padding: 4px 0;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   border-bottom: 1px solid var(--compadr-border-subtle);
 }
 .file-decisions li {
@@ -668,7 +706,7 @@ button.nav-item {
   padding: 0;
   font: inherit;
   font-family: var(--compadr-font-mono);
-  font-size: 12.5px;
+  font-size: var(--compadr-type-code-size);
   color: var(--compadr-cobalt);
   background: none;
   border: 0;
@@ -695,7 +733,7 @@ button.nav-item {
 /* Coverage */
 .numeric {
   font-family: var(--compadr-font-mono);
-  font-size: 12px;
+  font-size: var(--compadr-type-code-size);
   white-space: nowrap;
 }
 
@@ -724,7 +762,8 @@ button.nav-item {
 /* Overview of a portal: the repositories, then the drift queue. */
 .section-title {
   margin: 32px 0 4px;
-  font-size: 16px;
+  font-size: var(--compadr-type-heading-size);
+  line-height: var(--compadr-type-heading-line);
   font-weight: 600;
 }
 
@@ -733,7 +772,8 @@ button.nav-item {
   gap: 8px;
   align-items: center;
   margin: 12px 0;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
 }
 
 .credits-high > span {
@@ -760,7 +800,8 @@ button.nav-item {
 .patch-comments {
   margin: 4px 0 0;
   padding-left: 20px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
 }
 
 /* Findings of a semantic check, under the signals of the Drift page. */
@@ -790,21 +831,24 @@ button.nav-item {
 }
 
 .finding-title {
-  font-size: 14px;
+  font-size: var(--compadr-type-subheading-size);
+  line-height: var(--compadr-type-subheading-line);
   font-weight: 500;
 }
 
 .finding-quote {
   margin: 10px 0 0;
   padding-left: 12px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-secondary);
   border-left: 3px solid var(--compadr-border-strong);
 }
 
 .finding-place {
   margin-top: 10px !important;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
 }
 
 .finding-evidence {
@@ -812,14 +856,15 @@ button.nav-item {
   padding: 10px 12px;
   overflow-x: auto;
   font-family: var(--compadr-font-mono);
-  font-size: 12px;
+  font-size: var(--compadr-type-code-size);
   background: var(--compadr-surface-subtle);
   border-radius: var(--compadr-radius-md);
 }
 
 .finding-explanation {
   margin-top: 10px !important;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
 }
 
 /* On a narrow screen, the navigation goes above the content. */
@@ -848,7 +893,8 @@ button.nav-item {
     display: inline-flex;
     padding: 6px 12px;
     font: inherit;
-    font-size: 13px;
+    font-size: var(--compadr-type-body-size);
+    line-height: var(--compadr-type-body-line);
     color: var(--compadr-text);
     cursor: pointer;
     background: var(--compadr-surface);

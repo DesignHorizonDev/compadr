@@ -75,6 +75,27 @@ export const fonts = {
   mono: "'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
 } as const
 
+/** A style of the type scale: its size and its line height, in pixels. */
+export interface TypeStyle {
+  size: number
+  line: number
+}
+
+/**
+ * The type scale of the console. Every text of a page takes one of these
+ * styles: the page sets body, and a rule names the style of its role.
+ * Code takes the line height of the text around it.
+ */
+export const typeScale = {
+  title: { size: 22, line: 28 },
+  heading: { size: 16, line: 24 },
+  subheading: { size: 14, line: 20 },
+  body: { size: 13, line: 20 },
+  small: { size: 12, line: 18 },
+  label: { size: 11, line: 16 },
+  code: { size: 12, line: 18 },
+} as const satisfies Record<string, TypeStyle>
+
 /** Corner radii, in pixels. */
 export const radii = {
   sm: 5,
@@ -115,6 +136,12 @@ export function cssVariables(): [string, string][] {
       `--compadr-font-${name}`,
       value,
     ]),
+    ...Object.entries(typeScale).flatMap(
+      ([name, style]): [string, string][] => [
+        [`--compadr-type-${name}-size`, `${style.size}px`],
+        [`--compadr-type-${name}-line`, `${style.line}px`],
+      ]
+    ),
     ...Object.entries(radii).map(([name, value]): [string, string] => [
       `--compadr-radius-${name}`,
       `${value}px`,
