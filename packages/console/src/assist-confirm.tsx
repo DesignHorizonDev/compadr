@@ -6,10 +6,12 @@ import './assist-confirm.css'
 
 /**
  * Who manages the AI credits on this server, for a call that the credits
- * left do not cover: the person, who opens their page with `manage`, or an
- * administrator. Undefined on a console without a portal.
+ * left do not cover: the person, with the address of their page and the
+ * way to show it in place, or an administrator. Undefined on a console
+ * without a portal.
  */
-export type CreditsManager = { manage: () => void } | 'administrator'
+export type CreditsManager =
+  { href: string; manage: () => void } | 'administrator'
 
 type Shown = EstimateAnswer | { state: 'loading' }
 
@@ -30,6 +32,7 @@ export function AssistConfirm({
   step,
   quote,
   credits,
+  local = false,
 }: {
   open: boolean
   /** Cancel, Escape or a click outside: no call starts. */
@@ -50,6 +53,11 @@ export function AssistConfirm({
   /** Reads the cost. Without it, the server gives none. */
   quote?: () => Promise<EstimateAnswer>
   credits?: CreditsManager
+  /**
+   * Whether the server says it is the console on a workstation: only then
+   * does the dialog name the setting of that console.
+   */
+  local?: boolean
 }) {
   const [read, setRead] = useState<Shown>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -133,7 +141,7 @@ export function AssistConfirm({
             </AssistButton>
             {waits && (
               <span id={whyId} className="assist-confirm-why">
-                The button waits for the cost.
+                The cost is loading.
               </span>
             )}
           </>
@@ -191,16 +199,29 @@ export function AssistConfirm({
             {typeof credits === 'object' && (
               <>
                 {' '}
-                <button
-                  type="button"
+                <a
                   className="assist-confirm-link"
-                  onClick={() => {
+                  href={credits.href}
+                  onClick={event => {
+                    // A plain click shows the page in place. Another one,
+                    // such as a click with a modifier key, is left to the
+                    // browser, which opens the address in a new tab.
+                    if (
+                      event.button !== 0 ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    ) {
+                      return
+                    }
+                    event.preventDefault()
                     onClose()
                     credits.manage()
                   }}
                 >
                   Manage the AI credits
-                </button>
+                </a>
               </>
             )}
           </p>
@@ -213,8 +234,9 @@ export function AssistConfirm({
         )}
         {shown.state === 'none' && (
           <p className="assist-confirm-message assist-confirm-info">
-            This console asks the assist service that COMPADR_ASSIST_URL names.
-            It gives no cost here.
+            {local
+              ? 'This console asks the assist service that COMPADR_ASSIST_URL names. It gives no cost here.'
+              : 'This server gives no cost for this call.'}
           </p>
         )}
         {blocked && (

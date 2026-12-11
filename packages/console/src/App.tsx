@@ -126,6 +126,8 @@ export function App({
   const [viewsRead, setViewsRead] = useState(capabilities === undefined)
   // The mentions of the hosted portal, unless the server hides them.
   const [hintsHidden, setHintsHidden] = useState(false)
+  // Whether the server says it is the console on a workstation.
+  const [localConsole, setLocalConsole] = useState(false)
   useEffect(() => {
     let active = true
     capabilities?.read().then(
@@ -137,6 +139,7 @@ export function App({
         setAcceptedActions(draftActionsOf(read))
         setOptionalViews(read.optionalViews)
         setHintsHidden(read.hints === false)
+        setLocalConsole(read.mode === 'local')
       },
       () => {
         if (active) setViewsRead(true)
@@ -575,6 +578,7 @@ export function App({
     portal,
     overview,
     localOverview,
+    localConsole,
     overviewPending: portal !== undefined && notPortal === undefined,
     me,
     account,

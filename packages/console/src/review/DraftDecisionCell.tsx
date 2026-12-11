@@ -20,6 +20,9 @@ type State =
   | { state: 'none' }
   | { state: 'excluded' }
   | { state: 'waiting'; reason: string }
+  // The server said why a call cannot be made now. The button stays: the
+  // reason may be gone at the next request.
+  | { state: 'blocked'; reason: string }
   | { state: 'asking'; step: AskingStep }
   | { state: 'ready'; value: DraftDecisionOutcome }
   | { state: 'error'; message: string; kept: boolean }
@@ -35,6 +38,10 @@ const STEP_LABELS: Record<AskingStep, string> = {
   report: 'Step 1 of 2: loading the report of the branch.',
   service: 'Step 2 of 2: the assist service suggests a record.',
 }
+
+/** A message of the server as a sentence of the page. */
+const sentence = (text: string) =>
+  `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? '' : '.'}`
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
@@ -78,6 +85,7 @@ export function DraftDecisionCell({
   kept,
   prepare,
   credits,
+  local,
 }: {
   source: DraftDecisionSource
   reportId: string
@@ -90,6 +98,8 @@ export function DraftDecisionCell({
   prepare?: () => Promise<unknown>
   /** Who manages the AI credits, for the dialog of the call. */
   credits?: CreditsManager
+  /** Whether the server says it is the console on a workstation. */
+  local?: boolean
 }) {
   // What the server keeps: from the list of the page, or read by the cell.
   const listed = useMemo(
@@ -162,6 +172,9 @@ export function DraftDecisionCell({
             : `No suggested record: ${shown.message}`}
         </p>
       )}
+      {shown.state === 'blocked' && (
+        <p className="hint draft-step">{sentence(shown.reason)}</p>
+      )}
       {shown.state === 'asking' && prepare !== undefined && (
         <p className="hint draft-step" role="status">
           {STEP_LABELS[shown.step]}
@@ -190,11 +203,7 @@ export function DraftDecisionCell({
         onClose={() => setConfirming(false)}
         onConfirm={ask}
         onBlocked={answer =>
-          setOwn(
-            answer.state === 'excluded'
-              ? { state: 'excluded' }
-              : { state: 'waiting', reason: answer.message }
-          )
+          setOwn({ state: 'blocked', reason: answer.message })
         }
         title={`Suggest a record from the change of ${branch}`}
         description="The assist service reads the change of the branch and suggests a decision record. The change leaves the machine. The suggested record goes into a new local draft."
@@ -204,6 +213,7 @@ export function DraftDecisionCell({
           source.quote === undefined ? undefined : () => source.quote!(reportId)
         }
         credits={credits}
+        local={local}
       />
     </>
   )

@@ -286,12 +286,17 @@ describe('the cost that a person reads before a call', () => {
     expect(await answer(offers, 404, {})).toEqual({ state: 'none' })
   })
 
+  it('reads the 404 of a server that gives the cost of another kind as no cost', async () => {
+    // `estimates` is true as soon as one kind of call has a cost.
+    expect(
+      await answer({ ...offers, estimates: true }, 404, { error: 'no' })
+    ).toEqual({ state: 'none' })
+  })
+
   it('says that the cost cannot be read now', async () => {
     const unavailable = { state: 'unavailable' }
     const telling = { ...offers, estimates: true }
     expect(await answer(telling, 503, { error: 'no' })).toEqual(unavailable)
-    // A server that gives costs has no cost for this report.
-    expect(await answer(telling, 404, { error: 'no' })).toEqual(unavailable)
     expect(await answer(telling, 200, { credits: 'two' })).toEqual(unavailable)
     // The server refuses the request itself.
     expect(await answer(telling, 403, { error: 'no' })).toEqual(unavailable)

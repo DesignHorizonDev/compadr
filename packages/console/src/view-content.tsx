@@ -16,7 +16,7 @@ import { DriftView, type DriftScope } from './drift/DriftView.tsx'
 import type { DriftLevel } from './drift/signals.ts'
 import { FeaturesView } from './features/FeaturesView.tsx'
 import { openedFeature } from './features/feature-page.ts'
-import type { FeaturePlace } from './place.ts'
+import { placeAddress, readPlace, type FeaturePlace } from './place.ts'
 import { FilesView } from './files/FilesView.tsx'
 import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
 import { GitHubAppPanel } from './integrations/GitHubAppPanel.tsx'
@@ -63,9 +63,18 @@ function driftScope(
  */
 function creditsManager(c: ViewContext): CreditsManager | undefined {
   if (!c.portal || !c.me) return undefined
-  return c.me.role === 'admin'
-    ? { manage: () => c.select('usage') }
-    : 'administrator'
+  if (c.me.role !== 'admin') return 'administrator'
+  const here =
+    typeof window === 'undefined'
+      ? { pathname: '/', search: '' }
+      : window.location
+  return {
+    href: placeAddress(
+      { ...readPlace(here.pathname, here.search), view: 'usage' },
+      here.search
+    ),
+    manage: () => c.select('usage'),
+  }
 }
 
 /** What the views read from the console, and how they move to another view. */
@@ -83,6 +92,8 @@ export interface ViewContext {
    * read from the reports that the console serves.
    */
   localOverview: PortalSource | undefined
+  /** Whether the server says it is the console on a workstation. */
+  localConsole: boolean
   /** Whether the server has not yet said if it is a portal. */
   overviewPending: boolean
   me: Me | null
@@ -318,6 +329,7 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       baseReportId={reportId}
       drafting={c.drafting}
       credits={creditsManager(c)}
+      local={c.localConsole}
     />
   )),
   'local-and-hosted': content('none', () => <LocalAndHostedView />),

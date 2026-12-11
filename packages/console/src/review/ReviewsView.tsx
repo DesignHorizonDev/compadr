@@ -60,6 +60,7 @@ export function ReviewsView({
   baseReportId,
   drafting,
   credits,
+  local,
 }: {
   reviews: ReviewSource
   reports: ReportSource
@@ -69,6 +70,8 @@ export function ReviewsView({
   drafting?: DraftDecisionSource
   /** Who manages the AI credits, for the dialog of a draft. */
   credits?: CreditsManager
+  /** Whether the server says it is the console on a workstation. */
+  local?: boolean
 }) {
   const [list, setList] = useState<Loadable<ReviewLists | null>>({
     state: 'loading',
@@ -130,6 +133,7 @@ export function ReviewsView({
         reports={reports}
         baseReportId={baseReportId}
         credits={credits}
+        local={local}
       />
     )
   const behind = list.value.bases?.find(
@@ -482,6 +486,7 @@ function ChangesSection({
   reports,
   baseReportId,
   credits,
+  local,
 }: {
   changes: BranchChange[]
   drafting: DraftDecisionSource
@@ -489,6 +494,7 @@ function ChangesSection({
   reports: ReportSource
   baseReportId: string
   credits?: CreditsManager
+  local?: boolean
 }) {
   const headingId = useId()
   const [kept, setKept] = useState<
@@ -523,6 +529,7 @@ function ChangesSection({
           reportId={change.reportId}
           branch={change.branch}
           credits={credits}
+          local={local}
           prepare={
             reports.prepare === undefined
               ? undefined
@@ -539,7 +546,7 @@ function ChangesSection({
           }
         />
       ),
-    [kept, drafting, reports, credits]
+    [kept, drafting, reports, credits, local]
   )
   return (
     <section className="findings" aria-labelledby={headingId}>

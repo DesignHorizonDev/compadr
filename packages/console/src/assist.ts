@@ -313,8 +313,9 @@ export async function fetchEstimateAnswer(
   body: { report: string; decision?: number },
   fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
 ): Promise<EstimateAnswer> {
-  const { estimates } = await assistAvailability(fetch)
-  if (estimates === false) return { state: 'none' }
+  if ((await assistAvailability(fetch)).estimates === false) {
+    return { state: 'none' }
+  }
   const url = `${ESTIMATE_API}/${kind}`
   const response = await fetch(url, {
     method: 'POST',
@@ -341,12 +342,9 @@ export async function fetchEstimateAnswer(
       ? { state: 'excluded', message }
       : { state: 'unavailable' }
   }
-  // A server older than `estimates` has no estimate route when it gives no
-  // cost. One that says it gives costs answers 404 for a report that it
-  // cannot read.
-  if (response.status === 404 && estimates === undefined) {
-    return { state: 'none' }
-  }
+  // No cost for this call: a server older than `estimates` that gives
+  // none, or one that gives the cost of another kind of call only.
+  if (response.status === 404) return { state: 'none' }
   if (!response.ok) return { state: 'unavailable' }
   const value: unknown = await response.json().catch(() => null)
   return isEstimate(value)

@@ -180,7 +180,7 @@ describe('the dialog that confirms a draft', () => {
     expect(
       document.getElementById(waiting.getAttribute('aria-describedby')!)
         ?.textContent
-    ).toBe('The button waits for the cost.')
+    ).toBe('The cost is loading.')
     await user.click(waiting)
     expect(drafted).toEqual([])
     tell(known())
@@ -272,17 +272,29 @@ describe('the dialog that confirms a draft', () => {
       draft: () => Promise.resolve(outcome),
     }
     const user = userEvent.setup()
+    const setting =
+      'This console asks the assist service that COMPADR_ASSIST_URL names. It gives no cost here.'
     for (const source of [told.source, silent]) {
-      const { unmount } = render(cell(source))
+      // The console on a workstation names its setting.
+      const local = render(cell(source, 'feat', { local: true }))
       await user.click(rowButton('feat'))
-      expect(
-        await screen.findByText(
-          'This console asks the assist service that COMPADR_ASSIST_URL names. It gives no cost here.'
-        )
-      ).toBeTruthy()
+      expect(await screen.findByText(setting)).toBeTruthy()
       expect(confirmButton().getAttribute('aria-disabled')).toBeNull()
       expect(confirmButton().textContent).toBe('Suggest the record')
-      unmount()
+      local.unmount()
+
+      // Another server names no setting.
+      for (const props of [{ local: false }, {}]) {
+        const other = render(cell(source, 'feat', props))
+        await user.click(rowButton('feat'))
+        expect(
+          await screen.findByText('This server gives no cost for this call.')
+        ).toBeTruthy()
+        expect(screen.queryByText(/COMPADR_ASSIST_URL/)).toBeNull()
+        expect(confirmButton().getAttribute('aria-disabled')).toBeNull()
+        expect(confirmButton().textContent).toBe('Suggest the record')
+        other.unmount()
+      }
     }
   })
 
@@ -292,7 +304,9 @@ describe('the dialog that confirms a draft', () => {
     )
     const manage = vi.fn()
     const user = userEvent.setup()
-    const { unmount } = render(cell(source, 'feat', { credits: { manage } }))
+    const { unmount } = render(
+      cell(source, 'feat', { credits: { href: '/usage?report=app', manage } })
+    )
     await user.click(rowButton('feat'))
     const reason = await screen.findByText(
       /The credits left do not cover this call\./
@@ -306,10 +320,24 @@ describe('the dialog that confirms a draft', () => {
     )
     await user.click(confirm)
     expect(drafted).toEqual([])
-    // An administrator goes to the page of the credits.
-    await user.click(
-      screen.getByRole('button', { name: 'Manage the AI credits' })
-    )
+    // An administrator goes to the page of the credits, by a link that the
+    // browser can open in a new tab.
+    const link = screen.getByRole('link', { name: 'Manage the AI credits' })
+    expect(link.getAttribute('href')).toBe('/usage?report=app')
+    // A click with a modifier key is left to the browser.
+    const modified = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      metaKey: true,
+    })
+    link.addEventListener('click', event => event.preventDefault(), {
+      once: true,
+    })
+    link.dispatchEvent(modified)
+    expect(manage).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeNull()
+    // A plain click shows the page in place.
+    await user.click(link)
     expect(manage).toHaveBeenCalledOnce()
     expect(screen.queryByRole('dialog')).toBeNull()
     unmount()
@@ -322,7 +350,7 @@ describe('the dialog that confirms a draft', () => {
       )
     ).toBeTruthy()
     expect(
-      screen.queryByRole('button', { name: 'Manage the AI credits' })
+      screen.queryByRole('link', { name: 'Manage the AI credits' })
     ).toBeNull()
   })
 
@@ -372,8 +400,8 @@ describe('the dialog that confirms a draft', () => {
     expect(drafted).toEqual([])
   })
 
-  it('shows why the call cannot be made, then gives the row that state', async () => {
-    const { source, drafted } = counting(id =>
+  it('shows why the call cannot be made, then lets the row ask again', async () => {
+    const { source, drafted, quoted } = counting(id =>
       Promise.resolve(
         id === 'app--fix'
           ? { state: 'excluded', message: 'every file stays' }
@@ -396,14 +424,24 @@ describe('the dialog that confirms a draft', () => {
       within(dialog).queryByRole('button', { name: /^Suggest the record/ })
     ).toBeNull()
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    // The row says why, keeps its button, and the focus goes back to it.
     expect(screen.getByText('The draft of feat waits for review.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /change of feat$/ })).toBeNull()
+    expect(document.activeElement).toBe(rowButton('feat'))
 
     await user.click(rowButton('fix'))
     await screen.findByText('Every file stays.')
     await user.click(screen.getByRole('button', { name: 'Close' }))
-    expect(screen.getByText(/Every file of the change stays/)).toBeTruthy()
+    expect(screen.getByText('Every file stays.')).toBeTruthy()
+    expect(document.activeElement).toBe(rowButton('fix'))
     expect(drafted).toEqual([])
+
+    // The reason may be gone: the next dialog reads the answer again.
+    const before = quoted.length
+    await user.click(rowButton('feat'))
+    await within(screen.getByRole('dialog')).findByText(
+      'The draft of feat waits for review.'
+    )
+    expect(quoted.length).toBe(before + 1)
   })
 })
 
