@@ -5,7 +5,7 @@
 import { posix } from 'node:path'
 import {
   isInForce,
-  isRetired,
+  isOutOfForce,
   type Decision,
   type DriftReport,
 } from '@compadr/format'
@@ -166,7 +166,7 @@ const WORDS = {
  * status. The index marks the proposed ones.
  */
 function listed(decision: Decision): boolean {
-  return !isRetired(decision.status) && decision.status !== 'rejected'
+  return !isOutOfForce(decision.status)
 }
 
 /** The groups of the index: each declared feature, then the others. */

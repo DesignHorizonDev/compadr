@@ -82,3 +82,12 @@ export function isInForce(status: DecisionStatus): boolean {
 export function isRetired(status: DecisionStatus): boolean {
   return status === 'superseded' || status === 'deprecated'
 }
+
+/**
+ * A rejected, superseded or deprecated decision is out of force: it binds
+ * nothing and it will not. A proposed decision may still be accepted, and a
+ * decision without a known status is left to the person who reads it.
+ */
+export function isOutOfForce(status: DecisionStatus): boolean {
+  return status === 'rejected' || isRetired(status)
+}

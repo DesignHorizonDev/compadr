@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DECISION_STATUSES,
   isInForce,
+  isOutOfForce,
   isRetired,
   normalizeStatus,
 } from './status.ts'
@@ -81,6 +82,16 @@ describe('isInForce', () => {
 describe('isRetired', () => {
   it('holds the superseded and deprecated decisions only', () => {
     expect(DECISION_STATUSES.filter(isRetired)).toEqual([
+      'deprecated',
+      'superseded',
+    ])
+  })
+})
+
+describe('isOutOfForce', () => {
+  it('holds the rejected, superseded and deprecated decisions only', () => {
+    expect(DECISION_STATUSES.filter(isOutOfForce)).toEqual([
+      'rejected',
       'deprecated',
       'superseded',
     ])
