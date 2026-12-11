@@ -9,6 +9,8 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  AssistCapReachedError,
+  AssistRetryLaterError,
   AssistServiceError,
   fakeAssistClient,
   type AssistClient,
@@ -65,7 +67,8 @@ async function start(
     env?: Record<string, string>
     ref?: string
     cacheDir?: string
-    fail?: boolean
+    /** The service fails with a 503, or with this error. */
+    fail?: boolean | Error
     /** Arguments in place of the cache folder, such as --no-cache. */
     args?: string[]
   } = {}
@@ -98,6 +101,7 @@ async function start(
             sent.push(request)
             // The answer takes a moment: a second click arrives meanwhile.
             await new Promise(done => setTimeout(done, 50))
+            if (options.fail instanceof Error) throw options.fail
             if (options.fail) {
               throw new AssistServiceError('the service answered 503', 503)
             }
@@ -179,7 +183,8 @@ describe('the plain language of the console server', () => {
     try {
       expect(await console.ask('/api/assist')).toEqual({
         status: 200,
-        body: { plain: true, draft: true },
+        // `compadr-console` has no estimator.
+        body: { plain: true, draft: true, estimates: false },
       })
       expect(console.err.join('\n')).toContain('and its button gives the cost')
       const route = `/api/assist/${id}/plain/1`
@@ -267,6 +272,42 @@ describe('the plain language of the console server', () => {
       expect(existsSync(join(console.cacheDir, 'plain'))).toBe(false)
     } finally {
       await console.close()
+    }
+  })
+
+  it('relays a refusal of the service with its status, and keeps nothing', async () => {
+    const capped = await start({
+      fail: new AssistCapReachedError('the credits of the month are used', 402),
+    })
+    try {
+      expect(await capped.post(`/api/assist/${id}/plain/1`)).toEqual({
+        status: 402,
+        body: { error: 'the credits of the month are used', refusal: 'cap' },
+      })
+      expect(existsSync(join(capped.cacheDir, 'plain'))).toBe(false)
+      // A refusal is not a fault of the server: nothing is logged.
+      expect(capped.err.join('\n')).not.toContain('the credits of the month')
+    } finally {
+      await capped.close()
+    }
+    const limited = await start({
+      fail: new AssistRetryLaterError(
+        'ask again in 30 seconds',
+        'requests',
+        30
+      ),
+    })
+    try {
+      expect(await limited.post(`/api/assist/${id}/plain/1`)).toEqual({
+        status: 429,
+        body: {
+          error: 'ask again in 30 seconds',
+          refusal: 'rate',
+          retryAfter: 30,
+        },
+      })
+    } finally {
+      await limited.close()
     }
   })
 })

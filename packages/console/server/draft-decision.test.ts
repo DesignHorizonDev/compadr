@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  AssistRetryLaterError,
   AssistServiceError,
   fakeAssistClient,
   type AssistClient,
@@ -120,7 +121,8 @@ async function start(
     env?: Record<string, string>
     cacheDir?: string
     answer?: FakeAnswer
-    fail?: boolean
+    /** The service fails with a 503, or with this error. */
+    fail?: boolean | Error
     args?: string[]
   } = {}
 ) {
@@ -162,6 +164,7 @@ async function start(
             sent.push(request)
             // The answer takes a moment: a second click arrives meanwhile.
             await new Promise(done => setTimeout(done, 50))
+            if (options.fail instanceof Error) throw options.fail
             if (options.fail) {
               throw new AssistServiceError('the service answered 503', 503)
             }
@@ -246,6 +249,7 @@ describe('the drafting of a decision from the change of a branch', () => {
       expect((await noDraft.ask('/api/assist')).body).toEqual({
         plain: true,
         draft: false,
+        estimates: false,
       })
       expect(
         (await noDraft.post(await noDraft.route('feat/receipts'))).status
@@ -423,6 +427,7 @@ describe('the drafting of a decision from the change of a branch', () => {
       expect((await console.ask('/api/assist')).body).toEqual({
         plain: true,
         draft: true,
+        estimates: false,
       })
       // The branches that change the code without proposing a record.
       expect((await console.changes()).map(c => c.branch)).toEqual([
@@ -719,6 +724,26 @@ describe('the drafting of a decision from the change of a branch', () => {
       expect(await console.post(route)).toEqual({
         status: 502,
         body: { error: 'the service answered 503' },
+      })
+      expect((await console.ask(route)).status).toBe(404)
+      const state = (
+        await console.ask(`/api/drafts/${id}?draft=propose-feat-receipts`)
+      ).body as unknown as DraftState
+      expect(state.reportId).toBeNull()
+    } finally {
+      await console.close()
+    }
+  })
+
+  it('relays a refusal of the service with its status, and keeps nothing', async () => {
+    const console = await start({
+      fail: new AssistRetryLaterError('ask again tomorrow', 'failures', null),
+    })
+    try {
+      const route = await console.route('feat/receipts')
+      expect(await console.post(route)).toEqual({
+        status: 429,
+        body: { error: 'ask again tomorrow', refusal: 'failures' },
       })
       expect((await console.ask(route)).status).toBe(404)
       const state = (

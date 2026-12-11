@@ -61,6 +61,12 @@ export interface AssistEstimate {
   replay: boolean
   /** The credits left for the month, or null without a cap. */
   remaining: number | null
+  /**
+   * Whether the credits left cover the call, as the server tells it. A
+   * server that does not tell leaves the field out, and the page then
+   * holds nothing back: the service decides when the call arrives.
+   */
+  sufficient?: boolean
 }
 
 /**
@@ -76,6 +82,42 @@ export interface AssistAvailability {
   plain: boolean
   /** Whether the server drafts a record from the change of a branch. */
   draft: boolean
+  /**
+   * Whether the server gives the cost of a call. Absent from the answer of
+   * an older server: the estimate route then tells, by a 404.
+   */
+  estimates?: boolean
+}
+
+/**
+ * Why the service refused a call that the server sent it:
+ * - `cap`: the credits of the month are used;
+ * - `rate`: more requests in a minute than the service takes;
+ * - `failures`: the service refuses new requests until the next day;
+ * - `provider`: the provider of the model is saturated.
+ */
+export const ASSIST_REFUSALS = ['cap', 'rate', 'failures', 'provider'] as const
+export type AssistRefusal = (typeof ASSIST_REFUSALS)[number]
+
+/**
+ * The service refused the call, and the server relayed its answer: nothing
+ * is broken. The message is the one of the service.
+ */
+export class AssistRefusedError extends Error {
+  readonly refusal: AssistRefusal
+  /** Seconds to wait before a new request, when the service gives them. */
+  readonly retryAfter: number | null
+
+  constructor(
+    message: string,
+    refusal: AssistRefusal,
+    retryAfter: number | null
+  ) {
+    super(message)
+    this.name = 'AssistRefusedError'
+    this.refusal = refusal
+    this.retryAfter = retryAfter
+  }
 }
 
 /** The record that the service drafted from the change of a branch. */
@@ -213,7 +255,9 @@ function isEstimate(value: unknown): value is AssistEstimate {
     typeof estimate.replay === 'boolean' &&
     (estimate.remaining === null ||
       (typeof estimate.remaining === 'number' &&
-        Number.isInteger(estimate.remaining)))
+        Number.isInteger(estimate.remaining))) &&
+    (estimate.sufficient === undefined ||
+      typeof estimate.sufficient === 'boolean')
   )
 }
 
@@ -262,12 +306,25 @@ function plainOf(value: unknown, url: string): PlainSuggestion {
 }
 
 async function failure(response: Response, url: string): Promise<Error> {
-  const reason = await response
+  const body = await response
     .json()
-    .then(body => (body as { error?: unknown }).error)
-    .catch(() => undefined)
-  return new Error(
-    typeof reason === 'string' ? reason : `${url} answered ${response.status}`
+    .then(value =>
+      typeof value === 'object' && value !== null
+        ? (value as Record<string, unknown>)
+        : {}
+    )
+    .catch((): Record<string, unknown> => ({}))
+  const message =
+    typeof body.error === 'string'
+      ? body.error
+      : `${url} answered ${response.status}`
+  const refusal = ASSIST_REFUSALS.find(known => known === body.refusal)
+  if (refusal === undefined) return new Error(message)
+  const retryAfter = body.retryAfter
+  return new AssistRefusedError(
+    message,
+    refusal,
+    typeof retryAfter === 'number' && retryAfter >= 0 ? retryAfter : null
   )
 }
 
@@ -284,7 +341,11 @@ export async function assistAvailability(
     unknown
   >
   // A server older than the drafting of decisions answers { plain: true }.
-  return { plain: body.plain !== false, draft: body.draft === true }
+  return {
+    plain: body.plain !== false,
+    draft: body.draft === true,
+    ...(typeof body.estimates === 'boolean' && { estimates: body.estimates }),
+  }
 }
 
 export function httpDraftDecisionSource(

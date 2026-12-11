@@ -61,7 +61,10 @@ export class DraftDecisionExcludedError extends DraftDecisionRequestError {}
  */
 export class DraftDecisionExistsError extends DraftDecisionRequestError {}
 
-/** The service failed, or the guard rejected its answer. */
+/**
+ * The service failed, or the guard rejected its answer. The cause is the
+ * error of the client, which tells a refusal from a failure.
+ */
 export class DraftDecisionServiceError extends Error {}
 
 export interface DraftDecisionOptions {
@@ -341,7 +344,8 @@ export function consoleDraftDecision(
       throw new DraftDecisionServiceError(
         error instanceof AssistServiceError
           ? error.message
-          : `the assist service failed: ${(error as Error).message}`
+          : `the assist service failed: ${(error as Error).message}`,
+        { cause: error }
       )
     }
     const suggestion = outcome.suggestion

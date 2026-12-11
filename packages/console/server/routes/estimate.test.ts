@@ -1,7 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
-import { ESTIMATE_API, type AssistEstimate } from '../../src/assist.ts'
+import { AssistCapReachedError, AssistRetryLaterError } from '@compadr/assist'
+import {
+  ASSIST_API,
+  ESTIMATE_API,
+  type AssistEstimate,
+} from '../../src/assist.ts'
 import { DraftDecisionExistsError } from '../draft-decision.ts'
 import { PlainExcludedError } from '../plain.ts'
 import { assistRoute } from './assist.ts'
@@ -46,7 +51,7 @@ async function answer(
   folder: ConsoleReports,
   kind: string,
   body: unknown,
-  options: { method?: string; origin?: string } = {}
+  options: { method?: string; origin?: string; path?: string } = {}
 ) {
   const request = Readable.from([
     Buffer.from(JSON.stringify(body)),
@@ -59,18 +64,21 @@ async function answer(
   }
   let status = 0
   let text = ''
+  const headers: Record<string, string> = {}
   const response = {
     set statusCode(value: number) {
       status = value
     },
-    setHeader: () => {},
+    setHeader: (name: string, value: string) => {
+      headers[name] = value
+    },
     end: (value: string) => {
       text = value
     },
   } as unknown as ServerResponse
   const warned: string[] = []
   await assistRoute.handle({
-    path: `${ESTIMATE_API}/${kind}`,
+    path: options.path ?? `${ESTIMATE_API}/${kind}`,
     search: '',
     request,
     response,
@@ -79,7 +87,12 @@ async function answer(
     warn: message => warned.push(message),
     actor: () => undefined,
   })
-  return { status, body: JSON.parse(text) as Record<string, unknown>, warned }
+  return {
+    status,
+    body: JSON.parse(text) as Record<string, unknown>,
+    warned,
+    headers,
+  }
 }
 
 describe('the estimate route', () => {
@@ -173,5 +186,119 @@ describe('the estimate route', () => {
     expect(status).toBe(503)
     expect(body.error).toBe('The estimate cannot be read')
     expect(warned).toEqual(['the estimator at /x failed'])
+  })
+
+  it('relays whether the credits cover the call, when the estimator tells', async () => {
+    const told = await answer(
+      reports(() => Promise.resolve({ ...ESTIMATE, sufficient: false })),
+      'plain',
+      { report: 'api', decision: 1 }
+    )
+    expect(told.body).toEqual({ ...ESTIMATE, sufficient: false })
+    const silent = await answer(
+      reports(() => Promise.resolve(ESTIMATE)),
+      'plain',
+      { report: 'api', decision: 1 }
+    )
+    expect(silent.body).not.toHaveProperty('sufficient')
+  })
+})
+
+describe('what the server offers', () => {
+  const offered = (folder: ConsoleReports) =>
+    answer(folder, '', {}, { method: 'GET', path: ASSIST_API })
+
+  it('says whether it gives the cost of a call', async () => {
+    expect((await offered(reports())).body).toEqual({
+      plain: true,
+      draft: true,
+      estimates: false,
+    })
+    const plainOnly = await offered(reports(() => Promise.resolve(ESTIMATE)))
+    expect(plainOnly.body.estimates).toBe(true)
+    const draftOnly = await offered(
+      reports(undefined, () => Promise.resolve(ESTIMATE))
+    )
+    expect(draftOnly.body.estimates).toBe(true)
+  })
+})
+
+describe('a call that the service refuses', () => {
+  /** A server whose calls fail with `error`, as its own code throws it. */
+  const failing = (error: Error): ConsoleReports => ({
+    ...reports(),
+    plain: { cached: unused, read: () => Promise.reject(error) },
+    draftDecision: { cached: unused, draft: () => Promise.reject(error) },
+  })
+  const calls = [
+    ['a plain version', `${ASSIST_API}/api/plain/1`],
+    ['a draft', `${ASSIST_API}/api--feat/draft`],
+  ] as const
+
+  it.each(calls)('answers 402 for %s past the cap', async (_, path) => {
+    const { status, body, warned, headers } = await answer(
+      failing(new AssistCapReachedError('the credits are used', 402)),
+      '',
+      {},
+      { path }
+    )
+    expect(status).toBe(402)
+    expect(body).toEqual({ error: 'the credits are used', refusal: 'cap' })
+    expect(headers).not.toHaveProperty('retry-after')
+    expect(warned).toEqual([])
+  })
+
+  it.each(calls)('answers 429 for %s, with the wait', async (_, path) => {
+    const limited = await answer(
+      failing(new AssistRetryLaterError('ask again later', 'requests', 12)),
+      '',
+      {},
+      { path }
+    )
+    expect(limited.status).toBe(429)
+    expect(limited.body).toEqual({
+      error: 'ask again later',
+      refusal: 'rate',
+      retryAfter: 12,
+    })
+    expect(limited.headers['retry-after']).toBe('12')
+    const saturated = await answer(
+      failing(new AssistRetryLaterError('saturated', 'provider', null)),
+      '',
+      {},
+      { path }
+    )
+    expect(saturated.status).toBe(429)
+    expect(saturated.body).toEqual({ error: 'saturated', refusal: 'provider' })
+  })
+
+  it.each(calls)(
+    'reads the refusal in the cause of the error of %s',
+    async (_, path) => {
+      const { status, body } = await answer(
+        failing(
+          new Error('the credits are used', {
+            cause: new AssistCapReachedError('402', 402),
+          })
+        ),
+        '',
+        {},
+        { path }
+      )
+      expect(status).toBe(402)
+      expect(body).toEqual({ error: 'the credits are used', refusal: 'cap' })
+    }
+  )
+
+  it.each(calls)('keeps 502 for a failure of %s', async (_, path) => {
+    const { status, body, warned } = await answer(
+      failing(new Error('the service answered 503')),
+      '',
+      {},
+      { path }
+    )
+    expect(status).toBe(502)
+    expect(body).toEqual({ error: 'the service answered 503' })
+    expect(warned).toEqual(['the service answered 503'])
   })
 })

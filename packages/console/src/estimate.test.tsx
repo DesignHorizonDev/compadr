@@ -2,8 +2,12 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  AssistRefusedError,
   ESTIMATE_API,
+  assistAvailability,
   fetchEstimate,
+  httpDraftDecisionSource,
+  httpPlainSource,
   type AssistEstimate,
   type DraftDecisionSource,
   type PlainSource,
@@ -62,6 +66,89 @@ describe('fetchEstimate', () => {
     ).toBeNull()
     const failing = () => Promise.reject(new Error('offline'))
     expect(await fetchEstimate('draft', { report: 'shop' }, failing)).toBeNull()
+  })
+
+  it('reads whether the credits cover the call, when the server tells', async () => {
+    const told = estimate({ sufficient: false })
+    expect(
+      await fetchEstimate(
+        'draft',
+        { report: 'shop' },
+        answering(200, told).fetch
+      )
+    ).toEqual(told)
+    expect(
+      await fetchEstimate(
+        'draft',
+        { report: 'shop' },
+        answering(200, estimate()).fetch
+      )
+    ).not.toHaveProperty('sufficient')
+    expect(
+      await fetchEstimate(
+        'draft',
+        { report: 'shop' },
+        answering(200, { ...estimate(), sufficient: 'no' }).fetch
+      )
+    ).toBeNull()
+  })
+})
+
+describe('what the server offers', () => {
+  it('says whether the server gives the cost of a call, when it tells', async () => {
+    expect(
+      await assistAvailability(
+        answering(200, { plain: true, draft: true, estimates: false }).fetch
+      )
+    ).toEqual({ plain: true, draft: true, estimates: false })
+    // An older server does not tell.
+    expect(
+      await assistAvailability(
+        answering(200, { plain: true, draft: true }).fetch
+      )
+    ).toEqual({ plain: true, draft: true })
+  })
+})
+
+describe('a call that the service refuses', () => {
+  it('tells the refusal of a draft from a failure, with the wait', async () => {
+    const refused = await httpDraftDecisionSource(
+      answering(429, {
+        error: 'ask again later',
+        refusal: 'rate',
+        retryAfter: 12,
+      }).fetch
+    )
+      .draft('shop--feat')
+      .catch((error: unknown) => error)
+    expect(refused).toBeInstanceOf(AssistRefusedError)
+    expect(refused).toMatchObject({
+      message: 'ask again later',
+      refusal: 'rate',
+      retryAfter: 12,
+    })
+    const failed = await httpDraftDecisionSource(
+      answering(502, { error: 'the service answered 503' }).fetch
+    )
+      .draft('shop--feat')
+      .catch((error: unknown) => error)
+    expect(failed).not.toBeInstanceOf(AssistRefusedError)
+    expect((failed as Error).message).toBe('the service answered 503')
+  })
+
+  it('tells the refusal of a plain version, and ignores an unknown kind', async () => {
+    const refused = await httpPlainSource(
+      answering(402, { error: 'the credits are used', refusal: 'cap' }).fetch
+    )
+      .read('shop', 1)
+      .catch((error: unknown) => error)
+    expect(refused).toMatchObject({ refusal: 'cap', retryAfter: null })
+    const unknown = await httpPlainSource(
+      answering(402, { error: 'no', refusal: 'other' }).fetch
+    )
+      .read('shop', 1)
+      .catch((error: unknown) => error)
+    expect(unknown).not.toBeInstanceOf(AssistRefusedError)
   })
 })
 
