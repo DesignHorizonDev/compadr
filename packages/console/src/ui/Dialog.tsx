@@ -42,6 +42,7 @@ export function Dialog({
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const opener = useRef<Element | null>(null)
+  const pressedOutside = useRef(false)
   const titleId = useId()
   const descriptionId = useId()
 
@@ -67,10 +68,18 @@ export function Dialog({
     if (open) onClose()
   }
 
-  // The dialog has no padding: a click on the element itself is a click on
-  // its backdrop.
+  // The dialog has no padding: a press or a click on the element itself is
+  // on its backdrop. A press that starts inside the dialog, such as a
+  // selection of text, and ends on the backdrop gives a click on the dialog
+  // too: it does not close it.
+  const pressed = (event: MouseEvent<HTMLDialogElement>) => {
+    pressedOutside.current = event.target === event.currentTarget
+  }
   const clicked = (event: MouseEvent<HTMLDialogElement>) => {
-    if (event.target === event.currentTarget) onClose()
+    const outside =
+      pressedOutside.current && event.target === event.currentTarget
+    pressedOutside.current = false
+    if (outside) onClose()
   }
 
   return (
@@ -80,6 +89,7 @@ export function Dialog({
       aria-labelledby={titleId}
       aria-describedby={description === undefined ? undefined : descriptionId}
       onClose={closed}
+      onMouseDown={pressed}
       onClick={clicked}
     >
       {open && (

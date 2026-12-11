@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, MouseEvent } from 'react'
 import './assist.css'
 
 export interface AssistButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -42,6 +42,7 @@ export function AssistSpark() {
  *
  * A busy button, or one that the caller marks `aria-disabled`, stays in the
  * tab order and takes no click: a person can still reach it and read why.
+ * As a submit button, it then submits nothing, by a click or by Enter.
  */
 export function AssistButton({
   emphasis = 'outline',
@@ -59,6 +60,12 @@ export function AssistButton({
   if (className) classes.push(className)
   const marked = props['aria-disabled']
   const inactive = busy || marked === true || marked === 'true'
+  // The browser turns Enter and Space on the button into a click, so this
+  // also covers the keyboard.
+  const clicked = (event: MouseEvent<HTMLButtonElement>) => {
+    if (inactive) event.preventDefault()
+    else onClick?.(event)
+  }
   return (
     <button
       type={type}
@@ -66,7 +73,7 @@ export function AssistButton({
       {...props}
       aria-disabled={inactive ? true : undefined}
       aria-busy={busy ? true : undefined}
-      onClick={inactive ? undefined : onClick}
+      onClick={clicked}
     >
       {busy ? (
         <span className="ui-assist-spinner" aria-hidden="true" />

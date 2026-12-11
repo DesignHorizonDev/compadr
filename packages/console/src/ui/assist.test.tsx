@@ -18,7 +18,58 @@ beforeAll(() => {
   }
 })
 
+function Submitting({
+  busy,
+  onSubmit,
+}: {
+  busy: boolean
+  onSubmit: () => void
+}) {
+  return (
+    <form
+      onSubmit={event => {
+        event.preventDefault()
+        onSubmit()
+      }}
+    >
+      <AssistButton type="submit" busy={busy}>
+        Send
+      </AssistButton>
+    </form>
+  )
+}
+
 describe('AssistButton', () => {
+  it('submits its form, and submits nothing while a request runs', () => {
+    const onSubmit = vi.fn()
+    const { rerender } = render(<Submitting busy={false} onSubmit={onSubmit} />)
+    // A browser turns Enter on the button into this click.
+    screen.getByRole('button', { name: 'Send' }).click()
+    expect(onSubmit).toHaveBeenCalledOnce()
+    rerender(<Submitting busy onSubmit={onSubmit} />)
+    screen.getByRole('button', { name: 'Send' }).click()
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
+  it('submits nothing when the caller marks it as not available', () => {
+    const onSubmit = vi.fn()
+    render(
+      <form
+        onSubmit={event => {
+          event.preventDefault()
+          onSubmit()
+        }}
+      >
+        <AssistButton type="submit" aria-disabled="true">
+          Send
+        </AssistButton>
+      </form>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   it('is a button with an icon that a screen reader skips', () => {
     const onClick = vi.fn()
     render(<AssistButton onClick={onClick}>Suggest a record</AssistButton>)
@@ -178,10 +229,33 @@ describe('Dialog', () => {
         <p>Inside</p>
       </Dialog>
     )
+    fireEvent.mouseDown(screen.getByText('Inside'))
     fireEvent.click(screen.getByText('Inside'))
     expect(onClose).not.toHaveBeenCalled()
+    fireEvent.mouseDown(screen.getByRole('dialog'))
     fireEvent.click(screen.getByRole('dialog'))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('stays open when a press starts inside it and ends outside it', () => {
+    const onClose = vi.fn()
+    render(
+      <Dialog
+        open
+        onClose={onClose}
+        title="Confirm"
+        actions={<Button>No</Button>}
+      >
+        <p>Inside</p>
+      </Dialog>
+    )
+    // The browser gives the click to the dialog, the common ancestor.
+    fireEvent.mouseDown(screen.getByText('Inside'))
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(onClose).not.toHaveBeenCalled()
+    // A click with no press on the backdrop closes nothing either.
+    fireEvent.click(screen.getByRole('dialog'))
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('confirms once, and does not tell the caller that it closed', () => {
