@@ -1,4 +1,5 @@
 export {
+  assist,
   brand,
   cssVariables,
   fonts,

@@ -12,6 +12,17 @@ export const brand = {
   paper: '#F6F4EF',
 } as const
 
+/**
+ * Colors of the controls that ask the assist service, used with ink, cobalt
+ * and vermilion. `sky` and `ember` draw the icon on ink; `edge` is the
+ * middle of the border on a light surface.
+ */
+export const assist = {
+  sky: '#8FB4FF',
+  ember: '#FF8A70',
+  edge: '#4A66D6',
+} as const
+
 /** Neutral colors of the console: backgrounds, borders and text. */
 export const neutral = {
   canvas: '#F5F6F8',
@@ -84,6 +95,10 @@ export function cssVariables(): [string, string][] {
     ]),
     ...Object.entries(neutral).map(([name, value]): [string, string] => [
       `--compadr-${kebab(name)}`,
+      value,
+    ]),
+    ...Object.entries(assist).map(([name, value]): [string, string] => [
+      `--compadr-assist-${kebab(name)}`,
       value,
     ]),
     ...Object.entries(states).flatMap(([name, colors]): [string, string][] => {
