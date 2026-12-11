@@ -3,7 +3,7 @@
 // declares, a file that both records cite, a term between backticks that
 // both decisions use, and the feature they share.
 import {
-  isRetired,
+  isOutOfForce,
   type Decision,
   type DriftReport,
   type Feature,
@@ -42,7 +42,7 @@ const BACKTICKS = /`([^`\n]+)`/g
  * status.
  */
 function counts(decision: Decision): boolean {
-  return !isRetired(decision.status) && decision.status !== 'rejected'
+  return !isOutOfForce(decision.status)
 }
 
 function termsOf(decision: Decision): Set<string> {

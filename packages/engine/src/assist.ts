@@ -7,6 +7,7 @@ import {
   compactDecisionsForFile,
   excludedFromAssist,
   isInForce,
+  isOutOfForce,
   isRetired,
   normalizeRepositoryPath,
   quoteAppearsIn,
@@ -700,11 +701,13 @@ export function verifySuggestion(
   const decisions = new Map(report.decisions.map(d => [d.number, d]))
   // A finding names a decision in force. A drafted record may also amend or
   // replace a proposed decision, such as a record that its draft holds
-  // already: only a superseded or deprecated decision is refused there.
+  // already: a rejected, superseded or deprecated decision is refused there,
+  // and the message gives what the record cannot do.
   const allowed = (
     item: string,
     number: number,
-    refused: (status: DecisionStatus) => boolean
+    refused: (status: DecisionStatus) => boolean,
+    relation?: 'amend' | 'replace'
   ): boolean => {
     const decision = decisions.get(number)
     if (decision === undefined) {
@@ -715,7 +718,9 @@ export function verifySuggestion(
       error(
         'decision-not-in-force',
         item,
-        `Decision ${number} is ${decision.status}.`
+        relation === undefined
+          ? `Decision ${number} is ${decision.status}.`
+          : `Decision ${number} is ${decision.status}: a new record cannot ${relation} it.`
       )
       return false
     }
@@ -808,10 +813,10 @@ export function verifySuggestion(
 
   if (request.kind === 'draft' && suggestion.kind === 'draft') {
     suggestion.amends.forEach((n, index) =>
-      allowed(`amends[${index}]`, n, isRetired)
+      allowed(`amends[${index}]`, n, isOutOfForce, 'amend')
     )
     suggestion.supersedes.forEach((n, index) =>
-      allowed(`supersedes[${index}]`, n, isRetired)
+      allowed(`supersedes[${index}]`, n, isOutOfForce, 'replace')
     )
     const files = diffFiles(request.diff)
     suggestion.codeRefs.forEach((ref, index) => {
@@ -828,7 +833,7 @@ export function verifySuggestion(
       }
     })
     // A record that repeats a decision in force, or a proposed one, is
-    // better as an amendment.
+    // better as an amendment. A rejected decision is not amended.
     if (suggestion.notNeeded === null) {
       for (const close of closeDecisions(report, proposalOfDraft(suggestion))) {
         notice(

@@ -523,6 +523,60 @@ describe('assist requests', () => {
         ['code-ref-outside-change', 'codeRefs[1]'],
       ])
     })
+
+    it('refuses a drafted record that amends or replaces a rejected decision', () => {
+      const draft = buildDraftRequest(
+        report,
+        fileDiff('src/db/pool.ts', 'export function pool() {', 'x').join('\n')
+      )
+      const suggestion: AssistSuggestion = {
+        kind: 'draft',
+        schemaVersion: ASSIST_SCHEMA_VERSION,
+        status: 'suggested',
+        provenance: provenance(draft),
+        notNeeded: null,
+        title: 'Pool size',
+        rule: 'The pool keeps twenty connections.',
+        amends: [1, 2],
+        supersedes: [3, 6],
+        context: '',
+        decision: [
+          { heading: 'Twenty connections', text: 'In `src/db/pool.ts`.' },
+        ],
+        consequences: '',
+        codeRefs: [],
+      }
+      const rejected = structuredClone(report)
+      rejected.decisions.find(d => d.number === 2)!.status = 'rejected'
+      rejected.decisions.find(d => d.number === 3)!.status = 'rejected'
+      expect(verifySuggestion(draft, suggestion, rejected).problems).toEqual([
+        {
+          level: 'error',
+          code: 'decision-not-in-force',
+          item: 'amends[1]',
+          message: 'Decision 2 is rejected: a new record cannot amend it.',
+        },
+        {
+          level: 'error',
+          code: 'decision-not-in-force',
+          item: 'supersedes[0]',
+          message: 'Decision 3 is rejected: a new record cannot replace it.',
+        },
+        {
+          level: 'error',
+          code: 'decision-not-in-force',
+          item: 'supersedes[1]',
+          message: 'Decision 6 is superseded: a new record cannot replace it.',
+        },
+      ])
+      // A decision without a known status may still be amended or replaced.
+      const unknown = structuredClone(report)
+      unknown.decisions.find(d => d.number === 2)!.status = 'unknown'
+      unknown.decisions.find(d => d.number === 3)!.status = 'unknown'
+      expect(
+        verifySuggestion(draft, suggestion, unknown).problems.map(p => p.item)
+      ).toEqual(['supersedes[1]'])
+    })
   })
 })
 

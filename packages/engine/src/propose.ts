@@ -6,7 +6,7 @@ import {
   applyFeatureEdit,
   applyRuleEdit,
   FEATURE_ID,
-  isRetired,
+  isOutOfForce,
   isWeakRule,
   type DraftSuggestion,
   type DriftReport,
@@ -329,9 +329,9 @@ function wordsOf(text: string): Set<string> {
  * The decisions whose title and rule share most of their words with the
  * title and the rule of a proposal: the proposal may repeat one of them,
  * which a person then amends instead. A proposed decision counts, such as a
- * record that the draft holds already. A superseded or deprecated decision
- * does not, and neither do the decisions that the proposal names as amended
- * or replaced. Deterministic: no model.
+ * record that the draft holds already. A rejected, superseded or deprecated
+ * decision does not: a person does not amend it. Neither do the decisions
+ * that the proposal names as amended or replaced. Deterministic: no model.
  */
 export function closeDecisions(
   report: DriftReport,
@@ -344,7 +344,7 @@ export function closeDecisions(
   const own = wordsOf(`${proposal.title} ${proposal.rule ?? ''}`)
   if (own.size === 0) return []
   return report.decisions
-    .filter(d => !isRetired(d.status) && !named.has(d.number))
+    .filter(d => !isOutOfForce(d.status) && !named.has(d.number))
     .flatMap(decision => {
       const theirs = wordsOf(`${decision.title} ${decision.rule?.text ?? ''}`)
       const shared = [...own].filter(word => theirs.has(word))

@@ -141,16 +141,35 @@ describe('closeDecisions', () => {
     ).toEqual([])
   })
 
-  it('never counts a decision that is no longer in force', () => {
-    const report = {
-      ...REPORT,
-      decisions: [decision(9, 'Jetons de partage hachés', 'superseded', null)],
-    } as unknown as DriftReport
-    expect(
-      closeDecisions(report, {
-        title: 'Jetons de partage hachés',
-        rule: 'Les jetons de partage sont hachés.',
-      })
-    ).toEqual([])
-  })
+  it.each(['superseded', 'deprecated', 'rejected'] as const)(
+    'never counts a %s decision: a person does not amend it',
+    status => {
+      const report = {
+        ...REPORT,
+        decisions: [decision(9, 'Jetons de partage hachés', status, null)],
+      } as unknown as DriftReport
+      expect(
+        closeDecisions(report, {
+          title: 'Jetons de partage hachés',
+          rule: 'Les jetons de partage sont hachés.',
+        })
+      ).toEqual([])
+    }
+  )
+
+  it.each(['proposed', 'unknown'] as const)(
+    'counts a %s decision with the same subject',
+    status => {
+      const report = {
+        ...REPORT,
+        decisions: [decision(9, 'Jetons de partage hachés', status, null)],
+      } as unknown as DriftReport
+      expect(
+        closeDecisions(report, {
+          title: 'Jetons de partage hachés',
+          rule: 'Les jetons de partage sont hachés.',
+        }).map(c => c.number)
+      ).toEqual([9])
+    }
+  )
 })
