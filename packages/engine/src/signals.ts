@@ -1,5 +1,5 @@
 import {
-  isInForce,
+  isRetired,
   normalizeStatus,
   type Decision,
   type Signal,
@@ -154,8 +154,8 @@ async function referenceSignals(
 }
 
 /**
- * Signals on the citations of decisions: the code cites a decision that is no
- * longer in force, or the repository cites a decision that does not exist.
+ * Signals on the citations of decisions: the code cites a superseded or
+ * deprecated decision, or the repository cites a decision that does not exist.
  */
 function citationSignals(corpus: Corpus): Signal[] {
   const byDecision = new Map<number, Decision>(
@@ -174,7 +174,7 @@ function citationSignals(corpus: Corpus): Signal[] {
         file: citation.file,
         line: citation.line,
       } satisfies SignalOf<'unknown-decision-cited'>)
-    } else if (citation.inCode && !isInForce(cited.status)) {
+    } else if (citation.inCode && isRetired(cited.status)) {
       signals.push({
         type: 'superseded-decision-cited',
         level: 'broken',
