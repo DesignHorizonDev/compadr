@@ -1,6 +1,8 @@
 import { PortalHint } from '../hints.tsx'
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -519,7 +521,6 @@ function ChangesSection({
     }
   }, [drafting, baseReportId])
   const groups = useMemo(() => groupChanges(changes), [changes])
-  // The tables keep their columns while the drafts stay the same.
   const draftCell = useCallback(
     (change: BranchChange) =>
       kept.state !== 'loading' && (
@@ -604,6 +605,21 @@ function ChangesSection({
   )
 }
 
+/**
+ * The cell of the decision of a table of branches. The rows read it from
+ * here, so that the columns stay the same when the page gives a new one: a
+ * new column would start every cell again, and a cell would lose the answer
+ * or the refusal that a person got from it.
+ */
+const DecisionCell = createContext<
+  ((change: BranchChange) => ReactNode) | undefined
+>(undefined)
+
+function DecisionSlot({ change }: { change: BranchChange }) {
+  const decision = useContext(DecisionCell)
+  return <>{decision?.(change)}</>
+}
+
 /** The branches of one group, the most recent first, with their pull request. */
 function BranchTable({
   label,
@@ -618,6 +634,7 @@ function BranchTable({
   const rows = useMemo(() => [...changes].sort(byLastCommit), [changes])
   // An older server gives no date: the column then stays out.
   const dated = changes.some(change => change.lastCommitAt !== undefined)
+  const withDecision = decision !== undefined
   // DataTable asks for a stable list of columns.
   const columns = useMemo<DataColumn<BranchChange>[]>(
     () => [
@@ -656,30 +673,32 @@ function BranchTable({
         cell: change => <PullRequestCell row={change} none="None" />,
         sortable: false,
       },
-      ...(decision
+      ...(withDecision
         ? [
             {
               id: 'decision',
               header: 'Decision',
               value: () => '',
-              cell: (change: BranchChange) => decision(change),
+              cell: (change: BranchChange) => <DecisionSlot change={change} />,
               sortable: false,
               hideable: false,
             },
           ]
         : []),
     ],
-    [dated, decision]
+    [dated, withDecision]
   )
 
   return (
-    <DataTable
-      label={label}
-      rows={rows}
-      columns={columns}
-      rowId={change => change.reportId}
-      stack
-    />
+    <DecisionCell value={decision}>
+      <DataTable
+        label={label}
+        rows={rows}
+        columns={columns}
+        rowId={change => change.reportId}
+        stack
+      />
+    </DecisionCell>
   )
 }
 
