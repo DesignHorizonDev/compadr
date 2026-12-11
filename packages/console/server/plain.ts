@@ -31,7 +31,10 @@ export class PlainRequestError extends Error {}
 /** A record that `assist.exclude` keeps in the repository. */
 export class PlainExcludedError extends PlainRequestError {}
 
-/** The service failed, or the guard rejected its answer. */
+/**
+ * The service failed, or the guard rejected its answer. The cause is the
+ * error of the client, which tells a refusal from a failure.
+ */
 export class PlainServiceError extends Error {}
 
 export interface PlainOptions {
@@ -189,7 +192,8 @@ export function consolePlain(options: PlainOptions): ConsolePlain {
             throw new PlainServiceError(
               error instanceof AssistServiceError
                 ? error.message
-                : `the assist service failed: ${(error as Error).message}`
+                : `the assist service failed: ${(error as Error).message}`,
+              { cause: error }
             )
           }
           const suggestion = outcome.suggestion

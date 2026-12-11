@@ -18,8 +18,35 @@ import {
 } from '../draft-decision.ts'
 import type { DraftActor } from '../drafts.ts'
 import { sameOrigin } from '../guards.ts'
+import { refusalOf } from '../refusal.ts'
 import { readBody, refused, TooLargeError } from './drafts.ts'
 import type { ConsoleReports, ConsoleRoute } from './route.ts'
+
+/**
+ * Answers for a call that the service did not serve. A failure is a 502. A
+ * refusal of the service keeps its own status and says its kind, so that
+ * the page tells one from the other: the server is not at fault, and
+ * nothing is logged.
+ */
+function sendFailure(
+  error: unknown,
+  response: ServerResponse,
+  send: (status: number, body: unknown) => void,
+  warn: (message: string) => void
+): void {
+  const message = (error as Error).message
+  const refusal = refusalOf(error)
+  if (refusal === undefined) {
+    warn(message)
+    send(502, { error: message })
+    return
+  }
+  const { status, ...fields } = refusal
+  if (fields.retryAfter !== undefined) {
+    response.setHeader('retry-after', String(fields.retryAfter))
+  }
+  send(status, { error: message, ...fields })
+}
 
 /** Answers the routes of src/assist.ts. */
 async function serveAssist(
@@ -49,6 +76,10 @@ async function serveAssist(
       send(200, {
         plain: plain !== undefined,
         draft: draftDecision !== undefined,
+        // Whether the estimate route answers for one kind at least.
+        estimates:
+          plain?.estimate !== undefined ||
+          draftDecision?.estimate !== undefined,
       })
     }
     return
@@ -125,10 +156,7 @@ async function serveAssist(
       send(403, { error: message, excluded: true })
     } else if (error instanceof PlainRequestError) {
       send(400, { error: message })
-    } else {
-      warn(message)
-      send(502, { error: message })
-    }
+    } else sendFailure(error, response, send, warn)
   }
 }
 
@@ -325,10 +353,7 @@ async function serveDraftDecision(
       refused(error)
     ) {
       send(400, { error: message })
-    } else {
-      warn(message)
-      send(502, { error: message })
-    }
+    } else sendFailure(error, response, send, warn)
   }
 }
 
