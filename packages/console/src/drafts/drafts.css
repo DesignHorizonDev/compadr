@@ -36,7 +36,8 @@
   gap: 8px;
   align-items: center;
   margin: 12px 0;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
 }
 
 .review-line {
@@ -68,7 +69,8 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
 }
 
 .draft-publish {

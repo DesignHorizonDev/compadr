@@ -3,7 +3,8 @@
 
 .findings-heading {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--compadr-type-heading-size);
+  line-height: var(--compadr-type-heading-line);
   font-weight: 600;
 }
 
@@ -17,7 +18,8 @@
 /* The legend of the levels, folded under its summary. */
 .level-legend {
   margin: 8px 0 12px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   color: var(--compadr-text-secondary);
 }
 .level-legend summary {

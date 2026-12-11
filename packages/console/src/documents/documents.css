@@ -14,7 +14,8 @@
 }
 
 .documents-path {
-  font-size: 12px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-muted);
 }
 

@@ -7,7 +7,8 @@
 
 .overview-purpose h2 {
   margin: 0 0 4px;
-  font-size: 17px;
+  font-size: var(--compadr-type-heading-size);
+  line-height: var(--compadr-type-heading-line);
   font-weight: 600;
 }
 
@@ -26,7 +27,8 @@
 
 .overview-purpose-terms {
   margin-top: 8px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
 }
 
 .overview-purpose-terms summary {
@@ -44,7 +46,18 @@
 }
 
 /* The Overview: its next steps, a card per repository, then the drift by
-   decision. */
+   decision. Its blocks stand 16px apart, as the cards of the other pages. */
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.overview > *,
+.overview > .ui-card {
+  margin-block: 0;
+}
+
 .overview-meta {
   display: flex;
   flex-wrap: wrap;
@@ -76,13 +89,15 @@
 }
 
 .next-step-title {
-  font-size: 14px;
+  font-size: var(--compadr-type-subheading-size);
+  line-height: var(--compadr-type-subheading-line);
   font-weight: 500;
 }
 
 .next-step-context {
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
 }
 
 .next-step-actions {
@@ -110,7 +125,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 16px;
-  margin: 16px 0;
 }
 
 .repository-cards .ui-card {
@@ -149,7 +163,8 @@
 
 .repository-signals {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
 }
 
 .repository-numbers {
@@ -157,13 +172,15 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 12px;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-muted);
 }
 
 .repository-numbers b {
   display: block;
-  font-size: 16px;
+  font-size: var(--compadr-type-heading-size);
+  line-height: var(--compadr-type-heading-line);
   font-weight: 600;
   color: var(--compadr-text);
 }
@@ -203,7 +220,8 @@
 .next-steps-group h3 {
   margin: 0;
   padding: 10px 16px 0;
-  font-size: 13px;
+  font-size: var(--compadr-type-subheading-size);
+  line-height: var(--compadr-type-subheading-line);
   font-weight: 600;
 }
 
@@ -229,7 +247,8 @@
   justify-content: space-between;
   margin-top: 12px;
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   background: var(--compadr-surface-subtle);
   border: 1px solid var(--compadr-border-subtle);
   border-radius: var(--compadr-radius-md);
@@ -237,7 +256,8 @@
 
 .repository-checked {
   margin: 10px 0 0;
-  font-size: 12px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
 }
 
 /* The hidden labels of the table stay inside the frame that scrolls it. */
@@ -255,7 +275,8 @@
 
 .drift-signal-group td {
   padding-left: 32px;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   background: var(--compadr-surface-subtle);
 }
 
@@ -266,7 +287,8 @@
 .cited-without-record h3 {
   margin: 0;
   padding: 12px 16px 0;
-  font-size: 13px;
+  font-size: var(--compadr-type-subheading-size);
+  line-height: var(--compadr-type-subheading-line);
   font-weight: 600;
 }
 

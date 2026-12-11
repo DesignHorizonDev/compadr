@@ -6,7 +6,8 @@
 .ci-token-created {
   margin: 12px 0;
   padding: 12px 14px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   border: 1px solid var(--compadr-border);
   border-radius: var(--compadr-radius-md);
 }
@@ -26,7 +27,8 @@
   gap: 6px;
   margin: 0;
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   border: 1px solid var(--compadr-border);
   border-radius: var(--compadr-radius-md);
 }

@@ -15,8 +15,8 @@
 .about-features {
   margin: 0;
   padding-left: 18px;
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
 }
 
 .about-features li + li {
@@ -25,7 +25,8 @@
 
 .about-command {
   margin: 14px 0 0;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
 }
 
 .about-links {
@@ -34,7 +35,8 @@
   gap: 8px 24px;
   margin: 20px 0 0;
   padding: 0;
-  font-size: 13.5px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   list-style: none;
 }
 

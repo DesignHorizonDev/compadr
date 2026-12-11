@@ -18,7 +18,8 @@
   min-height: 74px;
   margin: 0;
   padding: 12px 14px;
-  font-size: 13.5px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   border: 1px solid var(--compadr-border);
   border-radius: var(--compadr-radius-lg);
 }
@@ -66,14 +67,16 @@
   gap: 8px;
   align-items: center;
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-tertiary);
 }
 
 .assist-confirm-message {
   margin: 0;
   padding: 9px 12px;
-  font-size: 13px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
   border-radius: var(--compadr-radius-md);
 }
 
@@ -109,7 +112,8 @@
 
 .assist-confirm-why {
   flex-basis: 100%;
-  font-size: 12px;
+  font-size: var(--compadr-type-small-size);
+  line-height: var(--compadr-type-small-line);
   color: var(--compadr-text-muted);
   text-align: right;
 }
