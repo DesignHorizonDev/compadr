@@ -446,6 +446,77 @@ describe('the dialog that confirms a draft', () => {
 })
 
 describe('a row after the confirmation', () => {
+  it('keeps what a person got when the page renders again with new properties', async () => {
+    const answers: (() => Promise<DraftDecisionOutcome>)[] = [
+      () => Promise.resolve(outcome),
+      () =>
+        Promise.reject(
+          new AssistRefusedError(
+            'the AI credits of the month are used',
+            'cap',
+            null
+          )
+        ),
+    ]
+    const { source } = counting(undefined, () => answers.shift()!())
+    const reviews = {
+      list: () =>
+        Promise.resolve({
+          reviews: [],
+          changes: ['feat-a', 'feat-b'].map(branch => ({
+            reportId: `app--${branch}`,
+            baseReportId: 'app',
+            branch,
+            commit: branch.padEnd(40, '0'),
+            pullRequest: null,
+          })),
+        }),
+    }
+    const reports: ReportSource = {
+      list: () => Promise.resolve([]),
+      get: () => Promise.reject(new Error('unknown')),
+    }
+    // An administrator of a portal: the page gets a new object at each
+    // render, as the console builds it.
+    const page = () => (
+      <ReviewsView
+        reviews={reviews}
+        reports={reports}
+        baseReportId="app"
+        drafting={source}
+        credits={{ href: '/usage?report=app', manage: () => {} }}
+      />
+    )
+    const user = userEvent.setup()
+    const { rerender } = render(page())
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Suggest a record from the change of feat-a',
+      })
+    )
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Suggest the record · 3 credits',
+      })
+    )
+    expect(await screen.findByText(/needs no new record/)).toBeTruthy()
+    await user.click(rowButton('feat-b'))
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Suggest the record · 3 credits',
+      })
+    )
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'No suggested record: the AI credits of the month are used'
+    )
+    // The counter of the credits changes after a call, and the page renders.
+    rerender(page())
+    expect(screen.getByText(/needs no new record/)).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe(
+      'No suggested record: the AI credits of the month are used'
+    )
+  })
+
   it('closes the dialog and says that the call runs, in its text and in its name', async () => {
     let answer: (value: DraftDecisionOutcome) => void = () => {}
     const { source, drafted } = counting(
