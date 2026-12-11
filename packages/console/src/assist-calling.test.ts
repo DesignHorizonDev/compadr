@@ -21,7 +21,7 @@ describe('the sources that read the credits again', () => {
     await expect(plain.read('shop', 4)).rejects.toThrow('The service is away')
     await plain.cached('shop', 4)
     expect(calls).toBe(1)
-    expect('estimate' in plain).toBe(false)
+    expect('quote' in plain).toBe(false)
   })
 
   it('keeps the list and the cost of the drafting', async () => {

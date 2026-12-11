@@ -30,6 +30,7 @@ export function AssistConfirm({
   description,
   action,
   step,
+  subject = 'change',
   quote,
   credits,
   local = false,
@@ -49,7 +50,9 @@ export function AssistConfirm({
   /** The label of the confirmation, such as "Suggest the record". */
   action: string
   /** What the server does while it reads the cost. */
-  step: string
+  step?: string
+  /** What the call reads, in the sentence of an answer already kept. */
+  subject?: 'change' | 'record'
   /** Reads the cost. Without it, the server gives none. */
   quote?: () => Promise<EstimateAnswer>
   credits?: CreditsManager
@@ -161,10 +164,12 @@ export function AssistConfirm({
                 <span className="assist-confirm-skeleton" />
               </dd>
             </dl>
-            <p className="assist-confirm-step">
-              <span className="ui-assist-spinner" aria-hidden="true" />
-              {step}
-            </p>
+            {step !== undefined && (
+              <p className="assist-confirm-step">
+                <span className="ui-assist-spinner" aria-hidden="true" />
+                {step}
+              </p>
+            )}
           </>
         )}
         {estimate !== undefined && (
@@ -174,8 +179,8 @@ export function AssistConfirm({
               <>
                 <dd className="assist-confirm-free">No credit</dd>
                 <dd className="assist-confirm-wide">
-                  The assist service keeps an answer for this change. This call
-                  uses no credit.
+                  The assist service keeps an answer for this {subject}. This
+                  call uses no credit.
                 </dd>
               </>
             ) : (

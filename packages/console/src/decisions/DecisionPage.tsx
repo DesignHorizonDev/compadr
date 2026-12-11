@@ -9,6 +9,7 @@ import type {
   DriftReport,
   ReplacedRule,
 } from '@compadr/format'
+import type { CreditsManager } from '../assist-confirm.tsx'
 import type { PlainSource } from '../assist.ts'
 import type { DraftState } from '../drafts.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
@@ -380,7 +381,14 @@ export function DecisionPageView({
   /** Shows the Draft view, once a person added to the draft. */
   onOpenDraft?: () => void
   recommendationOf?: { source: ReportSource; id: string }
-  plainOf?: { source: PlainSource; id: string }
+  plainOf?: {
+    source: PlainSource
+    id: string
+    /** Who manages the AI credits, for the dialog of a new version. */
+    credits?: CreditsManager
+    /** Whether the server says it is the console on a workstation. */
+    local?: boolean
+  }
   /** Where the whole file of the decision comes from, when the server serves it. */
   fileOf?: { source: ReportSource; id: string }
   /** Where the report of the tip of the draft comes from. */
@@ -788,6 +796,9 @@ export function DecisionPageView({
                     source={plainOf.source}
                     id={plainOf.id}
                     decision={number}
+                    label={decisionLabel(decision)}
+                    credits={plainOf.credits}
+                    local={plainOf.local}
                   />
                 )}
                 {decision.status === 'proposed' &&

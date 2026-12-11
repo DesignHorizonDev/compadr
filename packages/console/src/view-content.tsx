@@ -294,7 +294,12 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       plainOf={
         c.plain === undefined || reportId === undefined
           ? undefined
-          : { source: c.plain, id: reportId }
+          : {
+              source: c.plain,
+              id: reportId,
+              credits: creditsManager(c),
+              local: c.localConsole,
+            }
       }
       fileOf={
         c.source.decisionFile === undefined || reportId === undefined

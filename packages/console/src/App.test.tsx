@@ -1,7 +1,7 @@
 import type { DriftReport, PlainSuggestion } from '@compadr/format'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
 import type { PlainSource } from './assist.ts'
 import { navigation } from './navigation.ts'
@@ -18,10 +18,13 @@ import {
   type PortalOverview,
   type PortalSource,
 } from './portal.ts'
+import { installModalDialog } from './testing/dialog.ts'
 import { fakePortal } from './testing/portal.ts'
 import { repositoryOverview } from './local-overview.ts'
 
 // The console writes its place in the address: each test starts at the root.
+beforeAll(installModalDialog)
+
 afterEach(() => {
   cleanup()
   window.history.replaceState(null, '', '/')
@@ -945,7 +948,12 @@ describe('person signed in to a portal', () => {
     await user.click(screen.getByRole('button', { name: 'Decisions' }))
     await user.click(await screen.findByRole('button', { name: /Storage/ }))
     await user.click(
-      await screen.findByRole('button', { name: /^Read in plain language/ })
+      await screen.findByRole('button', { name: 'Read in plain language' })
+    )
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Read in plain language',
+      })
     )
     expect(await screen.findByText('Storage goes to one place.')).toBeTruthy()
     expect(await screen.findByText('14 of 150')).toBeTruthy()
