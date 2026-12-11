@@ -44,7 +44,18 @@
 }
 
 /* The Overview: its next steps, a card per repository, then the drift by
-   decision. */
+   decision. Its blocks stand 16px apart, as the cards of the other pages. */
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.overview > *,
+.overview > .ui-card {
+  margin-block: 0;
+}
+
 .overview-meta {
   display: flex;
   flex-wrap: wrap;
@@ -110,7 +121,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 16px;
-  margin: 16px 0;
 }
 
 .repository-cards .ui-card {

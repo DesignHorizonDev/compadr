@@ -209,3 +209,14 @@
 .plain-section .plain-alert {
   color: var(--compadr-state-broken-text);
 }
+
+/* Each decision to accept stands apart from the one above it. */
+.proposed-applied-row {
+  margin: 0;
+}
+
+.proposed-applied-row + .proposed-applied-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--compadr-border-subtle);
+}

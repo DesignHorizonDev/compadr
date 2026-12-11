@@ -19,7 +19,10 @@ body {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
   overflow: hidden;
+  border: 0;
   clip-path: inset(50%);
   white-space: nowrap;
 }
@@ -39,6 +42,7 @@ body {
   flex: none;
   width: 240px;
   min-height: 0;
+  position: relative;
   overflow-y: auto;
   padding: 18px 12px;
   background: var(--compadr-surface);
@@ -69,13 +73,17 @@ body {
   display: none;
 }
 
+/* A field or a list of choices. Every field of a toolbar has the same
+   height, font and border (ui.css). */
 .select {
   font: inherit;
+  font-size: 13px;
+  line-height: 18px;
   color: var(--compadr-text-secondary);
   background: var(--compadr-surface);
-  border: 1px solid var(--compadr-border);
-  border-radius: var(--compadr-radius-lg);
-  padding: 7px 10px;
+  border: 1px solid var(--compadr-border-strong);
+  border-radius: var(--compadr-radius-md);
+  padding: 6px 10px;
 }
 
 /* A link of the sidebar to a page outside the console */
@@ -224,6 +232,9 @@ button.nav-item {
 }
 
 .content {
+  /* A hidden label is placed in the content: the content clips it, and the
+     label cannot make the window scroll beyond the shell. */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;

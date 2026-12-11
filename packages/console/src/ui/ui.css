@@ -193,11 +193,57 @@
 }
 
 .ui-card-body {
-  padding: 14px 16px;
+  padding: 16px;
 }
 
 .ui-card-flush {
   padding: 0;
+}
+
+/* The blocks of a card body stand 12px apart, whatever their element. The
+   selector weighs nothing, so that a component can set its own margin. */
+:where(.ui-card-body:not(.ui-card-flush) > *) {
+  margin-block: 0;
+}
+
+:where(.ui-card-body:not(.ui-card-flush) > * + *) {
+  margin-top: 12px;
+}
+
+/* A flush card holds a table or a list from edge to edge. Its toolbar, its
+   cells, its foot and its legend keep the 16px of the card header. */
+.ui-card-flush .ui-table-toolbar {
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.ui-card-flush .table-wrap {
+  margin-top: 0;
+}
+
+.ui-card-flush .ui-table-grid :is(th, td):first-child {
+  padding-left: 16px;
+}
+
+.ui-card-flush .ui-table-grid :is(th, td):last-child {
+  padding-right: 16px;
+}
+
+.ui-card-flush .ui-table-foot,
+.ui-card-flush .ui-table-pages {
+  margin: 0;
+  padding: 10px 16px;
+}
+
+.ui-card-flush .ui-table-pages + .ui-table-foot {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.ui-card-flush > .level-legend {
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--compadr-border-subtle);
 }
 
 /* Action banner */
@@ -333,6 +379,12 @@
   margin-bottom: 10px;
 }
 
+/* The fields of a toolbar share one height: 18px of line, 6px of padding
+   and a 1px border, as .select in shell.css. */
+.ui-table-toolbar > :is(input, select, details) {
+  height: 32px;
+}
+
 /* A filter keeps a width that leaves room for the search, whatever its
    longest value. */
 .ui-table-filter {
@@ -345,6 +397,7 @@
   padding: 6px 10px;
   font: inherit;
   font-size: 13px;
+  line-height: 18px;
   background: var(--compadr-surface);
   border: 1px solid var(--compadr-border-strong);
   border-radius: var(--compadr-radius-md);
@@ -364,6 +417,7 @@
 
 .ui-table-columns summary {
   padding: 6px 10px;
+  line-height: 18px;
   color: var(--compadr-text-secondary);
   cursor: pointer;
   list-style: none;
@@ -494,6 +548,12 @@
 
 .ui-chip b {
   font-weight: 600;
+}
+
+/* In a toolbar, a chip has the height of the fields beside it. */
+.ui-table-toolbar .ui-chip {
+  height: 32px;
+  padding: 0 12px;
 }
 
 .ui-chip:focus-visible {
@@ -632,7 +692,7 @@
   }
 
   .ui-table-stack tr {
-    padding: 10px 12px;
+    padding: 10px 16px;
     border-bottom: 1px solid var(--compadr-border-subtle);
   }
 
@@ -660,6 +720,17 @@
   .ui-table-stack .ui-table-check {
     float: right;
     width: auto;
+  }
+
+  /* In a flush card, the rows keep the 16px of the card, and a cell sits on
+     the left edge of its row. */
+  .ui-card-flush .ui-table-stack thead tr {
+    padding: 8px 16px;
+  }
+
+  .ui-card-flush .ui-table-stack :is(th, td):is(:first-child, :last-child) {
+    padding-right: 0;
+    padding-left: 0;
   }
 }
 
