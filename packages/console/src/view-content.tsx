@@ -7,6 +7,7 @@ import type { AccountState } from './account/account.ts'
 import { AccountView } from './account/AccountView.tsx'
 import { LinksView } from './anchor/LinksView.tsx'
 import type { DraftDecisionSource, PlainSource } from './assist.ts'
+import type { CreditsManager } from './assist-confirm.tsx'
 import { DecisionsView } from './decisions/DecisionsView.tsx'
 import { DocumentsView } from './documents/DocumentsView.tsx'
 import { DraftView } from './drafts/DraftView.tsx'
@@ -15,7 +16,7 @@ import { DriftView, type DriftScope } from './drift/DriftView.tsx'
 import type { DriftLevel } from './drift/signals.ts'
 import { FeaturesView } from './features/FeaturesView.tsx'
 import { openedFeature } from './features/feature-page.ts'
-import type { FeaturePlace } from './place.ts'
+import { placeAddress, readPlace, type FeaturePlace } from './place.ts'
 import { FilesView } from './files/FilesView.tsx'
 import { CiTokensPanel } from './integrations/CiTokensPanel.tsx'
 import { GitHubAppPanel } from './integrations/GitHubAppPanel.tsx'
@@ -56,6 +57,26 @@ function driftScope(
   return feature && { label: feature.label, decisions: feature.decisions }
 }
 
+/**
+ * Who manages the AI credits: on a portal, the administrator who reads the
+ * page, or an administrator. Nobody on a console without a portal.
+ */
+function creditsManager(c: ViewContext): CreditsManager | undefined {
+  if (!c.portal || !c.me) return undefined
+  if (c.me.role !== 'admin') return 'administrator'
+  const here =
+    typeof window === 'undefined'
+      ? { pathname: '/', search: '' }
+      : window.location
+  return {
+    href: placeAddress(
+      { ...readPlace(here.pathname, here.search), view: 'usage' },
+      here.search
+    ),
+    manage: () => c.select('usage'),
+  }
+}
+
 /** What the views read from the console, and how they move to another view. */
 export interface ViewContext {
   source: ReportSource
@@ -71,6 +92,8 @@ export interface ViewContext {
    * read from the reports that the console serves.
    */
   localOverview: PortalSource | undefined
+  /** Whether the server says it is the console on a workstation. */
+  localConsole: boolean
   /** Whether the server has not yet said if it is a portal. */
   overviewPending: boolean
   me: Me | null
@@ -305,6 +328,8 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       reports={c.source}
       baseReportId={reportId}
       drafting={c.drafting}
+      credits={creditsManager(c)}
+      local={c.localConsole}
     />
   )),
   'local-and-hosted': content('none', () => <LocalAndHostedView />),

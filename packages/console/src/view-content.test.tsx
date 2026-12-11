@@ -16,6 +16,7 @@ function context(change: Partial<ViewContext> = {}): ViewContext {
     portal: undefined,
     overview: null,
     localOverview: undefined,
+    localConsole: false,
     overviewPending: false,
     me: null,
     account: {} as AccountState,
@@ -66,6 +67,28 @@ describe('viewContent', () => {
     expect(
       viewContent('overview', context({ portal, localOverview: portal }))
     ).toBeDefined()
+  })
+
+  it('tells the Reviews page what the server is and who manages the AI credits', () => {
+    const props = (change: Partial<ViewContext>) =>
+      (
+        viewContent('reviews', context({ selectedId: 'app', ...change })) as {
+          props: { local: boolean; credits: unknown }
+        }
+      ).props
+    // A console on a workstation, as the capabilities say.
+    expect(props({ localConsole: true })).toMatchObject({
+      local: true,
+      credits: undefined,
+    })
+    // A portal: an administrator gets the address of the page of the credits.
+    const portal = {} as PortalSource
+    const admin = props({ portal, me: { role: 'admin' } as unknown as Me })
+    expect(admin.local).toBe(false)
+    expect(admin.credits).toMatchObject({ href: '/usage' })
+    expect(
+      props({ portal, me: { role: 'editor' } as unknown as Me }).credits
+    ).toBe('administrator')
   })
 
   it('renders the Draft view without a report', () => {

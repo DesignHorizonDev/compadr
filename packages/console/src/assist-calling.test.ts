@@ -24,18 +24,18 @@ describe('the sources that read the credits again', () => {
     expect('estimate' in plain).toBe(false)
   })
 
-  it('keeps the list and the estimate of the drafting', async () => {
+  it('keeps the list and the cost of the drafting', async () => {
     let calls = 0
     const source: DraftDecisionSource = {
       available: () => Promise.resolve(true),
       cached: () => Promise.resolve(null),
       keptAll: () => Promise.resolve(null),
       draft: () => Promise.reject(new Error('not in this test')),
-      estimate: () => Promise.resolve(null),
+      quote: () => Promise.resolve({ state: 'none' }),
     }
     const drafting = draftingCalling(source, () => (calls += 1))
     expect(await drafting.keptAll!('shop')).toBeNull()
-    expect(await drafting.estimate!('shop--feature')).toBeNull()
+    expect(await drafting.quote!('shop--feature')).toEqual({ state: 'none' })
     await expect(drafting.draft('shop--feature')).rejects.toThrow()
     expect(calls).toBe(1)
   })

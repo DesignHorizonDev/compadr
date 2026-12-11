@@ -1,0 +1,128 @@
+/* What the dialog of a call to the assist service shows about its cost. */
+
+.assist-confirm-status {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.assist-confirm-status:empty {
+  display: none;
+}
+
+.assist-confirm-facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  align-content: center;
+  min-height: 74px;
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 13.5px;
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-lg);
+}
+
+.assist-confirm-facts dt {
+  color: var(--compadr-text-muted);
+}
+
+.assist-confirm-facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.assist-confirm-facts .assist-confirm-free {
+  color: var(--compadr-state-in-sync-text);
+}
+
+.assist-confirm-facts .assist-confirm-wide {
+  grid-column: 1 / -1;
+  font-weight: 400;
+  color: var(--compadr-text-tertiary);
+  text-align: left;
+}
+
+.assist-confirm-skeleton {
+  display: inline-block;
+  width: 64px;
+  height: 12px;
+  background: linear-gradient(90deg, #eef0f3, #f7f8fa, #eef0f3);
+  background-size: 200% 100%;
+  border-radius: 4px;
+  animation: assist-confirm-skeleton 1.2s linear infinite;
+}
+
+@keyframes assist-confirm-skeleton {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.assist-confirm-step {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--compadr-text-tertiary);
+}
+
+.assist-confirm-message {
+  margin: 0;
+  padding: 9px 12px;
+  font-size: 13px;
+  border-radius: var(--compadr-radius-md);
+}
+
+.assist-confirm-warn {
+  color: var(--compadr-state-review-text);
+  background: var(--compadr-state-review-bg);
+}
+
+.assist-confirm-stop {
+  color: var(--compadr-state-broken-text);
+  background: var(--compadr-state-broken-bg);
+}
+
+.assist-confirm-info {
+  color: #1e3799;
+  background: var(--compadr-selected);
+}
+
+.assist-confirm-link {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.assist-confirm-link:focus-visible {
+  outline: 2px solid var(--compadr-cobalt);
+  outline-offset: 2px;
+}
+
+.assist-confirm-cost {
+  font-weight: 400;
+}
+
+.assist-confirm-why {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--compadr-text-muted);
+  text-align: right;
+}
+
+@media (width <= 640px) {
+  .assist-confirm-why {
+    order: -1;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assist-confirm-skeleton {
+    animation: none;
+  }
+}

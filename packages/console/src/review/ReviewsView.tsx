@@ -26,6 +26,7 @@ import type {
   ReviewSummary,
 } from '../reviews.ts'
 import { byLastCommit, groupChanges, isDependencyBranch } from './branches.ts'
+import type { CreditsManager } from '../assist-confirm.tsx'
 import { DraftDecisionCell } from './DraftDecisionCell.tsx'
 import { openPullRequestCommand, reviewCommands } from './commands.ts'
 import { reviewPage, type OverlapReason } from './overlaps.ts'
@@ -58,6 +59,8 @@ export function ReviewsView({
   reports,
   baseReportId,
   drafting,
+  credits,
+  local,
 }: {
   reviews: ReviewSource
   reports: ReportSource
@@ -65,6 +68,10 @@ export function ReviewsView({
   baseReportId: string
   /** The drafting of records, when the server offers it. */
   drafting?: DraftDecisionSource
+  /** Who manages the AI credits, for the dialog of a draft. */
+  credits?: CreditsManager
+  /** Whether the server says it is the console on a workstation. */
+  local?: boolean
 }) {
   const [list, setList] = useState<Loadable<ReviewLists | null>>({
     state: 'loading',
@@ -125,6 +132,8 @@ export function ReviewsView({
         drafting={drafting}
         reports={reports}
         baseReportId={baseReportId}
+        credits={credits}
+        local={local}
       />
     )
   const behind = list.value.bases?.find(
@@ -476,12 +485,16 @@ function ChangesSection({
   drafting,
   reports,
   baseReportId,
+  credits,
+  local,
 }: {
   changes: BranchChange[]
   drafting: DraftDecisionSource
   /** Reads the report of a branch, the first step of its draft. */
   reports: ReportSource
   baseReportId: string
+  credits?: CreditsManager
+  local?: boolean
 }) {
   const headingId = useId()
   const [kept, setKept] = useState<
@@ -515,6 +528,8 @@ function ChangesSection({
           source={drafting}
           reportId={change.reportId}
           branch={change.branch}
+          credits={credits}
+          local={local}
           prepare={
             reports.prepare === undefined
               ? undefined
@@ -531,7 +546,7 @@ function ChangesSection({
           }
         />
       ),
-    [kept, drafting, reports]
+    [kept, drafting, reports, credits, local]
   )
   return (
     <section className="findings" aria-labelledby={headingId}>
