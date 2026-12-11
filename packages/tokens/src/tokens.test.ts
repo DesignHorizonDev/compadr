@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { SIGNAL_LEVELS } from '@compadr/format'
 import { describe, expect, it } from 'vitest'
-import { brand, cssVariables, neutral, states, tokensCss } from './tokens.ts'
+import {
+  assist,
+  brand,
+  cssVariables,
+  neutral,
+  states,
+  tokensCss,
+} from './tokens.ts'
 
 /** WCAG 2 relative luminance of a `#RRGGBB` color. */
 function luminance(hex: string): number {
@@ -33,6 +40,15 @@ describe('tokens', () => {
       'utf8'
     )
     expect(committed).toBe(tokensCss())
+  })
+
+  it('keeps the assist colors visible as parts of a control (3:1)', () => {
+    expect(contrast(assist.sky, brand.ink)).toBeGreaterThanOrEqual(3)
+    expect(contrast(assist.mist, brand.ink)).toBeGreaterThanOrEqual(3)
+    expect(contrast(assist.ember, brand.ink)).toBeGreaterThanOrEqual(3)
+    for (const surface of [neutral.surface, neutral.canvas]) {
+      expect(contrast(assist.edge, surface)).toBeGreaterThanOrEqual(3)
+    }
   })
 
   it('names every CSS variable once', () => {
