@@ -78,11 +78,11 @@ of a declared feature shows the rules in force of the file
 draft.
 
 With COMPADR_ASSIST_URL and COMPADR_ASSIST_TOKEN, the page of a decision has
-the button "Read in plain language". It sends the record to the assist
-service, which writes a version in plain language. The button gives the cost
-of a new version. The server keeps each version by the service and the text of the record, in
-the folder plain of the cache folder, and never sends a record that
-assist.exclude of compadr.yml names.
+the button "Read in plain language". A click opens a dialog, and the server
+sends the record to the assist service only when a person confirms: the
+service writes a version in plain language. The server keeps each version by
+the service and the text of the record, in the folder plain of the cache
+folder, and never sends a record that assist.exclude of compadr.yml names.
 
 With the same settings and a local draft, the Reviews page lists the branches
 that change the code without proposing a record, with the button "Suggest a
@@ -369,7 +369,7 @@ export async function runConsole(
         },
       }
       output.err(
-        `compadr-console: "Read in plain language" asks the assist service at ${assistUrl}, and its button gives the cost`
+        `compadr-console: "Read in plain language" asks the assist service at ${assistUrl}, after a confirmation`
       )
       const drafts = reports.drafts
       if (drafts !== null) {

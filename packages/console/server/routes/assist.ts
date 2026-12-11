@@ -244,7 +244,8 @@ async function serveEstimate(
     ) {
       send(400, { error: message })
     } else {
-      // The page shows no cost, and keeps its button.
+      // The dialog says that the cost cannot be read, and still offers the
+      // call.
       warn(message)
       send(503, { error: 'The estimate cannot be read' })
     }
