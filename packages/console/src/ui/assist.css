@@ -4,9 +4,11 @@
 
    Contrast of the label (WCAG 2.2), on the lightest mix that the halos of a
    state can give:
-   - solid: 6.0 at rest, 5.0 on hover, 5.5 while busy;
+   - solid: 5.7 at rest, 4.8 on hover, 5.3 while busy;
    - outline: 13.1 at rest, 11.4 on hover, 7.6 while busy;
-   - not available: 6.7. */
+   - not available: 6.7.
+
+   On the same mix of the solid look, the icon keeps 3.4 or more. */
 
 .ui-assist {
   --ui-assist-spark-main: var(--compadr-cobalt);
@@ -93,7 +95,7 @@
 
 /* Solid: the ink with three halos */
 .ui-assist-solid {
-  --ui-assist-spark-main: var(--compadr-assist-sky);
+  --ui-assist-spark-main: var(--compadr-assist-mist);
   --ui-assist-spark-small: var(--compadr-assist-ember);
 
   color: var(--compadr-paper);
@@ -103,7 +105,7 @@
       rgb(43 74 203 / 70%),
       transparent 62%
     ),
-    radial-gradient(95% 200% at 0% 100%, rgb(225 75 45 / 26%), transparent 70%),
+    radial-gradient(85% 190% at 0% 110%, rgb(225 75 45 / 34%), transparent 70%),
     radial-gradient(
       70% 130% at 55% 130%,
       rgb(143 180 255 / 18%),
@@ -121,11 +123,7 @@
       rgb(43 74 203 / 82%),
       transparent 64%
     ),
-    radial-gradient(
-      105% 210% at 0% 100%,
-      rgb(225 75 45 / 32%),
-      transparent 72%
-    ),
+    radial-gradient(92% 200% at 0% 110%, rgb(225 75 45 / 40%), transparent 72%),
     radial-gradient(
       80% 140% at 55% 130%,
       rgb(143 180 255 / 24%),
@@ -164,7 +162,7 @@
       rgb(43 74 203 / 55%),
       transparent 62%
     ),
-    radial-gradient(95% 200% at 0% 100%, rgb(225 75 45 / 18%), transparent 70%),
+    radial-gradient(85% 190% at 0% 110%, rgb(225 75 45 / 27%), transparent 70%),
     radial-gradient(
       70% 130% at 55% 130%,
       rgb(143 180 255 / 30%),

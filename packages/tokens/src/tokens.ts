@@ -14,12 +14,14 @@ export const brand = {
 
 /**
  * Colors of the controls that ask the assist service, used with ink, cobalt
- * and vermilion. `sky` and `ember` draw the icon on ink; `edge` is the
- * middle of the border on a light surface.
+ * and vermilion. `sky` is a halo on ink and a part of the border; `mist`
+ * and `ember` draw the icon on ink and its halos; `edge` is the middle of
+ * the border on a light surface.
  */
 export const assist = {
   sky: '#8FB4FF',
-  ember: '#FF8A70',
+  mist: '#B9CFFF',
+  ember: '#FFC4B5',
   edge: '#4A66D6',
 } as const
 

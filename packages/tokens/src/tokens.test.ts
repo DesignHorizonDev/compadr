@@ -44,6 +44,7 @@ describe('tokens', () => {
 
   it('keeps the assist colors visible as parts of a control (3:1)', () => {
     expect(contrast(assist.sky, brand.ink)).toBeGreaterThanOrEqual(3)
+    expect(contrast(assist.mist, brand.ink)).toBeGreaterThanOrEqual(3)
     expect(contrast(assist.ember, brand.ink)).toBeGreaterThanOrEqual(3)
     for (const surface of [neutral.surface, neutral.canvas]) {
       expect(contrast(assist.edge, surface)).toBeGreaterThanOrEqual(3)
