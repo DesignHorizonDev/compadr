@@ -15,8 +15,8 @@
 //   409 when the draft of the branch holds a record for an earlier commit;
 // - `POST /api/assist/:id/draft` gives that outcome, and otherwise sends the
 //   change to the service, which suggests a record. The suggested record goes
-//   into a new local draft that starts at the tip of the branch. The button
-//   gives the cost of each suggested record.
+//   into a new local draft that starts at the tip of the branch. A dialog
+//   gives the cost of a suggested record before the call.
 // - `GET /api/assist/drafts?report=:id` gives what `GET /api/assist/:id/draft`
 //   gives, for every branch of repository report `:id` that changes the code
 //   without proposing a record, in one answer. It reads no report of a
@@ -68,6 +68,24 @@ export interface AssistEstimate {
    */
   sufficient?: boolean
 }
+
+/**
+ * What the server answers to a person who is about to confirm a call:
+ * - `known`: the cost, as the server tells it;
+ * - `none`: this server gives no cost;
+ * - `unavailable`: the cost cannot be read now;
+ * - `excluded`: nothing of the call would leave the repository;
+ * - `waiting`: something is in the way of the call, such as a draft that
+ *   waits for review.
+ * The last two carry the message of the server, and the call is not
+ * offered.
+ */
+export type EstimateAnswer =
+  | { state: 'known'; estimate: AssistEstimate }
+  | { state: 'none' }
+  | { state: 'unavailable' }
+  | { state: 'excluded'; message: string }
+  | { state: 'waiting'; message: string }
 
 /**
  * Tells what the request that the console built would cost. The server in
@@ -215,10 +233,10 @@ export interface DraftDecisionSource {
   /** The outcome kept, or a new suggested record, which costs. */
   draft(reportId: string): Promise<DraftDecisionOutcome>
   /**
-   * What a draft would cost, or null when the server cannot tell. A source
-   * without it shows no cost.
+   * What a draft would cost, read when a person asks for one and before
+   * the call. A source without it gives no cost.
    */
-  estimate?: (reportId: string) => Promise<AssistEstimate | null>
+  quote?: (reportId: string) => Promise<EstimateAnswer>
 }
 
 export interface PlainSource {
@@ -283,6 +301,57 @@ export async function fetchEstimate(
   if (response?.ok !== true) return null
   const value: unknown = await response.json().catch(() => null)
   return isEstimate(value) ? value : null
+}
+
+/**
+ * The answer of the server about the cost of a call of `kind`, for a
+ * person who is about to confirm it. A server that says it gives no cost
+ * is not asked for one.
+ */
+export async function fetchEstimateAnswer(
+  kind: EstimatedKind,
+  body: { report: string; decision?: number },
+  fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
+): Promise<EstimateAnswer> {
+  const { estimates } = await assistAvailability(fetch)
+  if (estimates === false) return { state: 'none' }
+  const url = `${ESTIMATE_API}/${kind}`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      ...csrfHeaders(),
+    },
+    body: JSON.stringify(body),
+  }).catch(() => null)
+  if (response === null) return { state: 'unavailable' }
+  if (response.status === 403 || response.status === 409) {
+    const answer = (await response.json().catch(() => ({}))) as {
+      error?: unknown
+      excluded?: unknown
+    }
+    const message =
+      typeof answer.error === 'string'
+        ? answer.error
+        : `${url} answered ${response.status}`
+    if (response.status === 409) return { state: 'waiting', message }
+    // Another 403 refuses the request itself, not the call.
+    return answer.excluded === true
+      ? { state: 'excluded', message }
+      : { state: 'unavailable' }
+  }
+  // A server older than `estimates` has no estimate route when it gives no
+  // cost. One that says it gives costs answers 404 for a report that it
+  // cannot read.
+  if (response.status === 404 && estimates === undefined) {
+    return { state: 'none' }
+  }
+  if (!response.ok) return { state: 'unavailable' }
+  const value: unknown = await response.json().catch(() => null)
+  return isEstimate(value)
+    ? { state: 'known', estimate: value }
+    : { state: 'unavailable' }
 }
 
 /** The cost that a button shows, from the values of the server only. */
@@ -394,7 +463,7 @@ export function httpDraftDecisionSource(
       if (!response.ok) throw await failure(response, url)
       return (await response.json()) as DraftDecisionOutcome
     },
-    estimate: id => fetchEstimate('draft', { report: id }, fetch),
+    quote: id => fetchEstimateAnswer('draft', { report: id }, fetch),
   }
 }
 
@@ -464,6 +533,6 @@ export function draftingCalling(
     ...(source.keptAll === undefined
       ? {}
       : { keptAll: (id: string) => source.keptAll!(id) }),
-    ...(source.estimate === undefined ? {} : { estimate: source.estimate }),
+    ...(source.quote === undefined ? {} : { quote: source.quote }),
   }
 }

@@ -1,22 +1,12 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
+import { installModalDialog } from '../testing/dialog.ts'
 import { AssistButton, AssistSpark, Button, Dialog } from './index.ts'
 
 afterEach(cleanup)
 
-// jsdom has no modal dialog: these two methods do what a browser does to
-// the `open` attribute, and tell the page when the dialog closes.
-beforeAll(() => {
-  HTMLDialogElement.prototype.showModal = function () {
-    this.setAttribute('open', '')
-  }
-  HTMLDialogElement.prototype.close = function () {
-    if (!this.hasAttribute('open')) return
-    this.removeAttribute('open')
-    this.dispatchEvent(new Event('close'))
-  }
-})
+beforeAll(installModalDialog)
 
 function Submitting({
   busy,

@@ -57,3 +57,30 @@
     white-space: normal;
   }
 }
+
+/* The button of a draft takes a short label on a narrow screen. Its name
+   for a screen reader stays the same. */
+.draft-ask-short {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .draft-ask-long {
+    display: none;
+  }
+
+  .draft-ask-short {
+    display: inline;
+  }
+}
+
+/* What a row says above the button of its draft: the step that runs, or
+   why the last request gave no record. */
+.draft-alert,
+.draft-step {
+  margin-bottom: 6px;
+}
+
+.draft-alert {
+  color: var(--compadr-state-broken-text);
+}

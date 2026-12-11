@@ -26,6 +26,7 @@ import type {
   ReviewSummary,
 } from '../reviews.ts'
 import { byLastCommit, groupChanges, isDependencyBranch } from './branches.ts'
+import type { CreditsManager } from '../assist-confirm.tsx'
 import { DraftDecisionCell } from './DraftDecisionCell.tsx'
 import { openPullRequestCommand, reviewCommands } from './commands.ts'
 import { reviewPage, type OverlapReason } from './overlaps.ts'
@@ -58,6 +59,7 @@ export function ReviewsView({
   reports,
   baseReportId,
   drafting,
+  credits,
 }: {
   reviews: ReviewSource
   reports: ReportSource
@@ -65,6 +67,8 @@ export function ReviewsView({
   baseReportId: string
   /** The drafting of records, when the server offers it. */
   drafting?: DraftDecisionSource
+  /** Who manages the AI credits, for the dialog of a draft. */
+  credits?: CreditsManager
 }) {
   const [list, setList] = useState<Loadable<ReviewLists | null>>({
     state: 'loading',
@@ -125,6 +129,7 @@ export function ReviewsView({
         drafting={drafting}
         reports={reports}
         baseReportId={baseReportId}
+        credits={credits}
       />
     )
   const behind = list.value.bases?.find(
@@ -476,12 +481,14 @@ function ChangesSection({
   drafting,
   reports,
   baseReportId,
+  credits,
 }: {
   changes: BranchChange[]
   drafting: DraftDecisionSource
   /** Reads the report of a branch, the first step of its draft. */
   reports: ReportSource
   baseReportId: string
+  credits?: CreditsManager
 }) {
   const headingId = useId()
   const [kept, setKept] = useState<
@@ -515,6 +522,7 @@ function ChangesSection({
           source={drafting}
           reportId={change.reportId}
           branch={change.branch}
+          credits={credits}
           prepare={
             reports.prepare === undefined
               ? undefined
@@ -531,7 +539,7 @@ function ChangesSection({
           }
         />
       ),
-    [kept, drafting, reports]
+    [kept, drafting, reports, credits]
   )
   return (
     <section className="findings" aria-labelledby={headingId}>

@@ -6,14 +6,13 @@ import {
   ESTIMATE_API,
   assistAvailability,
   fetchEstimate,
+  fetchEstimateAnswer,
   httpDraftDecisionSource,
   httpPlainSource,
   type AssistEstimate,
-  type DraftDecisionSource,
   type PlainSource,
 } from './assist.ts'
 import { PlainSection } from './decisions/PlainSection.tsx'
-import { DraftDecisionCell } from './review/DraftDecisionCell.tsx'
 
 afterEach(cleanup)
 
@@ -240,31 +239,78 @@ describe('the cost of a call on its button', () => {
       await screen.findByRole('button', { name: 'Read in plain language' })
     ).toBeTruthy()
   })
+})
 
-  it('shows the cost of a draft on the button of its branch', async () => {
+describe('the cost that a person reads before a call', () => {
+  /** A server that answers `GET /api/assist`, then the estimate route. */
+  function server(offer: unknown, status: number, body: unknown) {
     const asked: string[] = []
-    const source: DraftDecisionSource = {
-      available: () => Promise.resolve(true),
-      cached: () => Promise.resolve(null),
-      draft: () => Promise.reject(new Error('not in this test')),
-      estimate: reportId => {
-        asked.push(reportId)
-        return Promise.resolve(estimate({ kind: 'draft', credits: 1 }))
-      },
+    const fetch = (url: string | URL | Request, init?: RequestInit) => {
+      asked.push(`${init?.method ?? 'GET'} ${url as string}`)
+      const [code, value] =
+        init?.method === 'POST' ? [status, body] : [200, offer]
+      return Promise.resolve(
+        new Response(JSON.stringify(value), {
+          status: code,
+          headers: { 'content-type': 'application/json' },
+        })
+      )
     }
-    render(
-      <DraftDecisionCell
-        source={source}
-        reportId="shop--feature"
-        branch="feature"
-      />
+    return { asked, fetch }
+  }
+  const offers = { plain: true, draft: true }
+  const answer = (offer: unknown, status: number, body: unknown) =>
+    fetchEstimateAnswer(
+      'draft',
+      { report: 'shop--feat' },
+      server(offer, status, body).fetch
     )
+
+  it('gives the cost that the server tells', async () => {
+    const told = estimate({ kind: 'draft', sufficient: true })
+    expect(await answer({ ...offers, estimates: true }, 200, told)).toEqual({
+      state: 'known',
+      estimate: told,
+    })
+  })
+
+  it('asks no cost from a server that says it gives none', async () => {
+    const local = server({ ...offers, estimates: false }, 404, {})
     expect(
-      await screen.findByRole('button', {
-        name: 'Suggest a record from the change of feature, 1 credit',
-      })
-    ).toBeTruthy()
-    expect(screen.getByText('7 credits left')).toBeTruthy()
-    expect(asked).toEqual(['shop--feature'])
+      await fetchEstimateAnswer('draft', { report: 'shop--feat' }, local.fetch)
+    ).toEqual({ state: 'none' })
+    expect(local.asked).toEqual(['GET /api/assist'])
+  })
+
+  it('reads the 404 of an older server as no cost', async () => {
+    expect(await answer(offers, 404, {})).toEqual({ state: 'none' })
+  })
+
+  it('says that the cost cannot be read now', async () => {
+    const unavailable = { state: 'unavailable' }
+    const telling = { ...offers, estimates: true }
+    expect(await answer(telling, 503, { error: 'no' })).toEqual(unavailable)
+    // A server that gives costs has no cost for this report.
+    expect(await answer(telling, 404, { error: 'no' })).toEqual(unavailable)
+    expect(await answer(telling, 200, { credits: 'two' })).toEqual(unavailable)
+    // The server refuses the request itself.
+    expect(await answer(telling, 403, { error: 'no' })).toEqual(unavailable)
+    const offline = (url: string | URL | Request, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Promise.reject(new Error('offline'))
+        : server(telling, 200, {}).fetch(url, init)
+    expect(
+      await fetchEstimateAnswer('draft', { report: 'shop--feat' }, offline)
+    ).toEqual(unavailable)
+  })
+
+  it('says why the call cannot be made', async () => {
+    expect(
+      await answer(offers, 403, { error: 'every file stays', excluded: true })
+    ).toEqual({ state: 'excluded', message: 'every file stays' })
+    expect(await answer(offers, 409, { error: 'a draft waits' })).toEqual({
+      state: 'waiting',
+      message: 'a draft waits',
+    })
   })
 })

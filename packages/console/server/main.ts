@@ -404,7 +404,7 @@ export async function runConsole(
           },
         }
         output.err(
-          'compadr-console: "Suggest a record from this change" sends the change of a branch to the assist service, and its button gives the cost'
+          'compadr-console: "Suggest a record from this change" sends the change of a branch to the assist service, after a confirmation'
         )
       }
     }

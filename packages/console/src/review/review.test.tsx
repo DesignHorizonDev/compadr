@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { CodeReference, Decision, DriftReport } from '@compadr/format'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type {
   DraftDecisionOutcome,
   DraftDecisionSource,
@@ -14,6 +14,7 @@ import type {
   ReviewSource,
   ReviewSummary,
 } from '../reviews.ts'
+import { installModalDialog } from '../testing/dialog.ts'
 import { makeDecision, makeReport } from '../testing/report.ts'
 import { HintsContext } from '../hints.tsx'
 import { reviewCommands, shellQuote } from './commands.ts'
@@ -22,6 +23,11 @@ import { ReviewsView } from './ReviewsView.tsx'
 import { LocalCommandsContext } from '../ui/index.ts'
 
 afterEach(cleanup)
+beforeAll(installModalDialog)
+
+/** Confirms the draft in the dialog that the button of a branch opened. */
+const confirmDraft = (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(screen.getByRole('button', { name: 'Suggest the record' }))
 
 const text = (markdown: string): Decision['text'] => ({
   relations: [],
@@ -712,6 +718,7 @@ describe('ReviewsView', () => {
       ).toBeTruthy()
       expect(asked).toEqual([])
       await user.click(buttons[0]!)
+      await confirmDraft(user)
       expect(asked).toEqual(['app--feat-receipts'])
       expect(
         await within(section).findByText(/is proposed in the local draft/)
@@ -753,6 +760,7 @@ describe('ReviewsView', () => {
         name: /Suggest a record/,
       })
       await user.click(button!)
+      await confirmDraft(user)
       const proposed = await within(section).findByText(
         /is proposed in the local draft/
       )
@@ -859,6 +867,7 @@ describe('ReviewsView', () => {
       await user.click(
         await screen.findByRole('button', { name: /Suggest a record/ })
       )
+      await confirmDraft(user)
       expect(screen.getByRole('status').textContent).toBe(
         'Step 1 of 2: loading the report of the branch.'
       )
@@ -905,6 +914,7 @@ describe('ReviewsView', () => {
       await user.click(
         await screen.findByRole('button', { name: /Suggest a record/ })
       )
+      await confirmDraft(user)
       // The request goes out, and its failure gives the reason of the server.
       expect(
         await screen.findByText('No suggested record: The branch is gone')

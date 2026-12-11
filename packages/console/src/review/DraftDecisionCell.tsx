@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   keptOutcome,
   type DraftDecisionOutcome,
@@ -7,12 +7,8 @@ import {
   type KeptOutcome,
 } from '../assist.ts'
 import { decisionLabel, formatDate } from '../drift/signals.ts'
-import {
-  EstimateCost,
-  EstimateRemaining,
-  estimateCostOf,
-  useEstimate,
-} from '../estimate.tsx'
+import { AssistConfirm, type CreditsManager } from '../assist-confirm.tsx'
+import { AssistButton } from '../ui/index.ts'
 
 // The file name of a record without its folder and `.md`: the label reads
 // the date of a record named by its date.
@@ -67,11 +63,13 @@ function initialOf(kept: KeptDraft | undefined): State {
 /**
  * The record that the assist service drafts from the change of a branch. An
  * outcome already kept for the commit of the branch shows at once. Otherwise
- * a person asks for one: each suggested record costs. A person reviews the record in the
- * local draft before publishing it.
+ * a person asks for one, and confirms it in a dialog that gives its cost:
+ * each suggested record costs. The cell asks for no cost before that. A
+ * person reviews the record in the local draft before publishing it.
  *
  * With `kept`, the page read what the server keeps for every branch at once,
- * and the cell asks nothing. Without it, the cell asks for its branch.
+ * and the cell asks nothing. Without it, the cell asks for its branch. The
+ * cell follows what the server keeps until a person asks for a draft.
  */
 export function DraftDecisionCell({
   source,
@@ -79,6 +77,7 @@ export function DraftDecisionCell({
   branch,
   kept,
   prepare,
+  credits,
 }: {
   source: DraftDecisionSource
   reportId: string
@@ -89,23 +88,28 @@ export function DraftDecisionCell({
    * can say which step runs. Without it, the request is one step.
    */
   prepare?: () => Promise<unknown>
+  /** Who manages the AI credits, for the dialog of the call. */
+  credits?: CreditsManager
 }) {
-  const [shown, setShown] = useState<State>(() => initialOf(kept))
-  // A cost only matters while a person can still ask for a draft.
-  const asks = shown.state === 'none' || shown.state === 'error'
-  const estimate = useEstimate(
-    reportId,
-    asks && source.estimate ? () => source.estimate!(reportId) : undefined
+  // What the server keeps: from the list of the page, or read by the cell.
+  const listed = useMemo(
+    () => (kept === undefined ? undefined : initialOf(kept)),
+    [kept]
   )
+  const [read, setRead] = useState<State>({ state: 'loading' })
+  // What the person asked on this row. It wins over what the server keeps.
+  const [own, setOwn] = useState<State>()
+  const [confirming, setConfirming] = useState(false)
+  const shown = own ?? listed ?? read
 
   useEffect(() => {
     if (kept !== undefined) return
     let active = true
     source.cached(reportId).then(
-      value => active && setShown(shownOf(value)),
+      value => active && setRead(shownOf(value)),
       (error: unknown) =>
         active &&
-        setShown({ state: 'error', message: message(error), kept: true })
+        setRead({ state: 'error', message: message(error), kept: true })
     )
     return () => {
       active = false
@@ -113,16 +117,19 @@ export function DraftDecisionCell({
   }, [source, reportId, kept])
 
   const ask = () => {
+    setConfirming(false)
     const draft = () => {
-      setShown({ state: 'asking', step: 'service' })
+      setOwn({ state: 'asking', step: 'service' })
       source.draft(reportId).then(
-        value => setShown({ state: 'ready', value }),
+        value => setOwn({ state: 'ready', value }),
         (error: unknown) =>
-          setShown({ state: 'error', message: message(error), kept: false })
+          // A refusal of the service and a failure both leave the button:
+          // the message of the server tells them apart.
+          setOwn({ state: 'error', message: message(error), kept: false })
       )
     }
     if (prepare === undefined) return draft()
-    setShown({ state: 'asking', step: 'report' })
+    setOwn({ state: 'asking', step: 'report' })
     // A report that fails to load fails the draft too, which says why.
     prepare().then(draft, draft)
   }
@@ -149,34 +156,55 @@ export function DraftDecisionCell({
   return (
     <>
       {shown.state === 'error' && (
-        <p className="hint" role="alert">
+        <p className="hint draft-alert" role="alert">
           {shown.kept
             ? `The outcome kept cannot be read: ${shown.message}`
             : `No suggested record: ${shown.message}`}
         </p>
       )}
       {shown.state === 'asking' && prepare !== undefined && (
-        <p className="hint" role="status">
+        <p className="hint draft-step" role="status">
           {STEP_LABELS[shown.step]}
         </p>
       )}
-      <button
-        type="button"
-        className="close"
-        disabled={shown.state === 'asking'}
-        onClick={ask}
-        aria-label={`Suggest a record from the change of ${branch}${estimateCostOf(estimate) === null ? '' : `, ${estimateCostOf(estimate)}`}`}
-      >
-        {shown.state === 'asking' ? (
-          'Asking the assist service…'
-        ) : (
-          <>
+      {shown.state === 'asking' ? (
+        // The name of the button is its text: both say that a call runs.
+        <AssistButton size="small" busy>
+          Asking the assist service…
+        </AssistButton>
+      ) : (
+        <AssistButton
+          size="small"
+          aria-haspopup="dialog"
+          aria-label={`Suggest a record from the change of ${branch}`}
+          onClick={() => setConfirming(true)}
+        >
+          <span className="draft-ask-long">
             Suggest a record from this change
-            <EstimateCost estimate={estimate} />
-          </>
-        )}
-      </button>
-      <EstimateRemaining estimate={estimate} />
+          </span>
+          <span className="draft-ask-short">Suggest a record</span>
+        </AssistButton>
+      )}
+      <AssistConfirm
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={ask}
+        onBlocked={answer =>
+          setOwn(
+            answer.state === 'excluded'
+              ? { state: 'excluded' }
+              : { state: 'waiting', reason: answer.message }
+          )
+        }
+        title={`Suggest a record from the change of ${branch}`}
+        description="The assist service reads the change of the branch and suggests a decision record. The change leaves the machine. The suggested record goes into a new local draft."
+        action="Suggest the record"
+        step="Reading the change of the branch…"
+        quote={
+          source.quote === undefined ? undefined : () => source.quote!(reportId)
+        }
+        credits={credits}
+      />
     </>
   )
 }

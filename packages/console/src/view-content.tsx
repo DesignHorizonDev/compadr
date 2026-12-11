@@ -7,6 +7,7 @@ import type { AccountState } from './account/account.ts'
 import { AccountView } from './account/AccountView.tsx'
 import { LinksView } from './anchor/LinksView.tsx'
 import type { DraftDecisionSource, PlainSource } from './assist.ts'
+import type { CreditsManager } from './assist-confirm.tsx'
 import { DecisionsView } from './decisions/DecisionsView.tsx'
 import { DocumentsView } from './documents/DocumentsView.tsx'
 import { DraftView } from './drafts/DraftView.tsx'
@@ -54,6 +55,17 @@ function driftScope(
 ): DriftScope | undefined {
   const feature = openedFeature(report, place)
   return feature && { label: feature.label, decisions: feature.decisions }
+}
+
+/**
+ * Who manages the AI credits: on a portal, the administrator who reads the
+ * page, or an administrator. Nobody on a console without a portal.
+ */
+function creditsManager(c: ViewContext): CreditsManager | undefined {
+  if (!c.portal || !c.me) return undefined
+  return c.me.role === 'admin'
+    ? { manage: () => c.select('usage') }
+    : 'administrator'
 }
 
 /** What the views read from the console, and how they move to another view. */
@@ -305,6 +317,7 @@ export const VIEW_CONTENT: { [Id in ViewId]?: ViewContent<ViewNeed> } = {
       reports={c.source}
       baseReportId={reportId}
       drafting={c.drafting}
+      credits={creditsManager(c)}
     />
   )),
   'local-and-hosted': content('none', () => <LocalAndHostedView />),
