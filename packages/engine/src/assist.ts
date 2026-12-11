@@ -7,6 +7,7 @@ import {
   compactDecisionsForFile,
   excludedFromAssist,
   isInForce,
+  isRetired,
   normalizeRepositoryPath,
   quoteAppearsIn,
   type AcceptRequest,
@@ -17,6 +18,7 @@ import {
   type AssistSuggestion,
   type CheckRequest,
   type ConsolidateRequest,
+  type DecisionStatus,
   type DraftRequest,
   type DriftReport,
   type PlainRequest,
@@ -696,13 +698,20 @@ export function verifySuggestion(
     return { ok: false, problems }
   }
   const decisions = new Map(report.decisions.map(d => [d.number, d]))
-  const inForce = (item: string, number: number): boolean => {
+  // A finding names a decision in force. A drafted record may also amend or
+  // replace a proposed decision, such as a record that its draft holds
+  // already: only a superseded or deprecated decision is refused there.
+  const allowed = (
+    item: string,
+    number: number,
+    refused: (status: DecisionStatus) => boolean
+  ): boolean => {
     const decision = decisions.get(number)
     if (decision === undefined) {
       error('unknown-decision', item, `Decision ${number} does not exist.`)
       return false
     }
-    if (!isInForce(decision.status)) {
+    if (refused(decision.status)) {
       error(
         'decision-not-in-force',
         item,
@@ -718,7 +727,7 @@ export function verifySuggestion(
     const files = diffFiles(request.diff)
     suggestion.findings.forEach((finding, index) => {
       const item = `findings[${index}]`
-      if (!inForce(item, finding.decision)) return
+      if (!allowed(item, finding.decision, s => !isInForce(s))) return
       const decision = sent.get(finding.decision)
       // A decision without text in the report was sent with an empty text.
       if (decision === undefined || decision.text === '') {
@@ -784,11 +793,7 @@ export function verifySuggestion(
       // A proposed record changes no rule until a person accepts it. A
       // superseded or deprecated record did replace the rule in its time.
       const by = decisions.get(point.replacedBy)
-      if (
-        by !== undefined &&
-        by.status !== 'accepted' &&
-        isInForce(by.status)
-      ) {
+      if (by !== undefined && !isInForce(by.status) && !isRetired(by.status)) {
         notice(
           'record-not-accepted',
           item,
@@ -802,9 +807,11 @@ export function verifySuggestion(
   }
 
   if (request.kind === 'draft' && suggestion.kind === 'draft') {
-    suggestion.amends.forEach((n, index) => inForce(`amends[${index}]`, n))
+    suggestion.amends.forEach((n, index) =>
+      allowed(`amends[${index}]`, n, isRetired)
+    )
     suggestion.supersedes.forEach((n, index) =>
-      inForce(`supersedes[${index}]`, n)
+      allowed(`supersedes[${index}]`, n, isRetired)
     )
     const files = diffFiles(request.diff)
     suggestion.codeRefs.forEach((ref, index) => {
@@ -820,7 +827,8 @@ export function verifySuggestion(
         )
       }
     })
-    // A record that repeats a decision in force is better as an amendment.
+    // A record that repeats a decision in force, or a proposed one, is
+    // better as an amendment.
     if (suggestion.notNeeded === null) {
       for (const close of closeDecisions(report, proposalOfDraft(suggestion))) {
         notice(

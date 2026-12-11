@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { isInForce, normalizeStatus } from './status.ts'
+import {
+  DECISION_STATUSES,
+  isInForce,
+  isRetired,
+  normalizeStatus,
+} from './status.ts'
 
 describe('normalizeStatus', () => {
   it.each([
@@ -68,10 +73,16 @@ describe('normalizeStatus', () => {
 })
 
 describe('isInForce', () => {
-  it('excludes superseded and deprecated decisions', () => {
-    expect(isInForce('accepted')).toBe(true)
-    expect(isInForce('proposed')).toBe(true)
-    expect(isInForce('superseded')).toBe(false)
-    expect(isInForce('deprecated')).toBe(false)
+  it('holds the accepted decisions only', () => {
+    expect(DECISION_STATUSES.filter(isInForce)).toEqual(['accepted'])
+  })
+})
+
+describe('isRetired', () => {
+  it('holds the superseded and deprecated decisions only', () => {
+    expect(DECISION_STATUSES.filter(isRetired)).toEqual([
+      'deprecated',
+      'superseded',
+    ])
   })
 })

@@ -340,6 +340,27 @@ describe('assist requests', () => {
       ])
     })
 
+    it.each(['proposed', 'rejected', 'unknown'] as const)(
+      'rejects a finding on a %s decision, which is not in force',
+      status => {
+        const edited = structuredClone(report)
+        edited.decisions.find(d => d.number === 1)!.status = status
+        const { problems } = verifySuggestion(
+          request,
+          check([finding(1, 'The pool keeps at most ten connections')]),
+          edited
+        )
+        expect(problems).toEqual([
+          {
+            level: 'error',
+            code: 'decision-not-in-force',
+            item: 'findings[0]',
+            message: `Decision 1 is ${status}.`,
+          },
+        ])
+      }
+    )
+
     it('flags a quote of a decision that the report gives without text', () => {
       const bare = structuredClone(report)
       bare.decisions.find(d => d.number === 1)!.text = undefined
@@ -486,6 +507,20 @@ describe('assist requests', () => {
       ).toEqual([
         ['error', 'decision-not-in-force', 'amends[1]'],
         ['notice', 'code-ref-outside-change', 'codeRefs[1]'],
+      ])
+      // A drafted record may amend a proposed decision, such as a record
+      // that its draft holds already: the decision is not in force yet, and
+      // it is not retired either.
+      const edited = structuredClone(report)
+      edited.decisions.find(d => d.number === 1)!.status = 'proposed'
+      expect(
+        verifySuggestion(draft, suggestion, edited).problems.map(p => [
+          p.code,
+          p.item,
+        ])
+      ).toEqual([
+        ['decision-not-in-force', 'amends[1]'],
+        ['code-ref-outside-change', 'codeRefs[1]'],
       ])
     })
   })
@@ -727,6 +762,30 @@ describe('check requests and the decisions that the diff cites', () => {
     })
     expect(request.decisions[0]!.text).toContain('The cap lives')
   })
+
+  it.each(['proposed', 'rejected', 'unknown'] as const)(
+    'leaves out a %s decision that the diff cites: it binds nothing',
+    status => {
+      const edited = structuredClone(report)
+      edited.decisions.find(d => d.number === 4)!.status = status
+      const diff = hunk([
+        ' const p9 = 8',
+        '-const p10 = 9',
+        '+const p10 = 10 // keeps the cap (ADR 0004)',
+        ' const p11 = 10',
+      ])
+      expect(
+        buildCheckRequest(report, diff, { maxDecisions: 2 }).decisions.map(
+          d => d.number
+        )
+      ).toEqual([4, 1])
+      expect(
+        buildCheckRequest(edited, diff, { maxDecisions: 2 }).decisions.map(
+          d => d.number
+        )
+      ).toEqual([1, 2])
+    }
+  )
 
   it('reads the context lines of a hunk, but not the removed ones', () => {
     const diff = hunk([

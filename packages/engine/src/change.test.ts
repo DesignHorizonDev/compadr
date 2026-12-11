@@ -258,6 +258,38 @@ describe('checkChange', () => {
     ])
   })
 
+  it('keeps the signals of a proposed record, and gives none when code cites it', () => {
+    const proposed = structuredClone(report)
+    proposed.decisions.find(d => d.number === 1)!.status = 'proposed'
+    const { signals, inForce } = checkChange(
+      proposed,
+      parseUnifiedDiff(
+        [
+          'diff --git a/src/db/settings.ts b/src/db/settings.ts',
+          'deleted file mode 100644',
+          '--- a/src/db/settings.ts',
+          '+++ /dev/null',
+          '@@ -1 +0,0 @@',
+          '-export const size = 1',
+          'diff --git a/src/db/pool.ts b/src/db/pool.ts',
+          '--- a/src/db/pool.ts',
+          '+++ b/src/db/pool.ts',
+          '@@ -3 +3 @@',
+          '-  return 1',
+          '+  return 2 // ADR-0001, and not ADR-0002',
+        ].join('\n')
+      )
+    )
+    // The proposed record is not in force, and the change still breaks the
+    // path that it cites. Only the superseded decision is refused in code.
+    expect(inForce).toEqual([])
+    expect(signals.map(s => [s.type, s.decision])).toEqual([
+      ['cited-path-removed', 1],
+      ['superseded-decision-cited', 2],
+      ['cited-lines-changed', 1],
+    ])
+  })
+
   it('flags a cited path that the change renames, with its new path', () => {
     const { signals, files } = check([
       'diff --git a/src/db/settings.ts b/src/config/settings.ts',

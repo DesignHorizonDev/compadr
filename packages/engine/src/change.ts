@@ -3,7 +3,7 @@
 // report. The change is a unified diff against the commit of the report.
 import {
   decisionsForFile,
-  isInForce,
+  isRetired,
   normalizeRepositoryPath,
   parseAdrFileName,
   type DecisionStatus,
@@ -362,7 +362,9 @@ export function checkChange(report: DriftReport, files: ChangedFile[]) {
   for (const reference of report.references) {
     if (reference.kind !== 'path') continue
     const decision = byNumber.get(reference.decision)
-    if (decision === undefined || !isInForce(decision.status)) continue
+    // A proposed record keeps its signals: the drift report gives a broken
+    // signal for a missing path whatever the status of the record.
+    if (decision === undefined || isRetired(decision.status)) continue
     for (const path of reference.resolvedPaths) {
       const removed = gone.get(path)
       if (removed) {
@@ -427,7 +429,7 @@ export function checkChange(report: DriftReport, files: ChangedFile[]) {
             line,
             supersededBy: [],
           })
-        } else if (decision !== undefined && !isInForce(decision.status)) {
+        } else if (decision !== undefined && isRetired(decision.status)) {
           signals.push({
             type: 'superseded-decision-cited',
             level: 'broken',

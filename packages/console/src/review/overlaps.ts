@@ -3,7 +3,7 @@
 // declares, a file that both records cite, a term between backticks that
 // both decisions use, and the feature they share.
 import {
-  isInForce,
+  isRetired,
   type Decision,
   type DriftReport,
   type Feature,
@@ -37,9 +37,12 @@ export interface ReviewPage {
 const COMMON_TERM = 6
 const BACKTICKS = /`([^`\n]+)`/g
 
-/** Whether a decision still counts: in force, or proposed. */
+/**
+ * Whether a decision still counts: in force, proposed or without a known
+ * status.
+ */
 function counts(decision: Decision): boolean {
-  return isInForce(decision.status) && decision.status !== 'rejected'
+  return !isRetired(decision.status) && decision.status !== 'rejected'
 }
 
 function termsOf(decision: Decision): Set<string> {

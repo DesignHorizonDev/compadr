@@ -3,7 +3,12 @@
 // their instructions. Each depends on the report only, so `compadr check` can
 // tell whether a committed copy is still up to date.
 import { posix } from 'node:path'
-import { isInForce, type Decision, type DriftReport } from '@compadr/format'
+import {
+  isInForce,
+  isRetired,
+  type Decision,
+  type DriftReport,
+} from '@compadr/format'
 import { decisionLabels } from './decisions-folder.ts'
 
 export type RecordLanguage = 'en' | 'fr'
@@ -156,9 +161,12 @@ const WORDS = {
   },
 } as const
 
-/** A decision that the index lists: in force, and not rejected. */
+/**
+ * A decision that the index lists: in force, proposed or without a known
+ * status. The index marks the proposed ones.
+ */
 function listed(decision: Decision): boolean {
-  return isInForce(decision.status) && decision.status !== 'rejected'
+  return !isRetired(decision.status) && decision.status !== 'rejected'
 }
 
 /** The groups of the index: each declared feature, then the others. */
@@ -230,7 +238,7 @@ export function renderMemoryCard(report: DriftReport): string {
   const tag = tags(report)
   const words = WORDS[recordLanguage(report)]
   const adrDir = report.repository.adrDir
-  const inForce = report.decisions.filter(d => d.status === 'accepted')
+  const inForce = report.decisions.filter(d => isInForce(d.status))
   const lines = [
     MAP_MARKER,
     '',

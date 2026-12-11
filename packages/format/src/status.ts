@@ -66,7 +66,19 @@ export function normalizeStatus(
   return best?.status ?? 'unknown'
 }
 
-/** A superseded or deprecated decision is no longer in force. */
+/**
+ * A decision is in force when its record has the status accepted. A proposed
+ * decision binds nothing until a person accepts it, and neither does a
+ * decision whose status is rejected or unknown.
+ */
 export function isInForce(status: DecisionStatus): boolean {
-  return status !== 'superseded' && status !== 'deprecated'
+  return status === 'accepted'
+}
+
+/**
+ * A superseded or deprecated decision was in force once and no longer is.
+ * A proposed decision is not retired: it is not in force yet.
+ */
+export function isRetired(status: DecisionStatus): boolean {
+  return status === 'superseded' || status === 'deprecated'
 }
