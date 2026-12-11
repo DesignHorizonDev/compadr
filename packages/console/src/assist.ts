@@ -7,8 +7,8 @@
 //   decision n of report `:id`, as the record is now, or 404, or 403 when
 //   `assist.exclude` of compadr.yml keeps the record in the repository;
 // - `POST /api/assist/:id/plain/:n` gives that version, and asks the service
-//   for a new one when none is kept. The button gives the cost of a new
-//   version;
+//   for a new one when none is kept. A dialog gives the cost of a new
+//   version before the call;
 // - `GET /api/assist/:id/draft` gives the outcome already kept for the change
 //   of branch report `:id` at its commit, or 404, or 403 when
 //   `assist.exclude` keeps every file of the change in the repository, or
@@ -39,7 +39,6 @@ import {
   type PlainSuggestion,
 } from '@compadr/format'
 import { csrfHeaders } from './csrf.ts'
-import { count } from './format.ts'
 
 export const ASSIST_API = '/api/assist'
 export const KEPT_DRAFTS_API = `${ASSIST_API}/drafts`
@@ -253,13 +252,10 @@ export interface PlainSource {
   /** The version kept, or a new one. */
   read(reportId: string, decision: number): Promise<PlainSuggestion>
   /**
-   * What a new version would cost, or null when the server cannot tell. A
-   * source without it shows no cost.
+   * What the server says about the cost of a new version, read when a
+   * person is about to confirm it. A source without it gives no cost.
    */
-  estimate?: (
-    reportId: string,
-    decision: number
-  ) => Promise<AssistEstimate | null>
+  quote?: (reportId: string, decision: number) => Promise<EstimateAnswer>
 }
 
 function isEstimate(value: unknown): value is AssistEstimate {
@@ -277,30 +273,6 @@ function isEstimate(value: unknown): value is AssistEstimate {
     (estimate.sufficient === undefined ||
       typeof estimate.sufficient === 'boolean')
   )
-}
-
-/**
- * What a call of `kind` would cost, as the server tells it. Null when the
- * server cannot tell, or when its answer is not an estimate: the page then
- * shows no cost, and keeps its button.
- */
-export async function fetchEstimate(
-  kind: EstimatedKind,
-  body: { report: string; decision?: number },
-  fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
-): Promise<AssistEstimate | null> {
-  const response = await fetch(`${ESTIMATE_API}/${kind}`, {
-    method: 'POST',
-    headers: {
-      accept: 'application/json',
-      'content-type': 'application/json',
-      ...csrfHeaders(),
-    },
-    body: JSON.stringify(body),
-  }).catch(() => null)
-  if (response?.ok !== true) return null
-  const value: unknown = await response.json().catch(() => null)
-  return isEstimate(value) ? value : null
 }
 
 /**
@@ -350,18 +322,6 @@ export async function fetchEstimateAnswer(
   return isEstimate(value)
     ? { state: 'known', estimate: value }
     : { state: 'unavailable' }
-}
-
-/** The cost that a button shows, from the values of the server only. */
-export function estimateCost(estimate: AssistEstimate): string {
-  return estimate.replay ? 'already kept' : count(estimate.credits, 'credit')
-}
-
-/** The credits left, as the server tells them, or nothing without a cap. */
-export function estimateRemaining(estimate: AssistEstimate): string | null {
-  return estimate.remaining === null
-    ? null
-    : `${count(estimate.remaining, 'credit')} left`
 }
 
 function plainOf(value: unknown, url: string): PlainSuggestion {
@@ -498,8 +458,8 @@ export function httpPlainSource(
       if (!response.ok) throw await failure(response, url)
       return plainOf(await response.json(), url)
     },
-    estimate: (id, decision) =>
-      fetchEstimate('plain', { report: id, decision }, fetch),
+    quote: (id, decision) =>
+      fetchEstimateAnswer('plain', { report: id, decision }, fetch),
   }
 }
 
@@ -515,7 +475,7 @@ export function plainCalling(
     available: () => source.available(),
     cached: (id, decision) => source.cached(id, decision),
     read: (id, decision) => source.read(id, decision).finally(after),
-    ...(source.estimate === undefined ? {} : { estimate: source.estimate }),
+    ...(source.quote === undefined ? {} : { quote: source.quote }),
   }
 }
 

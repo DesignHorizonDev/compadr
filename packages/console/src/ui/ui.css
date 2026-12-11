@@ -90,12 +90,6 @@
   font-size: 12.5px;
 }
 
-.ui-button-cost {
-  font-size: 12px;
-  font-weight: 400;
-  opacity: 0.75;
-}
-
 /* Pill and status of a decision */
 .ui-pill,
 .ui-status {

@@ -199,3 +199,13 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* The section "In plain language": what it says above the button of a new
+   version, and why the last request gave none. */
+.plain-section .hint {
+  margin-bottom: 10px;
+}
+
+.plain-section .plain-alert {
+  color: var(--compadr-state-broken-text);
+}

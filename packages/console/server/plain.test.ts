@@ -186,7 +186,10 @@ describe('the plain language of the console server', () => {
         // `compadr-console` has no estimator.
         body: { plain: true, draft: true, estimates: false },
       })
-      expect(console.err.join('\n')).toContain('and its button gives the cost')
+      expect(console.err.join('\n')).toContain(
+        '"Read in plain language" asks the assist service at'
+      )
+      expect(console.err.join('\n')).toContain(', after a confirmation')
       const route = `/api/assist/${id}/plain/1`
       expect((await console.ask(route)).status).toBe(404)
       expect((await console.post(route, 'https://elsewhere.test')).status).toBe(

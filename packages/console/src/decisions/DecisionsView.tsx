@@ -6,6 +6,7 @@ import { useDraft } from '../drafts/draft-context.tsx'
 import { formatDate } from '../drift/signals.ts'
 import { count, shortCommit } from '../format.ts'
 import { SEARCH_LENGTH, type ReportSource } from '../reports.ts'
+import type { CreditsManager } from '../assist-confirm.tsx'
 import type { PlainSource } from '../assist.ts'
 import {
   Button,
@@ -52,7 +53,14 @@ export function DecisionsView({
   /** Where the recommendations on proposed decisions come from, if anywhere. */
   recommendationOf?: { source: ReportSource; id: string }
   /** Where the versions in plain language come from, when the server can ask. */
-  plainOf?: { source: PlainSource; id: string }
+  plainOf?: {
+    source: PlainSource
+    id: string
+    /** Who manages the AI credits, for the dialog of a new version. */
+    credits?: CreditsManager
+    /** Whether the server says it is the console on a workstation. */
+    local?: boolean
+  }
   /** Where the whole file of a decision comes from, when the server serves it. */
   fileOf?: { source: ReportSource; id: string }
   /** Where the report of the tip of the draft comes from. */

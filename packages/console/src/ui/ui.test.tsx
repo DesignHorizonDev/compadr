@@ -14,14 +14,14 @@ import {
 } from './index.ts'
 
 describe('Button', () => {
-  it('is a button that does not submit a form, with its cost after the label', () => {
+  it('is a button that does not submit a form', () => {
     const onClick = vi.fn()
     render(
-      <Button variant="primary" cost="≤ 3 credits" onClick={onClick}>
+      <Button variant="primary" onClick={onClick}>
         Ask
       </Button>
     )
-    const button = screen.getByRole('button', { name: 'Ask ≤ 3 credits' })
+    const button = screen.getByRole('button', { name: 'Ask' })
     expect(button.getAttribute('type')).toBe('button')
     expect(button.className).toBe('ui-button ui-button-primary')
     fireEvent.click(button)

@@ -10,7 +10,8 @@ import type { PlainSource } from '../assist.ts'
 import type { AcceptDecisionRequest, DraftState } from '../drafts.ts'
 import { DraftContext } from '../drafts/draft-context.tsx'
 import type { ReportSource } from '../reports.ts'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { installModalDialog } from '../testing/dialog.ts'
 import {
   makeCitedReport,
   makeDecision,
@@ -21,6 +22,7 @@ import { decisionHistory, decisionPage, referenceSignals } from './decisions.ts'
 import { DecisionsView } from './DecisionsView.tsx'
 
 afterEach(cleanup)
+beforeAll(installModalDialog)
 
 const SEARCH = 'Search in numbers, titles, features and the text of the records'
 
@@ -438,11 +440,20 @@ describe('DecisionsView', () => {
     await user.click(
       section.getByRole('button', { name: 'Read in plain language' })
     )
+    // Nothing is sent before the confirmation in the dialog.
+    expect(asked).toEqual([])
+    const dialog = within(screen.getByRole('dialog'))
     expect(
-      section.getByRole<HTMLButtonElement>('button', {
-        name: 'Asking the assist service…',
-      }).disabled
-    ).toBe(true)
+      dialog.getByRole('heading', { name: 'Read ADR-0037 in plain language' })
+    ).toBeTruthy()
+    await user.click(
+      dialog.getByRole('button', { name: 'Read in plain language' })
+    )
+    expect(
+      section
+        .getByRole('button', { name: 'Asking the assist service…' })
+        .getAttribute('aria-busy')
+    ).toBe('true')
     expect(asked).toEqual([['shop', 37]])
     answer(version)
     expect(await section.findByText('Invoices go out once.')).toBeTruthy()
@@ -484,6 +495,11 @@ describe('DecisionsView', () => {
     )
     await user.click(
       await screen.findByRole('button', { name: 'Read in plain language' })
+    )
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Read in plain language',
+      })
     )
     expect((await screen.findByRole('alert')).textContent).toBe(
       'No version: the service answered 503'
