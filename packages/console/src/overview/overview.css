@@ -284,6 +284,29 @@
   padding-left: 48px;
 }
 
+/* In a narrow frame the rows are blocks: the row of a group and the row of
+   a signal keep their indent, and the group keeps its background. */
+@container (max-width: 560px) {
+  .drift-by-decision.signals-stack .drift-signal-group {
+    padding-left: 32px;
+    background: var(--compadr-surface-subtle);
+  }
+
+  .drift-by-decision.signals-stack .drift-signal {
+    padding-left: 48px;
+  }
+
+  .drift-by-decision.signals-stack .drift-signal-group td,
+  .drift-by-decision.signals-stack .drift-signal td:first-child {
+    padding-left: 0;
+    background: none;
+  }
+
+  .drift-by-decision.signals-stack .drift-decision-toggle {
+    text-align: left;
+  }
+}
+
 .cited-without-record h3 {
   margin: 0;
   padding: 12px 16px 0;

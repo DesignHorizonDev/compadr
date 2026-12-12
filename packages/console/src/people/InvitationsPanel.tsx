@@ -164,38 +164,49 @@ export function InvitationsPanel({
         <p className="muted">Your organization has sent no invitation yet.</p>
       ) : (
         <div className="table-wrap">
-          <table className="signals">
-            <thead>
-              <tr>
-                <th scope="col">Account</th>
-                <th scope="col">State</th>
-                <th scope="col">Invited</th>
-                <th scope="col">Expires</th>
+          <table className="signals signals-stack" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  Account
+                </th>
+                <th scope="col" role="columnheader">
+                  State
+                </th>
+                <th scope="col" role="columnheader">
+                  Invited
+                </th>
+                <th scope="col" role="columnheader">
+                  Expires
+                </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {value.invitations.map(invitation => (
-                <tr key={`${invitation.account}-${invitation.invitedAt}`}>
-                  <td>
+                <tr
+                  role="row"
+                  key={`${invitation.account}-${invitation.invitedAt}`}
+                >
+                  <td role="cell">
                     <code>{invitation.account}</code>
                     {invitation.email !== null && (
                       <p className="muted">{invitation.email}</p>
                     )}
                   </td>
-                  <td>
+                  <td role="cell" data-label="State">
                     {STATUSES[invitation.status]}
                     {invitation.status === 'used' &&
                       invitation.usedAt !== null && (
                         <p className="muted">{formatDate(invitation.usedAt)}</p>
                       )}
                   </td>
-                  <td className="muted">
+                  <td role="cell" className="muted" data-label="Invited">
                     {formatDate(invitation.invitedAt)}
                     {invitation.invitedBy !== null && (
                       <p className="muted">by {invitation.invitedBy}</p>
                     )}
                   </td>
-                  <td className="muted">
+                  <td role="cell" className="muted" data-label="Expires">
                     {invitation.status === 'open'
                       ? formatDate(invitation.expiresAt)
                       : '–'}
