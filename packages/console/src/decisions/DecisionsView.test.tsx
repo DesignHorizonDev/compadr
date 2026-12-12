@@ -319,9 +319,24 @@ describe('DecisionsView', () => {
         },
       },
     ])
+    // Without a server that says it is a local console, the text names no
+    // machine, and the name of the draft reads as a name.
+    const notice = section.getByText(
+      (_, node) =>
+        node?.tagName === 'P' &&
+        (node.textContent ?? '').startsWith('Accepting adds a commit to the')
+    )
+    expect(notice.textContent).toContain(
+      'Accepting adds a commit to the draft console: the status'
+    )
+    expect(notice.querySelector('code')?.textContent).toBe('console')
     expect(
       await section.findByText(
-        /Added to the draft console, which now holds 1 commit/
+        (_, node) =>
+          node?.tagName === 'P' &&
+          /Added to the draft console, which now holds 1 commit/.test(
+            node.textContent ?? ''
+          )
       )
     ).toBeTruthy()
   })
@@ -435,7 +450,9 @@ describe('DecisionsView', () => {
       await screen.findByRole('region', { name: 'In plain language' })
     )
     expect(
-      section.getByText(/The text of the record leaves the machine\./)
+      section.getByText(
+        /The text of the record is sent to the assist service\./
+      )
     ).toBeTruthy()
     await user.click(
       section.getByRole('button', { name: 'Read in plain language' })

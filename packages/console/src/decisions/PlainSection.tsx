@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import type { PlainSuggestion } from '@compadr/format'
 import { AssistConfirm, type CreditsManager } from '../assist-confirm.tsx'
+import { sentToAssist } from '../local-console.ts'
 import type { PlainSource } from '../assist.ts'
 import { formatDate } from '../drift/signals.ts'
 import { AssistButton } from '../ui/index.ts'
@@ -121,9 +122,9 @@ export function PlainSection({
       ) : (
         <>
           <p className="hint">
-            The assist service can write this record in plain language. The text
-            of the record leaves the machine. The console keeps the version
-            until the record changes.
+            The assist service can write this record in plain language.{' '}
+            {sentToAssist('The text of the record', local === true)} The console
+            keeps the version until the record changes.
           </p>
           {shown.state === 'error' && (
             <p className="hint plain-alert" role="alert">
@@ -154,7 +155,7 @@ export function PlainSection({
               setShown({ state: 'blocked', reason: answer.message })
             }
             title={`Read ${label ?? 'this record'} in plain language`}
-            description="The assist service writes this record in plain language. The text of the record leaves the machine. The record stays the reference."
+            description={`The assist service writes this record in plain language. ${sentToAssist('The text of the record', local === true)} The record stays the reference.`}
             action="Read in plain language"
             subject="record"
             quote={

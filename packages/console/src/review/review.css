@@ -84,3 +84,8 @@
 .draft-alert {
   color: var(--compadr-state-broken-text);
 }
+
+/* The title of a pull request follows its number and wraps in its cell. */
+.pull-request-title {
+  color: var(--compadr-text-secondary);
+}

@@ -146,7 +146,7 @@ export function AddToDraftButton({
       </button>
       {status.state === 'added' && (
         <p className="hint" role="status">
-          Added to the draft {status.draft.name}, which now holds{' '}
+          Added to the draft <code>{status.draft.name}</code>, which now holds{' '}
           {count(status.draft.commits.length, 'commit')}.
         </p>
       )}

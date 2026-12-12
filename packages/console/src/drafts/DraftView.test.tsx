@@ -261,7 +261,9 @@ describe('the drafts of a repository', () => {
         (_, element) =>
           element?.tagName === 'P' &&
           element.textContent ===
-            'The corrections of the pages go to the draft release.'
+            'The corrections of the pages go to the draft release.' &&
+          // The name of the draft reads as a name, not as a word of the text.
+          element.querySelector('code')?.textContent === 'release'
       )
     ).toBeTruthy()
     expect(asked).toContain('release')

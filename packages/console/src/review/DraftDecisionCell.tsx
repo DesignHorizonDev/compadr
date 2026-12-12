@@ -8,6 +8,7 @@ import {
 } from '../assist.ts'
 import { decisionLabel, formatDate } from '../drift/signals.ts'
 import { AssistConfirm, type CreditsManager } from '../assist-confirm.tsx'
+import { draftNoun, sentToAssist } from '../local-console.ts'
 import { AssistButton } from '../ui/index.ts'
 
 // The file name of a record without its folder and `.md`: the label reads
@@ -72,7 +73,7 @@ function initialOf(kept: KeptDraft | undefined): State {
  * outcome already kept for the commit of the branch shows at once. Otherwise
  * a person asks for one, and confirms it in a dialog that gives its cost:
  * each suggested record costs. The cell asks for no cost before that. A
- * person reviews the record in the local draft before publishing it.
+ * person reviews the record in the draft before publishing it.
  *
  * With `kept`, the page read what the server keeps for every branch at once,
  * and the cell asks nothing. Without it, the cell asks for its branch. The
@@ -162,7 +163,9 @@ export function DraftDecisionCell({
       </p>
     )
   }
-  if (shown.state === 'ready') return <Outcome value={shown.value} />
+  if (shown.state === 'ready') {
+    return <Outcome value={shown.value} local={local === true} />
+  }
   return (
     <>
       {shown.state === 'error' && (
@@ -206,7 +209,7 @@ export function DraftDecisionCell({
           setOwn({ state: 'blocked', reason: answer.message })
         }
         title={`Suggest a record from the change of ${branch}`}
-        description="The assist service reads the change of the branch and suggests a decision record. The change leaves the machine. The suggested record goes into a new local draft."
+        description={`The assist service reads the change of the branch and suggests a decision record. ${sentToAssist('The change', local === true)} The suggested record goes into a new ${draftNoun(local === true)}.`}
         action="Suggest the record"
         step="Reading the change of the branch…"
         quote={
@@ -219,7 +222,13 @@ export function DraftDecisionCell({
   )
 }
 
-function Outcome({ value }: { value: DraftDecisionOutcome }) {
+function Outcome({
+  value,
+  local,
+}: {
+  value: DraftDecisionOutcome
+  local: boolean
+}) {
   const { result } = value
   const written = `${value.model} (${value.promptVersion}) answered on ${formatDate(value.createdAt)}.`
   if (result.kind === 'not-needed') {
@@ -248,7 +257,7 @@ function Outcome({ value }: { value: DraftDecisionOutcome }) {
             name: recordName(result.path),
           })}
         </code>{' '}
-        {result.title} is proposed in the local draft{' '}
+        {result.title} is proposed in the {draftNoun(local)}{' '}
         <code>{result.draft}</code>. Review it on the Draft changes page, then
         publish it: its pull request goes into the branch.
       </p>

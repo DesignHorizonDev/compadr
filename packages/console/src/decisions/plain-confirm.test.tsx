@@ -95,6 +95,25 @@ describe('the section in plain language before a click', () => {
   })
 })
 
+describe('where the text of a record goes', () => {
+  it('names the machine in a local console only', async () => {
+    const { source } = counting()
+    const { unmount } = render(section(source, { local: true }))
+    await opener()
+    expect(
+      screen.getByText(/The text of the record leaves the machine\./)
+    ).toBeTruthy()
+    unmount()
+
+    render(section(source))
+    await opener()
+    expect(screen.queryByText(/leaves the machine/)).toBeNull()
+    expect(
+      screen.getByText(/The text of the record is sent to the assist service\./)
+    ).toBeTruthy()
+  })
+})
+
 describe('the dialog of a version in plain language', () => {
   it('names the decision, reads the cost once, and sends nothing', async () => {
     let answer: (value: EstimateAnswer) => void = () => {}
@@ -111,7 +130,7 @@ describe('the dialog of a version in plain language', () => {
     expect(document.activeElement).toBe(title)
     expect(
       dialog.getByText(
-        'The assist service writes this record in plain language. The text of the record leaves the machine. The record stays the reference.'
+        'The assist service writes this record in plain language. The text of the record is sent to the assist service. The record stays the reference.'
       )
     ).toBeTruthy()
     // While the cost is read, the confirmation takes no click, and no step
