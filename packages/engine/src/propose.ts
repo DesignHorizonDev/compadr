@@ -181,10 +181,11 @@ export function draftDecision(
       ? relations.record(n)
       : `[${target}](${target}.md)`
   }
-  for (const n of amends) header.push(`${bullet}${relations.amends(record(n))}`)
-  for (const n of supersedes) {
-    header.push(`${bullet}${relations.supersedes(record(n))}`)
-  }
+  const lines = [
+    ...amends.map(n => [n, relations.amends(record(n))] as const),
+    ...supersedes.map(n => [n, relations.supersedes(record(n))] as const),
+  ]
+  for (const [, line] of lines) header.push(`${bullet}${line}`)
 
   const placeholder = french ? '_À compléter._' : '_To be written._'
   // The form that agents read best: one rule per subsection, each with the
@@ -208,9 +209,17 @@ export function draftDecision(
     content = `---\nstatus: proposed\ndate: ${today}\n---\n\n${content}`
   }
 
-  for (const n of [...amends, ...supersedes]) {
-    if (!report.decisions.some(d => d.number === n)) {
+  // The record keeps every relation that the proposal asks for. A relation
+  // to a decision that is out of force is kept too, with a note: the person
+  // who publishes the draft decides.
+  for (const [n, line] of lines) {
+    const target = report.decisions.find(d => d.number === n)
+    if (target === undefined) {
       notes.push(`ADR ${pad(n)} is not in the repository.`)
+    } else if (isOutOfForce(target.status)) {
+      notes.push(
+        `ADR ${pad(n)} is ${target.status}: check the line "${line}" before the draft is published.`
+      )
     }
   }
   // The feature of the main decision, or the one feature that the

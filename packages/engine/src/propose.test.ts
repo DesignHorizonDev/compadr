@@ -80,6 +80,57 @@ describe('draftDecision with amendments and replacements', () => {
     expect(draft.content).not.toContain('feature:')
   })
 
+  it.each(['rejected', 'superseded', 'deprecated'] as const)(
+    'keeps a relation to a %s decision, with a note that gives its status',
+    status => {
+      const report = {
+        ...REPORT,
+        decisions: [
+          ...REPORT.decisions.filter(d => d.number !== 9),
+          decision(9, 'Ancien partage', status, null),
+          decision(11, 'Jetons courts', status, null),
+        ],
+      } as unknown as DriftReport
+      const draft = draftDecision(
+        report,
+        { title: 'Durée des jetons', amends: [8, 11], supersedes: [9] },
+        null,
+        '2026-11-18'
+      )
+      expect(draft.content).toContain(
+        'Amends ADR 0008.\nAmends ADR 0011.\nSupersedes ADR 0009.'
+      )
+      expect(draft.notes.filter(note => /is (rej|sup|dep)/.test(note))).toEqual(
+        [
+          `ADR 0011 is ${status}: check the line "Amends ADR 0011." before the draft is published.`,
+          `ADR 0009 is ${status}: check the line "Supersedes ADR 0009." before the draft is published.`,
+        ]
+      )
+    }
+  )
+
+  it('gives the note for the parent, and none for a proposed or unknown decision', () => {
+    const report = {
+      ...REPORT,
+      decisions: [
+        ...REPORT.decisions,
+        decision(11, 'Jetons courts', 'proposed', null),
+        decision(12, 'Jetons longs', 'unknown', null),
+      ],
+    } as unknown as DriftReport
+    const draft = draftDecision(
+      report,
+      { title: 'Durée des jetons', parent: 9, amends: [11, 12] },
+      FRENCH,
+      '2026-11-18'
+    )
+    expect(draft.notes.filter(note => note.includes('check the line'))).toEqual(
+      [
+        'ADR 0009 is superseded: check the line "Complète l\'ADR 0009." before the draft is published.',
+      ]
+    )
+  })
+
   it('names a relation to a decision that does not exist', () => {
     const draft = draftDecision(
       REPORT,

@@ -279,6 +279,24 @@ describe('compadr MCP server', () => {
     expect(bare.notes[0]).toMatch(/^The record declares no rule/)
   })
 
+  it('keeps the line of a superseded parent, and says to check it', async () => {
+    const draft = (await call('propose_decision', {
+      title: 'Pool size',
+      rule: 'The pool holds ten connections, set in code.',
+      parent: 2,
+    })) as { content: string; notes: string[] }
+    expect(draft.content).toContain('Status: Proposed\nAmends ADR 0002.\n')
+    expect(draft.notes).toContain(
+      'ADR 0002 is superseded: check the line "Amends ADR 0002." before the draft is published.'
+    )
+    const sound = (await call('propose_decision', {
+      title: 'Pool size',
+      rule: 'The pool holds ten connections, set in code.',
+      parent: 1,
+    })) as { notes: string[] }
+    expect(sound.notes.join('\n')).not.toContain('check the line')
+  })
+
   it('computes the report again when the commit changes', async () => {
     writeFileSync(
       join(fixture.path, 'docs/adr/0003-size.md'),

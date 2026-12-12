@@ -849,7 +849,7 @@ claude mcp add compadr -- node /path/to/compadr/packages/cli/dist/cli.js mcp /pa
 | `decisions_for_symbol` | For a symbol that a record cites: the decisions whose record cites it, with their rule, the files that declare it, and the decisions in force of its file when one file alone declares it |
 | `get_decision` | The status, feature, relations, rule, outline and decision text of a record, the rules it replaces, its code links with their drift, and the files that cite it |
 | `search_decisions` | A full-text search over the titles, relations and decision texts, with an optional status |
-| `propose_decision` | A draft record with the status `proposed`, written like the latest record of the repository, with its rule in `compadr.rule`. With `"assist": true` and a diff, the assist service drafts it |
+| `propose_decision` | A draft record with the status `proposed`, written like the latest record of the repository, with its rule in `compadr.rule`. With `"assist": true` and a diff, the assist service drafts it. With `parent`, the record gets a line that amends that decision. When the decision is rejected, superseded or deprecated, the tool keeps the line and adds a note with the status: a person checks the line before the draft is published |
 
 The answers are compact, because an agent pays for every token it reads. They are JSON without indentation.
 
