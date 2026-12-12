@@ -326,6 +326,33 @@ describe('the keyboard', () => {
     expect(document.activeElement).toBe(title)
   })
 
+  it('leaves the focus on the repository list when its value changes the page', async () => {
+    const { user } = renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    const list = select('Repository')
+    list.focus()
+
+    // "All repositories" opens the Overview.
+    await user.selectOptions(list, '')
+    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    expect(document.activeElement).toBe(list)
+
+    // A repository chosen there opens its Drift view.
+    await user.selectOptions(list, 'billing-web')
+    await screen.findByRole('heading', { level: 1, name: 'Drift' })
+    expect(document.activeElement).toBe(list)
+  })
+
+  it('leaves the focus on the reference list when its value changes the report', async () => {
+    const { user } = renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    const list = select('Git reference')
+    list.focus()
+    await user.selectOptions(list, 'api-develop')
+    await screen.findByText(/develop at commit 9a8b7c6d/)
+    expect(document.activeElement).toBe(list)
+  })
+
   it('leaves the focus in place when the console opens', async () => {
     renderApp()
     await screen.findByText(/main at commit 4f1c2a9e/)

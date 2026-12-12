@@ -464,23 +464,31 @@ button.nav-item {
 }
 
 @container (max-width: 560px) {
+  /* The header leaves the screen and stays in the accessibility tree, so
+     that a screen reader still names the column of each cell. */
   .signals-stack thead {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .signals-stack,
   .signals-stack tbody,
-  .signals-stack tr,
+  .signals-stack tbody tr,
   .signals-stack td {
     display: block;
   }
 
-  .signals-stack tr {
+  .signals-stack tbody tr {
     padding: 10px 16px;
     border-bottom: 1px solid var(--compadr-border-subtle);
   }
 
-  .signals-stack tr:last-child {
+  .signals-stack tbody tr:last-child {
     border-bottom: 0;
   }
 

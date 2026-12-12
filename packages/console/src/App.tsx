@@ -513,12 +513,14 @@ export function App({
    * opens its Drift view, as its card does.
    */
   function chooseRepository(name: string) {
+    // The list keeps the focus: a person who goes through its values with
+    // the keyboard changes the page without leaving the list.
     if (name === '') {
-      selectView('overview')
+      showView('overview')
       return
     }
     selectRepository(name)
-    if (everyRepository) selectView('drift')
+    if (everyRepository) showView('drift')
   }
 
   /** Shows the report of a repository, by its identifier. */
@@ -538,8 +540,14 @@ export function App({
     focusPage(content.current)
   }, [pageChosen])
 
+  /** Opens a view that a person chose, and moves the focus to its page. */
   function selectView(id: ViewId) {
     setPageChosen(chosen => chosen + 1)
+    showView(id)
+  }
+
+  /** Shows a view and leaves the focus where it is. */
+  function showView(id: ViewId) {
     if (id === 'account') setAccountVersion(version => version + 1)
     setView(id)
     setOpenDecision(undefined)

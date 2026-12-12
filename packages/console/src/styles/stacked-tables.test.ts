@@ -66,4 +66,12 @@ describe('tables in a frame that scrolls', () => {
       /@container \(max-width: 560px\)\s*\{[\s\S]*?\.signals-stack td\s*\{\s*display: block;/
     )
   })
+
+  it('keeps the header of a stacked table in the accessibility tree', () => {
+    const css = readFileSync(join(SOURCES, 'styles/shell.css'), 'utf8')
+    const header = /\.signals-stack thead\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    // The header leaves the screen by a clip, never by "display: none".
+    expect(header).toContain('clip-path: inset(50%)')
+    expect(header).not.toContain('display: none')
+  })
 })
