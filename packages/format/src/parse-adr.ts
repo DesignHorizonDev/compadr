@@ -16,8 +16,10 @@ import {
   datedEntries,
   headerLines,
   headerOf,
+  headerStatusCell,
   readDatedStatus,
   statusSectionLines,
+  statusSectionCell,
   statusSectionParagraph,
   STATUS_LINE,
   type DatedStatusPlace,
@@ -352,10 +354,16 @@ export function parseAdr(
       : frontmatterMatch[0].replace(/\n$/, '').split('\n').length
   const header = headerOf(lines, bodyStart).join('\n')
 
-  // The frontmatter, then a `Status:` line of the header, then the `## Status`
-  // section (a dated list of states, or its first line), then dated lines of
-  // the header ("2025-12-09: Accepted").
-  const written = frontmatter?.status ?? STATUS_LINE.exec(header)?.[1] ?? null
+  // The frontmatter, then a `Status:` line of the header, then a table row
+  // (`| Status | Approved |`) of the header or at the start of the `## Status`
+  // section, then that section (a dated list of states, or its first line),
+  // then dated lines of the header ("2025-12-09: Accepted").
+  const written =
+    frontmatter?.status ??
+    STATUS_LINE.exec(header)?.[1] ??
+    headerStatusCell(lines, bodyStart)?.value ??
+    statusSectionCell(lines)?.value ??
+    null
   const dated =
     written === null
       ? (datedStatusIn(statusSectionLines(lines)) ??
