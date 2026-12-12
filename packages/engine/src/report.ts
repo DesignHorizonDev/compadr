@@ -89,6 +89,7 @@ export async function createDriftReport(
 ): Promise<DriftReport> {
   const repo = await Repository.open(path, options.ref ?? 'HEAD')
   const corpus = await readCorpus(repo, options.adrDir)
+  const now = options.now ?? new Date()
   // The grammars load only when a reference names a symbol or cites lines.
   const index = corpus.references.some(
     reference =>
@@ -113,9 +114,7 @@ export async function createDriftReport(
       commit: repo.commit,
       adrDir: corpus.adrDir,
     },
-    generatedAt: toTimestamp(
-      Math.floor((options.now ?? new Date()).getTime() / 1000)
-    ),
+    generatedAt: toTimestamp(Math.floor(now.getTime() / 1000)),
     decisions: corpus.decisions,
     references: corpus.references.map(reference =>
       reference.kind === 'path'
@@ -136,7 +135,8 @@ export async function createDriftReport(
         repo.files
       ),
       repo,
-      corpus.adrDir
+      corpus.adrDir,
+      now
     ),
     featureProblems: featureProblems(corpus),
     replacedRules: findReplacedRules(corpus),

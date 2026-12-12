@@ -1,16 +1,28 @@
 // The audit of a declared feature: what the repository holds for the code
 // under its paths. The engine counts the test files and the documents under
-// the paths, and the documents elsewhere whose text names a path. It reads
-// the tracked files and runs one `git grep` for all the features. The audit
-// counts files: it gives no drift signal.
+// the paths, the documents elsewhere whose text names a path, the owners
+// that CODEOWNERS gives to the files, and the authors of the commits of the
+// last 12 months. It reads the tracked files and runs, for all the features,
+// one `git grep`, one `git show` and one `git log`. The audit counts files
+// and commits: it gives no drift signal.
 import type { Feature, FeatureAudit } from '@compadr/format'
+import { codeownersFile, parseCodeowners } from './codeowners.ts'
 import { pathMatcher } from './feature-paths.ts'
-import { isTestFile } from './features-from-code.ts'
-import { forEachGitLine } from './git.ts'
+import { isSourceFile, isTestFile } from './features-from-code.ts'
+import { forEachGitLine, runGit } from './git.ts'
 import type { Repository } from './repository.ts'
 
 /** The most files that the audit lists for one count. */
 export const MAX_AUDIT_FILES = 20
+
+/** The most owners that the audit lists for one feature. */
+export const MAX_AUDIT_OWNERS = 20
+
+/** The most authors that the audit names for one feature. */
+export const MAX_AUDIT_AUTHORS = 3
+
+/** The months of history that the audit reads for the authors. */
+export const AUTHOR_MONTHS = 12
 
 const DOCUMENT = /\.(?:md|mdx|markdown|rst|adoc)$/i
 
@@ -152,15 +164,171 @@ export function auditOf(
   }
 }
 
+type FeatureOwners = NonNullable<FeatureAudit['owners']>
+type FeatureAuthors = NonNullable<FeatureAudit['authors']>
+
+const byCountThenName =
+  <T>(count: (item: T) => number, name: (item: T) => string) =>
+  (a: T, b: T) =>
+    count(b) - count(a) || (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0)
+
+/**
+ * The owners that the CODEOWNERS file gives to the source files under the
+ * paths of a feature: the files that `pathFiles` counts, so that the owned
+ * and the unowned files add up to that count. A file with two owners counts
+ * for both.
+ */
+export function ownersOf(
+  feature: Pick<Feature, 'paths'>,
+  tracked: readonly string[],
+  file: string,
+  ownersOfFile: (file: string) => readonly string[]
+): FeatureOwners {
+  const matchers = (feature.paths ?? []).map(pathMatcher)
+  const files = new Map<string, number>()
+  let unowned = 0
+  for (const path of tracked) {
+    if (!isSourceFile(path)) continue
+    if (!matchers.some(matches => matches(path))) continue
+    const owners = new Set(ownersOfFile(path))
+    if (owners.size === 0) unowned++
+    for (const owner of owners) files.set(owner, (files.get(owner) ?? 0) + 1)
+  }
+  const owners = [...files]
+    .map(([owner, count]) => ({ owner, files: count }))
+    .sort(
+      byCountThenName(
+        item => item.files,
+        item => item.owner
+      )
+    )
+  return {
+    file,
+    count: owners.length,
+    owners: owners.slice(0, MAX_AUDIT_OWNERS),
+    unowned,
+  }
+}
+
+/** A commit of the history: the name of its author and the files it changed. */
+export interface AuthoredCommit {
+  author: string
+  files: readonly string[]
+}
+
+const AUTOMATED_AUTHOR =
+  /\[bot\]$|^(?:dependabot|renovate|github-actions)(?:$|[^a-z])/i
+
+/**
+ * Whether the name of an author is the name of an automated account. The
+ * engine reads the name only: an account under another name is counted as
+ * a person.
+ */
+export function isAutomatedAuthor(name: string): boolean {
+  return AUTOMATED_AUTHOR.test(name.trim())
+}
+
+/** The day `AUTHOR_MONTHS` months before a date, as YYYY-MM-DD (UTC). */
+export function authorsSince(now: Date): string {
+  const since = new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth() - AUTHOR_MONTHS,
+      now.getUTCDate()
+    )
+  )
+  return since.toISOString().slice(0, 10)
+}
+
+/**
+ * The commits since a day that are not merges, with the name of their
+ * author (`%aN`, which follows `.mailmap`) and the files they changed, read
+ * with one `git log`. The commits of an automated account are left out.
+ */
+export async function authoredCommits(
+  repo: Pick<Repository, 'path' | 'commit'>,
+  since: string
+): Promise<AuthoredCommit[]> {
+  // With -z, git writes each path as it is. Output:
+  // \x01<name>\0\n<path>\0<path>\0\x01<name>…
+  const output = await runGit(repo.path, 'log', [
+    '-z',
+    '--no-merges',
+    // Without it, a commit that moves a file lists its new path only.
+    '--no-renames',
+    `--since=${since}`,
+    '--name-only',
+    '--format=%x01%aN',
+    repo.commit,
+  ])
+  return output
+    .split('\x01')
+    .slice(1)
+    .map(block => {
+      const [author, ...paths] = block.split('\0')
+      const files = paths
+        .map(path => path.replace(/^\n/, ''))
+        .filter(path => path !== '')
+      return { author: author!.trim(), files }
+    })
+    .filter(commit => !isAutomatedAuthor(commit.author))
+}
+
+/**
+ * The authors of the commits that changed a file under the paths of a
+ * feature. A file that the commit deleted or moved away counts too.
+ */
+export function authorsOf(
+  feature: Pick<Feature, 'paths'>,
+  commits: readonly AuthoredCommit[],
+  since: string
+): FeatureAuthors {
+  const matchers = (feature.paths ?? []).map(pathMatcher)
+  const byAuthor = new Map<string, number>()
+  let count = 0
+  for (const { author, files } of commits) {
+    if (!files.some(file => matchers.some(matches => matches(file)))) continue
+    count++
+    byAuthor.set(author, (byAuthor.get(author) ?? 0) + 1)
+  }
+  const top = [...byAuthor]
+    .map(([name, commits]) => ({ name, commits }))
+    .sort(
+      byCountThenName(
+        item => item.commits,
+        item => item.name
+      )
+    )
+  return {
+    since,
+    commits: count,
+    people: byAuthor.size,
+    top: top.slice(0, MAX_AUDIT_AUTHORS),
+  }
+}
+
+/** Whether the clone holds only a part of the history (`--depth`). */
+export async function hasPartialHistory(
+  repo: Pick<Repository, 'path'>
+): Promise<boolean> {
+  const answer = await runGit(repo.path, 'rev-parse', [
+    '--is-shallow-repository',
+  ])
+  return answer.trim() === 'true'
+}
+
 /**
  * Each declared feature that has paths, with its audit. A proposed feature
  * and a feature without paths stay as they are, and a repository without
- * such a feature runs no git command.
+ * such a feature runs no git command. `now` is the date of the report: the
+ * authors are read over the 12 months before it. A clone with a partial
+ * history gets no authors, since their count would be wrong.
  */
 export async function withAudit(
   features: readonly Feature[],
-  repo: Pick<Repository, 'path' | 'commit' | 'files'>,
-  adrDir: string
+  repo: Pick<Repository, 'path' | 'commit' | 'files' | 'read'>,
+  adrDir: string,
+  now: Date
 ): Promise<Feature[]> {
   const audited = (feature: Feature) =>
     feature.source === 'declared' && (feature.paths ?? []).length > 0
@@ -171,11 +339,23 @@ export async function withAudit(
       .flatMap(feature => feature.paths!.map(searchedPath))
       .filter(path => path !== null)
   )
-  const lines = await documentLines(repo, [...searched].sort())
+  const ownersFile = codeownersFile(repo.files)
+  const since = authorsSince(now)
+  const [lines, ownersOfFile, partialHistory] = await Promise.all([
+    documentLines(repo, [...searched].sort()),
+    ownersFile === null ? null : repo.read(ownersFile).then(parseCodeowners),
+    hasPartialHistory(repo),
+  ])
+  const commits = partialHistory ? null : await authoredCommits(repo, since)
   const tracked = [...repo.files].sort()
-  return features.map(feature =>
-    audited(feature)
-      ? { ...feature, audit: auditOf(feature, tracked, lines, adrDir) }
-      : feature
-  )
+  return features.map(feature => {
+    if (!audited(feature)) return feature
+    const audit: FeatureAudit = auditOf(feature, tracked, lines, adrDir)
+    if (ownersFile !== null && ownersOfFile !== null) {
+      audit.owners = ownersOf(feature, tracked, ownersFile, ownersOfFile)
+    }
+    if (commits === null) audit.partialHistory = true
+    else audit.authors = authorsOf(feature, commits, since)
+    return { ...feature, audit }
+  })
 }

@@ -350,6 +350,7 @@ describe('createDriftReport with the decisions of a glossary entry', () => {
     ])
     const report = await createDriftReport(fixture.path, {
       generatorVersion: '0.0.0',
+      now: new Date('2026-02-01T00:00:00Z'),
     })
     // The dated record comes after the numbered ones: its rank is 4.
     expect(
@@ -380,6 +381,8 @@ describe('createDriftReport with the decisions of a glossary entry', () => {
             naming: { files: 0, listed: [] },
             searched: true,
           },
+          // No commit of the fixture changed a file under the paths.
+          authors: { since: '2025-02-01', commits: 0, people: 0, top: [] },
         },
         source: 'declared',
         decisions: [1, 4],

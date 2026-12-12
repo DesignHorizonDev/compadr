@@ -1803,6 +1803,115 @@
                   "searched"
                 ],
                 "additionalProperties": false
+              },
+              "owners": {
+                "description": "Owners that the CODEOWNERS file gives to the tracked files under the paths, the last rule that matches a file giving its owners. Absent when the repository has no CODEOWNERS file",
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "description": "Path of the CODEOWNERS file"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Number of owners; 0 when none"
+                  },
+                  "owners": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "owner": {
+                          "type": "string",
+                          "description": "A user, a team or an address, as the file gives it"
+                        },
+                        "files": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "Files under the paths it owns"
+                        }
+                      },
+                      "required": [
+                        "owner",
+                        "files"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The first 20 owners, by number of files and then by name. A file with two owners counts for both"
+                  },
+                  "unowned": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Files under the paths that the file gives to no owner"
+                  }
+                },
+                "required": [
+                  "file",
+                  "count",
+                  "owners",
+                  "unowned"
+                ],
+                "additionalProperties": false
+              },
+              "authors": {
+                "description": "Authors of the commits of the last 12 months that changed a file under the paths. Merges and automated accounts are left out. An author is not an owner. Absent when the history is partial",
+                "type": "object",
+                "properties": {
+                  "since": {
+                    "type": "string",
+                    "description": "First day of the period, 12 months before the report"
+                  },
+                  "commits": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Commits that changed a file under the paths; 0 when none"
+                  },
+                  "people": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Number of distinct author names"
+                  },
+                  "top": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "description": "Author name, after `.mailmap`"
+                        },
+                        "commits": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "commits"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "The 3 authors with the most commits, then by name"
+                  }
+                },
+                "required": [
+                  "since",
+                  "commits",
+                  "people",
+                  "top"
+                ],
+                "additionalProperties": false
+              },
+              "partialHistory": {
+                "description": "True when the clone holds a part of the history only (a shallow clone): the authors are then not counted",
+                "type": "boolean"
               }
             },
             "required": [
