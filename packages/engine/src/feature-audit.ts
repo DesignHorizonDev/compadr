@@ -254,6 +254,8 @@ export async function authoredCommits(
   const output = await runGit(repo.path, 'log', [
     '-z',
     '--no-merges',
+    // Without it, a commit that moves a file lists its new path only.
+    '--no-renames',
     `--since=${since}`,
     '--name-only',
     '--format=%x01%aN',

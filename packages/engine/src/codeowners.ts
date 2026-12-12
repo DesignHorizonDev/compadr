@@ -20,13 +20,20 @@ interface OwnerRule {
   owners: string[]
 }
 
-/**
- * Whether a file matches a pattern of CODEOWNERS. A pattern that starts with
- * `/`, or that holds a `/` before its end, starts at the root. Another
- * pattern matches a name at any depth. A pattern that ends with `/` matches
- * the files of a folder, and a pattern that names a folder matches its files
- * too. `*` matches inside a name and `**` matches any number of folders.
- */
+// Whether a file matches a pattern of CODEOWNERS, as GitHub documents the
+// patterns:
+//
+// - A pattern that starts with `/`, or that holds a `/` before its end,
+//   starts at the root. Another pattern matches a name at any depth.
+// - A pattern that ends with `/` matches every file under a folder.
+// - A pattern that names a file or a folder matches the file, and every
+//   file under the folder. `*` and `?` match inside a name:
+//   `/blocks/loki*` matches the files under `blocks/loki-promtail`.
+// - A pattern whose last name is `*` matches the files of one level only:
+//   `docs/*` matches `docs/a.md`, and not `docs/guide/a.md`. This is the
+//   one case where GitHub differs from a `.gitignore` file.
+// - `**` matches any number of folders: `/src/**` matches every file under
+//   `src`, and `a/**/b` matches `a/b` and `a/x/y/b`.
 export function ownerPatternMatcher(
   pattern: string
 ): (file: string) => boolean {
@@ -35,6 +42,9 @@ export function ownerPatternMatcher(
   path = path.replace(/^\//, '')
   const folder = path.endsWith('/')
   if (folder) path = path.slice(0, -1)
+  // A last name `*` names the files of one level, not what a folder holds.
+  const lastName = path.slice(path.lastIndexOf('/') + 1)
+  const namesFolderToo = lastName !== '*' && lastName !== '**'
   let source = ''
   for (let i = 0; i < path.length; i++) {
     const char = path[i]!
@@ -50,9 +60,8 @@ export function ownerPatternMatcher(
       source += char.replace(/[.+^${}()|[\]\\]/g, '\\$&')
     }
   }
-  const regex = new RegExp(
-    `^${anchored ? '' : '(?:.*/)?'}${source}${folder ? '/.*' : '(?:/.*)?'}$`
-  )
+  const under = folder ? '/.*' : namesFolderToo ? '(?:/.*)?' : ''
+  const regex = new RegExp(`^${anchored ? '' : '(?:.*/)?'}${source}${under}$`)
   return file => regex.test(file)
 }
 
@@ -79,18 +88,26 @@ function fields(line: string): string[] {
 }
 
 /**
+ * Whether GitHub does not read a pattern: a negated pattern (`!`), a
+ * pattern with a character range (`[a-z]`), and a pattern that a `\`
+ * escapes to start with `#`. A section header of GitLab (`[Docs]`,
+ * `^[Docs]`) is one of them.
+ */
+function unsupported(pattern: string): boolean {
+  return /^!|^\\#|[[\]]/.test(pattern)
+}
+
+/**
  * Reads a CODEOWNERS file. The function gives the owners of a file: an
  * empty list when no rule matches it, or when the last rule that matches it
- * names no owner. A section header of GitLab (`[Docs]`) and a negated
- * pattern (`!`), which GitHub does not read, are left out.
+ * names no owner. The lines that GitHub does not read are left out, so the
+ * rules before them keep their files.
  */
 export function parseCodeowners(text: string): (file: string) => string[] {
   const rules: OwnerRule[] = []
   for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    if (line === '' || /^[#![]|^\^\[/.test(line)) continue
-    const [pattern, ...owners] = fields(line)
-    if (pattern === undefined) continue
+    const [pattern, ...owners] = fields(raw.trim())
+    if (pattern === undefined || unsupported(pattern)) continue
     rules.push({ matches: ownerPatternMatcher(pattern), owners })
   }
   return file => {

@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { parseCodeowners } from './codeowners.ts'
 import {
   auditOf,
+  authoredCommits,
   authorsOf,
   authorsSince,
   isAutomatedAuthor,
@@ -498,6 +499,41 @@ describe('the people in the drift report', () => {
       ],
     })
     expect(audit?.partialHistory).toBeUndefined()
+  })
+
+  it('counts a commit that moves a file out of the paths', async () => {
+    const content = 'export const total = 1\n'.repeat(20)
+    const fixture = createFixtureRepo([
+      {
+        date: '2025-01-05T09:00:00Z',
+        author: 'Old Hand',
+        files: { 'src/billing/totals.ts': content },
+      },
+      {
+        // The same content under another path: git would read a rename.
+        date: '2025-06-10T09:00:00Z',
+        author: 'Zoe Hart',
+        files: {
+          'src/billing/totals.ts': null,
+          'src/checkout/totals.ts': content,
+        },
+      },
+    ])
+    fixtures.push(fixture)
+    const commit = fixture.git('rev-parse', 'HEAD').trim()
+    const commits = await authoredCommits(
+      { path: fixture.path, commit },
+      '2025-02-01'
+    )
+    expect(commits).toEqual([
+      {
+        author: 'Zoe Hart',
+        files: ['src/billing/totals.ts', 'src/checkout/totals.ts'],
+      },
+    ])
+    expect(
+      authorsOf({ paths: ['src/billing'] }, commits, '2025-02-01')
+    ).toMatchObject({ commits: 1, people: 1 })
   })
 
   it('counts no author on a clone with a partial history', async () => {
