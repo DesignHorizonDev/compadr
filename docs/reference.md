@@ -706,6 +706,15 @@ For a feature with paths, `pathFiles` gives the files of code that the paths cov
 
 The paths only count files: a path that matches no file, or a file that no decision cites, gives no drift signal.
 
+For a declared feature with paths, `audit` gives what the repository holds for the code under the paths. The engine computes it from the tracked files and from one `git grep`, without any service:
+
+- `tests` counts the test files under the paths and lists the first 20 in path order. A test file is a file of code that its name marks as a test (`invoice.test.ts`, `invoice.spec.ts`, `invoice_test.go`, `invoice_spec.rb`, `test_invoice.py`), or that a folder `test`, `tests`, `__tests__` or `e2e` holds. The helpers of the tests (fixtures, test data) are not counted.
+- `documents.under` counts the documents under the paths (Markdown, reStructuredText, AsciiDoc) and lists the first 20.
+- `documents.naming` counts the documents outside the paths whose text names a path of the feature, and lists the first 20 with the number of lines that name one, the most lines first. The records of the ADR folder are not counted. A path is named as a whole: `src/billing` is named by `src/billing/invoice.ts`, and neither by `app/src/billing` nor by `src/billing-old`.
+- `documents.searched` is `false` when no path of the feature can be searched in the documents. A path with a wildcard is not searched, except a final `/**`, and neither is a path of a single folder such as `src`.
+
+The audit counts files. It does not run the tests and does not say what they cover. A test kept outside the paths is not counted: a feature whose tests live in another folder names that folder in its `paths`, which leaves the counts of `pathFiles` unchanged, since a test file is not a source file. A document that names a path is not checked against the code. The audit gives no drift signal. A feature without paths and a proposed feature have no `audit`.
+
 The drift report lists the features in its `features` field. When a record or the glossary declares a feature, the report holds the declared features (`source: declared`). Otherwise the engine proposes a first grouping (`source: proposed`):
 
 1. Two decisions are linked by their relations (an amendment, a replacement, a declared link), and by the code files that both cite. The files of a decision are those that its record cites, outside the ADR folder, and the code files that cite it. A file that more than a tenth of the decisions cite says little and is left out. Two decisions whose files overlap by less than a tenth (Jaccard index) are not linked by their files.
