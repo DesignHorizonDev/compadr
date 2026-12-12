@@ -381,6 +381,10 @@ describe('the consolidated rules of a feature', () => {
     expect(
       block.getByText(/in place of the rules validated before/)
     ).toBeTruthy()
+    // Without the word of a local console, the text names no machine.
+    expect(
+      block.getByText(/Validating adds a commit to the draft /)
+    ).toBeTruthy()
     await user.click(
       block.getByRole('button', { name: 'Validate these rules' })
     )

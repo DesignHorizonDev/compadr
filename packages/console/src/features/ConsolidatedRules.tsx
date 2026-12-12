@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useContext, useEffect, useId, useState } from 'react'
 import type {
   ConsolidateSuggestion,
   Feature,
@@ -6,6 +6,7 @@ import type {
 } from '@compadr/format'
 import { decisionLabel, formatDate } from '../drift/signals.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
+import { draftNoun, LocalConsoleContext } from '../local-console.ts'
 import type { ReportSource } from '../reports.ts'
 import { LocalCommand } from '../ui/index.ts'
 
@@ -25,7 +26,7 @@ const labels = (numbers: readonly number[], label: Label) =>
  * The rules in force of a declared feature, consolidated along the
  * amendments of its main decision: the rules that a person validated in
  * features.yml, and the suggestion of the assist service that a person can
- * validate in the local draft. A model suggests; a person validates, then
+ * validate in the draft. A model suggests; a person validates, then
  * reviews the draft before it is published.
  */
 export function ConsolidatedRules({
@@ -174,6 +175,7 @@ function Suggestion({
   replaces: boolean
 }) {
   const { draft, validateRules } = useDraft()
+  const local = useContext(LocalConsoleContext)
   return (
     <div className="consolidation">
       <h4 className="reading-title">Suggested by a model</h4>
@@ -191,8 +193,8 @@ function Suggestion({
       {suggestion.rules.length === 0 ? null : draft ? (
         <div className="notice">
           <p>
-            Validating adds a commit to the local draft {draft.name}: the rules
-            go into features.yml under {feature.id}
+            Validating adds a commit to the {draftNoun(local)} {draft.name}: the
+            rules go into features.yml under {feature.id}
             {replaces ? ', in place of the rules validated before' : ''}. The
             server refuses a consolidation made on another commit. Review the
             draft, then publish it from the Draft changes page.

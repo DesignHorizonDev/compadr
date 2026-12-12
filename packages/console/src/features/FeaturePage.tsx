@@ -29,6 +29,7 @@ import {
 } from './feature-page.ts'
 import { RulesInForce, StateBadge } from './FeaturesView.tsx'
 import { FeatureForm } from './FeatureForm.tsx'
+import { AuditCard } from './AuditCard.tsx'
 import { Markdown } from './markdown.tsx'
 
 export interface FeaturePageProps {
@@ -88,9 +89,13 @@ export function FeaturePage(props: FeaturePageProps) {
   const decisions = feature.decisions.length
   const { actions } = useDraft()
   const [editing, setEditing] = useState(false)
+  // Counts the requests for the paths: the form then focuses that field.
+  const [pathsFocus, setPathsFocus] = useState(0)
   // Without a link to fix, the correction is the main action of the page.
   const links = featureLinks(report, feature)
   const quiet = links.broken === 0 && links.review === 0
+  // Without paths, the audit asks for them: its button is the main action.
+  const needsPaths = (feature.paths ?? []).length === 0
   return (
     <article className="feature-page" aria-label={feature.label}>
       <PageHeader
@@ -100,8 +105,11 @@ export function FeaturePage(props: FeaturePageProps) {
           actions.has('features') &&
           !editing && (
             <Button
-              variant={quiet ? 'primary' : 'secondary'}
-              onClick={() => setEditing(true)}
+              variant={quiet && !needsPaths ? 'primary' : 'secondary'}
+              onClick={() => {
+                setPathsFocus(0)
+                setEditing(true)
+              }}
             >
               Edit the feature
             </Button>
@@ -151,9 +159,18 @@ export function FeaturePage(props: FeaturePageProps) {
               <FeatureForm
                 report={report}
                 feature={feature}
+                pathsFocus={pathsFocus}
                 onClose={() => setEditing(false)}
               />
             )
+          }
+          onEditPaths={
+            actions.has('features')
+              ? () => {
+                  setPathsFocus(pathsFocus + 1)
+                  setEditing(true)
+                }
+              : undefined
           }
         />
       )}
@@ -169,7 +186,8 @@ function FeatureCards({
   onOpenDrift,
   onFirstRecord,
   form,
-}: FeaturePageProps & { form: ReactNode }) {
+  onEditPaths,
+}: FeaturePageProps & { form: ReactNode; onEditPaths?: () => void }) {
   const links = useMemo(() => featureLinks(report, feature), [report, feature])
   const rows = useMemo(
     () => featureDecisionRows(report, feature),
@@ -257,6 +275,7 @@ function FeatureCards({
               consolidationOf={consolidationOf}
             />
           )}
+          <AuditCard feature={feature} onEditPaths={onEditPaths} />
         </div>
         <aside className="feature-aside" aria-label="About the feature">
           {form}
