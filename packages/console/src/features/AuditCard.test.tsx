@@ -2,7 +2,10 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Feature, FeatureAudit } from '@compadr/format'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LocalConsoleContext } from '../local-console.ts'
+import type { BranchChange, ReviewSummary } from '../reviews.ts'
 import { AuditCard } from './AuditCard.tsx'
+import { featurePulls } from './feature-page.ts'
 
 afterEach(cleanup)
 
@@ -334,5 +337,209 @@ describe('the owners of the audit', () => {
     expect(row('People').textContent).toContain(
       'No source file under the paths has an owner to read in CODEOWNERS.'
     )
+  })
+})
+
+describe('the open pull requests of the audit', () => {
+  const PULLS = [
+    {
+      number: 431,
+      title: 'Prorate a plan change in the middle of a period',
+      url: 'https://github.com/acme/atlas/pull/431',
+      draft: false,
+      branch: 'feat/proration-mid-period',
+      lastCommitAt: '2026-12-10T09:00:00+01:00',
+    },
+    {
+      number: 427,
+      title: 'Round the VAT of a credit note by line',
+      url: 'javascript:alert(1)',
+      draft: true,
+      branch: 'fix/credit-note-vat',
+      lastCommitAt: null,
+    },
+  ]
+
+  it('shows no row on a page that reads no pull request', () => {
+    render(<AuditCard feature={feature()} />)
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Open pull requests' })
+    ).toBeNull()
+  })
+
+  it('lists the open pull requests that change the code', async () => {
+    const user = userEvent.setup()
+    const onOpenReviews = vi.fn()
+    render(
+      <AuditCard
+        feature={feature()}
+        pulls={{ state: 'ready', pulls: PULLS }}
+        onOpenReviews={onOpenReviews}
+      />
+    )
+    const pulls = row('Open pull requests')
+    expect(pulls.textContent).toContain('2 open pull requests change this code')
+    expect(
+      within(pulls)
+        .getAllByRole('listitem')
+        .map(item => item.textContent)
+    ).toEqual([
+      '#431 Prorate a plan change in the middle of a periodfeat/proration-mid-period · last commit Dec 10, 2026',
+      '#427 Round the VAT of a credit note by linefix/credit-note-vat · draft',
+    ])
+    expect(
+      within(pulls).getByRole('link', { name: /^#431/ }).getAttribute('href')
+    ).toBe('https://github.com/acme/atlas/pull/431')
+    // An address that is not https gives no link.
+    expect(within(pulls).queryByRole('link', { name: /^#427/ })).toBeNull()
+    await user.click(
+      within(pulls).getByRole('button', { name: 'Open Reviews' })
+    )
+    expect(onOpenReviews).toHaveBeenCalledOnce()
+  })
+
+  it('counts one pull request, and none', () => {
+    const { unmount } = render(
+      <AuditCard
+        feature={feature()}
+        pulls={{ state: 'ready', pulls: [PULLS[0]!] }}
+      />
+    )
+    expect(row('Open pull requests').textContent).toContain(
+      '1 open pull request changes this code'
+    )
+    unmount()
+    render(
+      <AuditCard feature={feature()} pulls={{ state: 'ready', pulls: [] }} />
+    )
+    expect(row('Open pull requests').textContent).toBe(
+      'Open pull requestsNo open pull request changes this code.'
+    )
+  })
+
+  it('says that the pull requests are read, or that they could not be', () => {
+    const { unmount } = render(
+      <AuditCard feature={feature()} pulls={{ state: 'loading' }} />
+    )
+    expect(screen.getByRole('status').textContent).toBe(
+      'Reading the pull requests…'
+    )
+    unmount()
+    const unread = (
+      <AuditCard
+        feature={feature()}
+        pulls={{ state: 'unread' }}
+        onOpenReviews={vi.fn()}
+      />
+    )
+    // A portal does not read them with the GitHub CLI: the text names none.
+    const portal = render(unread)
+    expect(row('Open pull requests').textContent).toBe(
+      'Open pull requestsThe pull requests could not be read.Open Reviews'
+    )
+    portal.unmount()
+    render(
+      <LocalConsoleContext.Provider value={true}>
+        {unread}
+      </LocalConsoleContext.Provider>
+    )
+    expect(row('Open pull requests').textContent).toBe(
+      'Open pull requestsThe pull requests could not be read. The console reads them with the GitHub CLI.Open Reviews'
+    )
+  })
+
+  it('names the pull requests in what the audit of a feature without paths reads', () => {
+    render(
+      <AuditCard
+        feature={feature({
+          paths: undefined,
+          pathFiles: undefined,
+          audit: undefined,
+        })}
+        pulls={{ state: 'loading' }}
+      />
+    )
+    expect(
+      screen.getByText(
+        'The audit reads the tests, the documents, the people and the open pull requests of the code under the paths of a feature. The glossary gives no path for this feature.'
+      )
+    ).toBeTruthy()
+  })
+})
+
+describe('featurePulls', () => {
+  const branch = (
+    name: string,
+    change: Partial<BranchChange> = {}
+  ): BranchChange => ({
+    reportId: `atlas--${name}`,
+    baseReportId: 'atlas',
+    branch: name,
+    commit: 'c'.repeat(40),
+    pullRequest: null,
+    lastCommitAt: '2026-12-01T10:00:00Z',
+    ...change,
+  })
+  const pr = (number: number) => ({
+    number,
+    title: `Pull request ${number}`,
+    url: `https://github.com/acme/atlas/pull/${number}`,
+    draft: false,
+  })
+
+  it('keeps the open pull requests of the report that change the feature', () => {
+    const review: ReviewSummary = {
+      ...branch('feat/a', { pullRequest: pr(9), features: ['billing'] }),
+      proposed: [],
+    }
+    const changes = [
+      branch('feat/b', { pullRequest: pr(12), features: ['billing', 'tax'] }),
+      branch('feat/c', { pullRequest: pr(13), features: ['search'] }),
+      branch('feat/d', { pullRequest: pr(14), features: [] }),
+      // A branch without a pull request carries no feature.
+      branch('feat/e'),
+      // Another repository.
+      branch('feat/f', {
+        baseReportId: 'other',
+        pullRequest: pr(2),
+        features: ['billing'],
+      }),
+    ]
+    expect(
+      featurePulls({ reviews: [review], changes }, 'atlas', 'billing')
+    ).toEqual({
+      state: 'ready',
+      pulls: [
+        {
+          ...pr(12),
+          branch: 'feat/b',
+          lastCommitAt: '2026-12-01T10:00:00Z',
+        },
+        { ...pr(9), branch: 'feat/a', lastCommitAt: '2026-12-01T10:00:00Z' },
+      ],
+    })
+    expect(
+      featurePulls({ reviews: [], changes: [] }, 'atlas', 'billing')
+    ).toEqual({ state: 'ready', pulls: [] })
+  })
+
+  it('gives nothing when the server does not say which features a branch changes', () => {
+    const changes = [branch('feat/b', { pullRequest: pr(12) })]
+    expect(
+      featurePulls({ reviews: [], changes }, 'atlas', 'billing')
+    ).toBeUndefined()
+  })
+
+  it('says when the pull requests were not read', () => {
+    const changes = [
+      branch('feat/b', {
+        pullRequest: pr(12),
+        features: ['billing'],
+        pullRequestUnreadable: true,
+      }),
+    ]
+    expect(featurePulls({ reviews: [], changes }, 'atlas', 'billing')).toEqual({
+      state: 'unread',
+    })
   })
 })

@@ -54,6 +54,8 @@ export function FeaturesView({
   onFirstRecord,
   draftReports,
   onOpenDraft,
+  pullRequests,
+  onOpenReviews,
 }: {
   report: DriftReport
   open: FeaturePlace | undefined
@@ -65,6 +67,8 @@ export function FeaturesView({
   onFirstRecord: () => void
   draftReports?: FeaturePageProps['draftReports']
   onOpenDraft?: () => void
+  pullRequests?: FeaturePageProps['pullRequests']
+  onOpenReviews?: () => void
 }) {
   const feature = openedFeature(report, open)
   if (feature !== undefined) {
@@ -79,6 +83,8 @@ export function FeaturesView({
         onFirstRecord={onFirstRecord}
         draftReports={draftReports}
         onOpenDraft={onOpenDraft}
+        pullRequests={pullRequests}
+        onOpenReviews={onOpenReviews}
       />
     )
   }

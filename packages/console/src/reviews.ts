@@ -46,6 +46,12 @@ export interface ReviewSummary {
    * or null.
    */
   pullRequestUnreadable?: true
+  /**
+   * The declared features whose paths hold a file that the branch changes,
+   * by identifier. Set for a branch with an open pull request only. An
+   * older server leaves it out.
+   */
+  features?: string[]
 }
 
 /** A branch ahead of the reference that proposes no record. */
@@ -75,6 +81,12 @@ export interface BranchChange {
    * or null.
    */
   pullRequestUnreadable?: true
+  /**
+   * The declared features whose paths hold a file that the branch changes,
+   * by identifier. Set for a branch with an open pull request only. An
+   * older server leaves it out.
+   */
+  features?: string[]
 }
 
 /**

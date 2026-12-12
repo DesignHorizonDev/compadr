@@ -2,16 +2,42 @@
 // under its paths. The card reads the `audit` of the report and computes
 // nothing. A count of zero is a result, and a reading that could not be
 // made says why: the two never look alike.
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useContext, useState, type ReactNode } from 'react'
 import type { Feature, FeatureAudit } from '@compadr/format'
+import { formatDate } from '../drift/signals.ts'
 import { count } from '../format.ts'
+import { safeHref } from '../links.ts'
+import { LocalConsoleContext } from '../local-console.ts'
 import { Button, Card, EmptyState } from '../ui/index.ts'
 
 const DESCRIPTION =
   'What the repository holds for the code under the paths of this feature. Automatic.'
 
+/** An open pull request that changes the code of a feature. */
+export interface AuditPull {
+  number: number
+  title: string
+  url: string
+  draft: boolean
+  branch: string
+  /** When the head commit of the branch was committed, when the server says. */
+  lastCommitAt?: string | null
+}
+
+/**
+ * The open pull requests of the code of a feature: still read, not read
+ * (the server could not list them), or read.
+ */
+export type AuditPulls =
+  | { state: 'loading' }
+  | { state: 'unread' }
+  | { state: 'ready'; pulls: AuditPull[] }
+
 export interface AuditCardProps {
   feature: Feature
+  /** Absent on a page that reads no pull request: the row then stays out. */
+  pulls?: AuditPulls
+  onOpenReviews?: () => void
   /** Opens the correction of the feature on its paths. Absent on a page that cannot correct. */
   onEditPaths?: () => void
 }
@@ -21,7 +47,12 @@ export interface AuditCardProps {
  * proposal has no audit, and neither has a report written before the
  * audit existed.
  */
-export function AuditCard({ feature, onEditPaths }: AuditCardProps) {
+export function AuditCard({
+  feature,
+  pulls,
+  onOpenReviews,
+  onEditPaths,
+}: AuditCardProps) {
   if (feature.source !== 'declared') return null
   if ((feature.paths ?? []).length === 0) {
     return (
@@ -37,9 +68,12 @@ export function AuditCard({ feature, onEditPaths }: AuditCardProps) {
           }
         >
           <p>
-            The audit reads the tests, the documents and the people of the code
-            under the paths of a feature. The glossary gives no path for this
-            feature.
+            The audit reads the tests, the documents
+            {pulls === undefined
+              ? ' and the people'
+              : ', the people and the open pull requests'}{' '}
+            of the code under the paths of a feature. The glossary gives no path
+            for this feature.
           </p>
           {onEditPaths === undefined && (
             <p>
@@ -83,6 +117,11 @@ export function AuditCard({ feature, onEditPaths }: AuditCardProps) {
               authors={audit.authors}
               partial={audit.partialHistory === true}
             />
+          </Row>
+        )}
+        {pulls !== undefined && (
+          <Row label="Open pull requests">
+            <Pulls pulls={pulls} onOpenReviews={onOpenReviews} />
           </Row>
         )}
       </ul>
@@ -361,6 +400,74 @@ function Authors({
         {count(authors.commits, 'commit')} by {authors.people} people changed
         this code. {AUTHORS_NOTE}
       </p>
+    </>
+  )
+}
+
+function Pulls({
+  pulls,
+  onOpenReviews,
+}: {
+  pulls: AuditPulls
+  onOpenReviews?: () => void
+}) {
+  // A portal reads the pull requests on its server, without the GitHub CLI.
+  const local = useContext(LocalConsoleContext)
+  const reviews = onOpenReviews !== undefined && (
+    <div className="feature-audit-actions">
+      <button type="button" className="link-button" onClick={onOpenReviews}>
+        Open Reviews
+      </button>
+    </div>
+  )
+  if (pulls.state === 'loading') {
+    return (
+      <p className="feature-audit-absent" role="status">
+        Reading the pull requests…
+      </p>
+    )
+  }
+  if (pulls.state === 'unread') {
+    return (
+      <>
+        <p className="feature-audit-absent">
+          The pull requests could not be read.
+          {local ? ' The console reads them with the GitHub CLI.' : ''}
+        </p>
+        {reviews}
+      </>
+    )
+  }
+  if (pulls.pulls.length === 0) {
+    return (
+      <p className="feature-audit-result">
+        <b>No open pull request</b> changes this code.
+      </p>
+    )
+  }
+  return (
+    <>
+      <p className="feature-audit-result">
+        <b>{count(pulls.pulls.length, 'open pull request')}</b>{' '}
+        {pulls.pulls.length === 1 ? 'changes' : 'change'} this code
+      </p>
+      <ul className="feature-audit-list feature-audit-pulls">
+        {pulls.pulls.map(pull => (
+          <li key={pull.number}>
+            <a href={safeHref(pull.url)} rel="noreferrer">
+              #{pull.number} {pull.title}
+            </a>
+            <span className="hint">
+              <code>{pull.branch}</code>
+              {pull.lastCommitAt
+                ? ` · last commit ${formatDate(pull.lastCommitAt)}`
+                : ''}
+              {pull.draft ? ' · draft' : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {reviews}
     </>
   )
 }

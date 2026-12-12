@@ -17,6 +17,7 @@ import {
   branchesOf,
   changesCode,
   commitDates,
+  featuresHolding,
   findReviews,
   proposedRecords,
 } from './reviews.ts'
@@ -742,5 +743,125 @@ describe('proposedRecords in a folder of records named by their date', () => {
     } finally {
       dated.remove()
     }
+  })
+})
+
+describe('the features that a pull request changes', () => {
+  let declared: FixtureRepo
+  const pullRequest = (number: number, branch: string) => ({
+    number,
+    title: `Pull request ${number}`,
+    url: `https://github.com/o/r/pull/${number}`,
+    draft: false,
+    branch,
+  })
+
+  beforeAll(() => {
+    declared = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/adr/0001-billing.md': record(1, 'Billing', 'Accepted'),
+          'docs/adr/features.yml': [
+            'billing:',
+            '  main: 1',
+            '  paths:',
+            '    - src/billing',
+            '    - src/checkout/totals.ts',
+            'search:',
+            '  paths:',
+            '    - src/search/**',
+            'exports:',
+            '  label: Exports',
+            '',
+          ].join('\n'),
+          'src/billing/invoice.ts': 'export const a = 1\n',
+          'src/checkout/totals.ts': 'export const t = 1\n',
+          'src/search/index.ts': 'export const s = 1\n',
+          'src/mail.ts': 'export const m = 1\n',
+        },
+      },
+    ])
+    const commitOn = (branch: string, files: Record<string, string>) => {
+      declared.git('checkout', '-q', '-b', branch, 'main')
+      for (const [file, content] of Object.entries(files)) {
+        writeFileSync(join(declared.path, file), content)
+      }
+      declared.git('add', '-A')
+      declared.git(
+        '-c',
+        'user.name=Compadr',
+        '-c',
+        'user.email=fixture@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        'commit',
+        '-q',
+        '-m',
+        branch
+      )
+      declared.git('checkout', '-q', 'main')
+    }
+    commitOn('feat/totals', {
+      'src/checkout/totals.ts': 'export const t = 2\n',
+      'src/search/index.ts': 'export const s = 2\n',
+    })
+    commitOn('fix/mail', { 'src/mail.ts': 'export const m = 2\n' })
+    commitOn('fix/invoice', {
+      'src/billing/invoice.ts': 'export const a = 2\n',
+    })
+  })
+
+  afterAll(() => declared.remove())
+
+  it('reads the declared features whose paths hold a changed file', () => {
+    const features = [
+      { id: 'billing', source: 'declared' as const, paths: ['src/billing'] },
+      { id: 'search', source: 'declared' as const, paths: ['src/search/**'] },
+      { id: 'exports', source: 'declared' as const },
+      { id: 'mail', source: 'proposed' as const, paths: ['src/mail.ts'] },
+    ]
+    expect(
+      featuresHolding(features, ['src/billing/invoice.ts', 'src/mail.ts'])
+    ).toEqual(['billing'])
+    expect(featuresHolding(features, ['src/billing-old/a.ts'])).toEqual([])
+  })
+
+  it('gives the features of each branch that has an open pull request', async () => {
+    const reports = repositoryReports(
+      [{ repository: declared.path, ref: 'main', generatorVersion: '0.0.0' }],
+      {
+        pullRequests: () =>
+          Promise.resolve([
+            pullRequest(7, 'feat/totals'),
+            pullRequest(8, 'fix/mail'),
+          ]),
+      }
+    )
+    const { changes, problems } = await reports.reviews()
+    expect(problems).toEqual([])
+    expect(changes.map(c => [c.branch, c.features])).toEqual([
+      ['feat/totals', ['billing', 'search']],
+      // A branch without an open pull request carries no feature.
+      ['fix/invoice', undefined],
+      // A pull request that changes no declared feature has an empty list.
+      ['fix/mail', []],
+    ])
+  })
+
+  it('leaves the features out when the pull requests are not read', async () => {
+    const reports = repositoryReports(
+      [{ repository: declared.path, ref: 'main', generatorVersion: '0.0.0' }],
+      {
+        pullRequests: () =>
+          Promise.resolve({
+            ok: false as const,
+            problem: 'gh could not list the open pull requests',
+          }),
+      }
+    )
+    const { changes } = await reports.reviews()
+    expect(changes.every(c => c.features === undefined)).toBe(true)
+    expect(changes.every(c => c.pullRequestUnreadable === true)).toBe(true)
   })
 })

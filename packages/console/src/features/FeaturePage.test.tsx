@@ -455,6 +455,67 @@ describe('the correction of a feature in the draft', () => {
     expect(audit.queryByRole('button')).toBeNull()
   })
 
+  it('reads the open pull requests of a feature from the list of reviews', async () => {
+    const report = declaredReport()
+    const billing = {
+      ...report.features![0]!,
+      audit: {
+        tests: { files: 1, listed: ['src/billing/a.test.ts'] },
+        documents: {
+          under: { files: 0, listed: [] },
+          naming: { files: 0, listed: [] },
+          searched: true,
+        },
+      },
+    }
+    const onOpenReviews = vi.fn()
+    const branch = {
+      reportId: 'atlas--feat-a',
+      baseReportId: 'atlas',
+      branch: 'feat/a',
+      commit: 'c'.repeat(40),
+      lastCommitAt: '2026-12-10T09:00:00Z',
+      pullRequest: {
+        number: 12,
+        title: 'Prorate by the day',
+        url: 'https://github.com/acme/atlas/pull/12',
+        draft: false,
+      },
+      features: ['billing'],
+    }
+    const list = vi.fn(() =>
+      Promise.resolve({ reviews: [], changes: [branch], bases: [] })
+    )
+    render(
+      <FeaturesView
+        report={{ ...report, features: [billing] }}
+        open={{ id: 'billing', proposed: false }}
+        onOpen={vi.fn()}
+        onOpenDecision={vi.fn()}
+        onOpenDrift={vi.fn()}
+        onFirstRecord={vi.fn()}
+        pullRequests={{ reviews: { list }, baseReportId: 'atlas' }}
+        onOpenReviews={onOpenReviews}
+      />
+    )
+    const audit = within(screen.getByRole('region', { name: 'Audit' }))
+    // The rows of the report are there while the pull requests are read.
+    expect(audit.getByRole('status').textContent).toBe(
+      'Reading the pull requests…'
+    )
+    expect(audit.getByText('1 test file')).toBeTruthy()
+    expect(
+      (
+        await audit.findByRole('link', { name: '#12 Prorate by the day' })
+      ).getAttribute('href')
+    ).toBe('https://github.com/acme/atlas/pull/12')
+    expect(list).toHaveBeenCalledOnce()
+    await userEvent
+      .setup()
+      .click(audit.getByRole('button', { name: 'Open Reviews' }))
+    expect(onOpenReviews).toHaveBeenCalledOnce()
+  })
+
   it('shows None for a main decision that the folder does not hold', async () => {
     const user = userEvent.setup()
     const report = declaredReport()
