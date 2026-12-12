@@ -608,6 +608,66 @@ describe('ReviewsView', () => {
       expect(screen.queryByText(/could not read the pull requests/)).toBeNull()
     })
 
+    it('names the machine and a local draft in a local console only', async () => {
+      const view = (local?: boolean) => (
+        <ReviewsView
+          reviews={{
+            list: () =>
+              Promise.resolve({ reviews: [], changes: [change('fix-a')] }),
+          }}
+          reports={reports}
+          baseReportId="app"
+          drafting={noDrafting}
+          local={local}
+        />
+      )
+      const { unmount } = render(view(true))
+      const local = await screen.findByText(/suggest a record from the change/)
+      expect(local.textContent).toContain('The change leaves the machine.')
+      expect(local.textContent).toContain('goes into a new local draft that')
+      unmount()
+
+      render(view())
+      const hosted = await screen.findByText(/suggest a record from the change/)
+      expect(hosted.textContent).toContain(
+        'The change is sent to the assist service.'
+      )
+      expect(hosted.textContent).toContain('goes into a new draft that')
+      expect(hosted.textContent).not.toMatch(/machine|local/)
+    })
+
+    it('shows the title of a pull request after its number', async () => {
+      render(
+        <ReviewsView
+          reviews={{
+            list: () =>
+              Promise.resolve({
+                reviews: [],
+                changes: [
+                  {
+                    ...change('fix-b'),
+                    pullRequest: {
+                      number: 7,
+                      title: 'Retry a failed payment',
+                      url: 'https://github.com/acme/app/pull/7',
+                      draft: false,
+                    },
+                  },
+                ],
+              }),
+          }}
+          reports={reports}
+          baseReportId="app"
+          drafting={noDrafting}
+        />
+      )
+      const link = await screen.findByRole('link', { name: '#7' })
+      expect(link.getAttribute('href')).toBe(
+        'https://github.com/acme/app/pull/7'
+      )
+      expect(link.parentElement?.textContent).toBe('#7 Retry a failed payment')
+    })
+
     it('says when the server could not read the pull requests', async () => {
       render(
         <ReviewsView
@@ -646,7 +706,7 @@ describe('ReviewsView', () => {
       const rows = within(table).getAllByRole('row').slice(1)
       expect(rows[0]!.textContent).toContain('Pull requests not read')
       expect(rows[0]!.textContent).not.toContain('None')
-      expect(rows[1]!.textContent).toContain('#7 · previous reading')
+      expect(rows[1]!.textContent).toContain('#7 Fix b · previous reading')
     })
     const withChanges: ReviewSource = {
       list: () =>
@@ -721,7 +781,7 @@ describe('ReviewsView', () => {
       await confirmDraft(user)
       expect(asked).toEqual(['app--feat-receipts'])
       expect(
-        await within(section).findByText(/is proposed in the local draft/)
+        await within(section).findByText(/is proposed in the draft/)
       ).toBeTruthy()
       expect(within(section).getByText('propose-feat-receipts')).toBeTruthy()
       expect(within(section).getByText('Points to check (1)')).toBeTruthy()
@@ -762,7 +822,7 @@ describe('ReviewsView', () => {
       await user.click(button!)
       await confirmDraft(user)
       const proposed = await within(section).findByText(
-        /is proposed in the local draft/
+        /is proposed in the draft/
       )
       expect(proposed.textContent).toContain('2026-11-19 Receipts of a charge')
     })
@@ -877,9 +937,7 @@ describe('ReviewsView', () => {
         /^Step 2 of 2/
       )
       answered(outcome)
-      expect(
-        await screen.findByText(/is proposed in the local draft/)
-      ).toBeTruthy()
+      expect(await screen.findByText(/is proposed in the draft/)).toBeTruthy()
       expect(screen.queryByRole('status')).toBeNull()
     })
 
@@ -988,7 +1046,7 @@ describe('ReviewsView', () => {
         name: 'Branches without a proposed decision',
       })
       expect(
-        await within(section).findByText(/is proposed in the local draft/)
+        await within(section).findByText(/is proposed in the draft/)
       ).toBeTruthy()
       expect(
         within(section).getByText(/Every file of the change stays/)

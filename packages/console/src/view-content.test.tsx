@@ -73,9 +73,10 @@ describe('viewContent', () => {
     const props = (change: Partial<ViewContext>) =>
       (
         viewContent('reviews', context({ selectedId: 'app', ...change })) as {
-          props: { local: boolean; credits: unknown }
+          // The page sits in the provider that says what the server is.
+          props: { children: { props: { local: boolean; credits: unknown } } }
         }
-      ).props
+      ).props.children.props
     // A console on a workstation, as the capabilities say.
     expect(props({ localConsole: true })).toMatchObject({
       local: true,
