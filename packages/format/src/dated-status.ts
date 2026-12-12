@@ -98,17 +98,68 @@ export function readDatedStatus(entries: DatedEntry[]): DatedStatus | null {
   }
 }
 
+// "Status: accepted", "- **Status:** Accepted", "- **Statut** : acceptée". The
+// colon is required, and the value stays on the same line. Two runs of
+// spaces never sit side by side: each line is read in linear time.
+export const STATUS_LINE =
+  /^[ \t]*(?:[-*][ \t]+)?\**(?:Status|Statut)\**[ \t]*:[ \t]*(?:\*+[ \t]*)?(\S.*)$/im
+
+const STATUS_HEADING = /^## (?:Status|Statut)[ \t]*$/i
+// A status line counts under a heading only near the top of the record.
+const SUBTITLE_REACH = 30
+
+/**
+ * Whether the second-level heading at `section` is a subtitle, or the title
+ * of a record that has no first-level title: nothing but the title comes
+ * before it, and a status line follows it before any other heading. The
+ * metadata of such a record sits under that heading.
+ */
+function isSubtitle(
+  lines: readonly string[],
+  bodyStart: number,
+  section: number
+): boolean {
+  if (section < bodyStart || STATUS_HEADING.test(lines[section]!)) return false
+  let titles = 0
+  for (let i = bodyStart; i < section; i++) {
+    const line = lines[i]!
+    if (line.trim() === '') continue
+    if (!line.startsWith('# ') || ++titles > 1) return false
+  }
+  const end = Math.min(lines.length, bodyStart + SUBTITLE_REACH)
+  for (let i = section + 1; i < end; i++) {
+    const line = lines[i]!
+    if (/^#{1,6} /.test(line) || /^[ \t]*(?:```|~~~)/.test(line)) return false
+    if (STATUS_LINE.test(line)) return true
+  }
+  return false
+}
+
 /**
  * The header holds the metadata of a record: everything before the first
- * second-level section. A record without sections has no clear end of header,
- * so its header stops after the first paragraph that follows the title.
+ * second-level section. When that heading is a subtitle that a status line
+ * follows, the header goes on to the next second-level section. A record
+ * without sections has no clear end of header, so its header stops after the
+ * first paragraph that follows the title.
  */
 export function headerOf(
   lines: readonly string[],
   bodyStart: number
 ): string[] {
   const section = lines.findIndex(line => line.startsWith('## '))
-  if (section !== -1) return lines.slice(0, section)
+  if (section !== -1) {
+    if (!isSubtitle(lines, bodyStart, section)) return lines.slice(0, section)
+    const next = lines.findIndex(
+      (line, i) => i > section && line.startsWith('## ')
+    )
+    if (next !== -1) return lines.slice(0, next)
+    // No other section: the header stops after the paragraph of the status.
+    let end = lines.findIndex(
+      (line, i) => i > section && STATUS_LINE.test(line)
+    )
+    while (end < lines.length && lines[end]!.trim() !== '') end++
+    return lines.slice(0, end)
+  }
   const title = lines.findIndex(
     (line, i) => i >= bodyStart && line.startsWith('# ')
   )
@@ -117,8 +168,6 @@ export function headerOf(
   while (end < lines.length && lines[end]!.trim() !== '') end++
   return lines.slice(0, end)
 }
-
-const STATUS_HEADING = /^## (?:Status|Statut)[ \t]*$/i
 
 /** Lines of a record that may hold a dated list of states. */
 export interface DatedStatusPlace {
@@ -143,6 +192,26 @@ export function statusSectionLines(
     lines: lines.slice(heading + 1, next === -1 ? lines.length : next),
     fromFirstLine: true,
   }
+}
+
+/**
+ * The first paragraph of the `## Status` section, on one line. Returns `null`
+ * for a record without that section, or with an empty one.
+ */
+export function statusSectionParagraph(
+  lines: readonly string[]
+): string | null {
+  const place = statusSectionLines(lines)
+  if (place === null) return null
+  const start = place.lines.findIndex(line => line.trim() !== '')
+  if (start === -1) return null
+  const blank = place.lines.findIndex(
+    (line, i) => i > start && line.trim() === ''
+  )
+  return place.lines
+    .slice(start, blank === -1 ? place.lines.length : blank)
+    .map(line => line.trim())
+    .join(' ')
 }
 
 /** The lines of the header, after the frontmatter. */

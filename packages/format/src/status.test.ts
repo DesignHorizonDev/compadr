@@ -5,6 +5,7 @@ import {
   isOutOfForce,
   isRetired,
   normalizeStatus,
+  normalizeStatusParagraph,
 } from './status.ts'
 
 describe('normalizeStatus', () => {
@@ -71,6 +72,30 @@ describe('normalizeStatus', () => {
       expect(normalizeStatus(raw)).toBe('unknown')
     }
   )
+})
+
+describe('normalizeStatusParagraph', () => {
+  it('reads the first keyword of the first line', () => {
+    expect(normalizeStatusParagraph('Accepted', 'Accepted on Monday.')).toBe(
+      'accepted'
+    )
+  })
+
+  it('reads a sentence that refuses the decision as rejected', () => {
+    const line = 'The team decided not to accept this proposal.'
+    expect(normalizeStatusParagraph(line, line)).toBe('rejected')
+  })
+
+  it('keeps a keyword that comes before the refusal', () => {
+    const line = 'Accepted. The team decided against the other option.'
+    expect(normalizeStatusParagraph(line, line)).toBe('accepted')
+  })
+
+  it('returns unknown without a keyword or a refusal', () => {
+    expect(normalizeStatusParagraph('In progress', 'In progress')).toBe(
+      'unknown'
+    )
+  })
 })
 
 describe('isInForce', () => {

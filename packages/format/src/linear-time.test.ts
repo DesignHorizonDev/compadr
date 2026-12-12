@@ -79,6 +79,18 @@ const hostile: [string, () => unknown][] = [
       ),
   ],
   [
+    'a status sentence of repeated verbs',
+    () =>
+      parseAdr(
+        '0001-a.md',
+        `# T\n\n## Status\n\n${'decided not '.repeat(N / 12)}\n`
+      ),
+  ],
+  [
+    'a subtitle followed by many lines',
+    () => parseAdr('0001-a.md', `# T\n\n## Subtitle\n\n${'x\n'.repeat(N / 2)}`),
+  ],
+  [
     'a status of repeated negations',
     () => normalizeStatus('not accept '.repeat(N / 10)),
   ],
