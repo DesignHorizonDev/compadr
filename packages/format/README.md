@@ -18,7 +18,7 @@ const record = parseAdr(path, readFileSync(path, 'utf8'))
 
 A record named by its date (`20200924-use-markdown.md`, as Log4brains writes it) carries no number. `parseAdr` reads it only when `options.number` gives its rank in its folder, and `options.names` gives the ranks of the other dated records, so that a link to their file counts as a citation. The record then carries its name (the file name without `.md`) in `name`.
 
-The status comes from the frontmatter, a `Status:` line of the header or a `## Status` section. When the section holds a dated list of states (`- 2024-09-09: Accepted`), the latest state gives the status. "Approved", "Merged" and "Decided" on its own count as accepted, and "Pending" counts as proposed. A sentence such as "Decided to wait" gives no status.
+The status comes from the frontmatter, a `Status:` line of the header or a `## Status` section. The header stops at the first second-level heading. When that heading is a subtitle, or the title of a record without a first-level title, and a status line follows it in the first 30 lines, the header goes on to the next second-level heading. When the `## Status` section holds a dated list of states (`- 2024-09-09: Accepted`), the latest state gives the status. "Approved", "Merged" and "Decided" on its own count as accepted, and "Pending" counts as proposed. A sentence such as "Decided to wait" gives no status. Under `## Status`, a sentence that refuses the decision gives rejected when no status word comes before it in the first paragraph: "The team decided not to move forward with this change", "We decided against this option".
 
 The JSON schemas are part of the package:
 

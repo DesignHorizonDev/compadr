@@ -43,14 +43,10 @@ const NEGATION = /\b(?:not|never|no longer|non|pas|jamais)\s+$/
 // negation followed by more than about 30 spaces is no longer read.
 const NEGATION_REACH = 40
 
-/**
- * Reads the status of a decision from its raw text. The first keyword of the
- * text wins: "Accepted (proposed on 2026-01-02)" is accepted.
- */
-export function normalizeStatus(
-  raw: string | null | undefined
-): DecisionStatus {
-  const text = (raw ?? '').trim().toLowerCase()
+/** The first keyword of a text that no negation precedes, and its place. */
+function firstKeyword(
+  text: string
+): { index: number; status: DecisionStatus } | null {
   let best: { index: number; status: DecisionStatus } | null = null
   for (const [status, keyword] of STATUS_KEYWORDS) {
     const match = [...text.matchAll(keyword)].find(
@@ -63,7 +59,46 @@ export function normalizeStatus(
       best = { index: match.index, status }
     }
   }
-  return best?.status ?? 'unknown'
+  return best
+}
+
+/**
+ * Reads the status of a decision from its raw text. The first keyword of the
+ * text wins: "Accepted (proposed on 2026-01-02)" is accepted.
+ */
+export function normalizeStatus(
+  raw: string | null | undefined
+): DecisionStatus {
+  return firstKeyword((raw ?? '').trim().toLowerCase())?.status ?? 'unknown'
+}
+
+// A sentence that refuses the decision: "The team decided not to move forward
+// with this change", "We decided against it", "Nous avons décidé de ne pas
+// retenir cette option". Each alternative starts with a fixed word.
+const REFUSAL =
+  /\bdecided (?:not to|against)\b|\b(?:will not|won't|not to|did not|didn't) (?:move|go|proceed) (?:forward|ahead)\b|d[ée]cid[ée]e?s? de ne pas\b/
+// A status section is read on its first paragraph, up to this length.
+const PROSE_REACH = 2_000
+
+/**
+ * Reads the status that the first paragraph of a `## Status` section gives.
+ * The first keyword of its first line wins, as in `normalizeStatus`. A
+ * sentence that refuses the decision gives rejected, when it comes before
+ * that keyword or when the line holds none: "The team decided not to accept
+ * this proposal" is rejected.
+ */
+export function normalizeStatusParagraph(
+  firstLine: string,
+  paragraph: string
+): DecisionStatus {
+  const keyword = firstKeyword(firstLine.trim().toLowerCase())
+  const refusal = REFUSAL.exec(
+    paragraph.trim().toLowerCase().slice(0, PROSE_REACH)
+  )
+  if (refusal !== null && (keyword === null || refusal.index < keyword.index)) {
+    return 'rejected'
+  }
+  return keyword?.status ?? 'unknown'
 }
 
 /**

@@ -4,6 +4,7 @@
 import {
   datedEntries,
   headerLines,
+  headerOf,
   readDatedStatus,
   statusSectionLines,
   type DatedStatusPlace,
@@ -119,9 +120,20 @@ export function acceptRecordStatus(markdown: string, date: string): string {
     }
   }
   const start = frontmatter === null ? 0 : frontmatter[0].length
-  const section = SECTION.exec(markdown.slice(start))
-  const end = section === null ? markdown.length : start + section.index
-  const header = markdown.slice(start, end)
+  const lines = markdown.split('\n').map(line => line.replace(/\r$/, ''))
+  const bodyStart =
+    frontmatter === null
+      ? 0
+      : frontmatter[0].replace(/\r?\n$/, '').split('\n').length
+  // The header as the parser reads it, with a subtitle that a status line
+  // follows. A record without sections is searched whole.
+  const end = SECTION.test(markdown.slice(start))
+    ? markdown
+        .split('\n')
+        .slice(0, headerOf(lines, bodyStart).length)
+        .reduce((length, line) => length + line.length + 1, 0)
+    : markdown.length
+  const header = markdown.slice(start, Math.max(start, end))
   const line = STATUS_LINE.exec(header)
   if (line !== null) {
     const [whole, before, rest] = line as unknown as [string, string, string]
@@ -135,7 +147,6 @@ export function acceptRecordStatus(markdown: string, date: string): string {
       markdown.slice(start + line.index + whole.length)
     )
   }
-  const lines = markdown.split('\n').map(line => line.replace(/\r$/, ''))
   const fromSection = addDatedEntry(markdown, statusSectionLines(lines), date)
   if (fromSection !== null) return fromSection
   const sectionStatus = STATUS_SECTION.exec(markdown)
@@ -154,10 +165,6 @@ export function acceptRecordStatus(markdown: string, date: string): string {
       markdown.slice(sectionStatus.index + whole.length)
     )
   }
-  const bodyStart =
-    frontmatter === null
-      ? 0
-      : frontmatter[0].replace(/\r?\n$/, '').split('\n').length
   const fromHeader = addDatedEntry(
     markdown,
     headerLines(lines, bodyStart),

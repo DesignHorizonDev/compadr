@@ -569,3 +569,142 @@ describe('a status written as a dated list', () => {
     ).toBe('unknown')
   })
 })
+
+describe('a status line under a subtitle', () => {
+  const read = (markdown: string) => {
+    const document = parseAdr('docs/adr/0012-checkout.md', markdown)!
+    return {
+      rawStatus: document.rawStatus,
+      status: document.status,
+      date: document.date,
+    }
+  }
+
+  it('reads the status line that follows a subtitle', () => {
+    expect(
+      read(
+        [
+          '# Shop: annex C',
+          '',
+          '## The checkout and the payment',
+          '',
+          '*Complement to annex B. August 2026*',
+          '',
+          '**Status:** approved. This annex prevails over annex B.',
+          '',
+          '---',
+          '',
+          '## 1. Scope',
+          '',
+          'Text.',
+        ].join('\n')
+      )
+    ).toEqual({
+      rawStatus: 'approved. This annex prevails over annex B.',
+      status: 'accepted',
+      date: null,
+    })
+  })
+
+  it('reads the header of a record whose title is a second-level heading', () => {
+    expect(
+      read(
+        '## ADR 12: Use a queue for the checkout\n\nStatus: proposed\n\nDeciders: Ana, Bo\n\nDate: 2024-03-21\n\n## Context\n\nText.\n'
+      )
+    ).toEqual({ rawStatus: 'proposed', status: 'proposed', date: '2024-03-21' })
+    expect(
+      parseAdr(
+        '0012-a.md',
+        '## ADR 12: Use a queue\n\nStatus: proposed\n\nDeciders: Ana, Bo\n\n## Context\n'
+      )!.deciders
+    ).toEqual(['Ana', 'Bo'])
+  })
+
+  it('stops the header after the paragraph of the status when no section follows', () => {
+    const document = parseAdr(
+      '0012-a.md',
+      '# T\n\n## Subtitle\n\nStatus: accepted\nDate: 2024-03-21\n\nThis text amends ADR-0003 in passing.\n'
+    )!
+    expect(document).toMatchObject({ status: 'accepted', date: '2024-03-21' })
+    expect(document.amends).toEqual([])
+  })
+
+  it.each([
+    [
+      'the heading follows a paragraph',
+      '# T\n\nAn introduction.\n\n## Notes\n\nStatus: accepted\n',
+    ],
+    [
+      'another heading comes before the line',
+      '# T\n\n## Context\n\nText.\n\n## Decision\n\nStatus: accepted\n',
+    ],
+    [
+      'a third-level heading comes before the line',
+      '# T\n\n## Context\n\n### Today\n\nStatus: accepted\n',
+    ],
+    [
+      'the line sits in a code block',
+      '# T\n\n## Context\n\n```yaml\nStatus: accepted\n```\n',
+    ],
+    [
+      'the line sits far from the top',
+      `# T\n\n## Context\n\n${'A line of context.\n'.repeat(30)}\nStatus: accepted\n`,
+    ],
+  ])('reads no status when %s', (_case, markdown) => {
+    expect(read(markdown)).toMatchObject({ rawStatus: '', status: 'unknown' })
+  })
+
+  it('keeps the frontmatter first', () => {
+    expect(
+      read(
+        '---\nstatus: rejected\n---\n# T\n\n## Subtitle\n\nStatus: accepted\n\n## Context\n'
+      ).status
+    ).toBe('rejected')
+  })
+})
+
+describe('a status written as a sentence under `## Status`', () => {
+  const status = (section: string) =>
+    parseAdr(
+      'rfcs/0010-tracing.md',
+      `# 10. Internal tracing\n\n## Status\n\n${section}\n\n## Context\n\nText.\n`
+    )!.status
+
+  it.each([
+    'The team decided not to move forward with this change. A cheaper path exists.',
+    'After the review, the team decided\nnot to move forward with this change.',
+    'We decided against this option.',
+    'The team decided not to accept this proposal.',
+    'This change will not move forward.',
+    "L'équipe a décidé de ne pas retenir cette option.",
+  ])('reads %j as rejected', section => {
+    expect(status(section)).toBe('rejected')
+  })
+
+  it.each([
+    [
+      'Accepted. We decided not to move forward with the second option.',
+      'accepted',
+    ],
+    ['Proposed\n\nThe team decided against the first draft.', 'proposed'],
+    ['The team decided to wait for the next release.', 'unknown'],
+    ['The team has not decided yet.', 'unknown'],
+  ] as const)('reads %j as %s', (section, expected) => {
+    expect(status(section)).toBe(expected)
+  })
+
+  it('keeps the first line as the raw status', () => {
+    expect(
+      parseAdr(
+        '0010-a.md',
+        '# T\n\n## Status\n\nAfter the review, the team decided\nnot to move forward.\n'
+      )!.rawStatus
+    ).toBe('After the review, the team decided')
+  })
+
+  it('reads a sentence on a status line as before', () => {
+    expect(
+      parseAdr('0010-a.md', '# T\n\nStatus: Decided against\n')!.status
+    ).toBe('unknown')
+  })
+})

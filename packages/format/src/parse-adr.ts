@@ -7,13 +7,19 @@ import {
   parseDatedFileName,
 } from './adr-file.ts'
 import { AMENDED_BY, AMENDMENT_WORD, AMENDS } from './relation-words.ts'
-import { normalizeStatus, type DecisionStatus } from './status.ts'
+import {
+  normalizeStatus,
+  normalizeStatusParagraph,
+  type DecisionStatus,
+} from './status.ts'
 import {
   datedEntries,
   headerLines,
   headerOf,
   readDatedStatus,
   statusSectionLines,
+  statusSectionParagraph,
+  STATUS_LINE,
   type DatedStatusPlace,
 } from './dated-status.ts'
 
@@ -102,11 +108,6 @@ export interface CheckedEntry {
 }
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---(?:\n|$)/
-// "Status: accepted", "- **Status:** Accepted", "- **Statut** : acceptée". The
-// colon is required, and the value stays on the same line. Two runs of
-// spaces never sit side by side: each line is read in linear time.
-const STATUS_LINE =
-  /^[ \t]*(?:[-*][ \t]+)?\**(?:Status|Statut)\**[ \t]*:[ \t]*(?:\*+[ \t]*)?(\S.*)$/im
 const STATUS_SECTION =
   /^## (?:Status|Statut)[ \t]*\n(?:[ \t]*\n)*[ \t]*(\S.*)$/im
 const DATE_LINE =
@@ -323,7 +324,8 @@ function countLines(text: string): number {
  * named by its date when `options.number` does not give its rank.
  *
  * The status and the date are read from the YAML frontmatter, then from a
- * `Status:` line of the header, then from a `## Status` section.
+ * `Status:` line of the header, then from a `## Status` section. The header
+ * includes a subtitle that a status line follows.
  */
 export function parseAdr(
   path: string,
@@ -367,7 +369,15 @@ export function parseAdr(
     STATUS_SECTION.exec(text)?.[1] ??
     ''
   ).trim()
-  const status = dated?.status ?? normalizeStatus(rawStatus)
+  // A `## Status` section may write the status as a sentence: the reading
+  // then covers its first paragraph.
+  const paragraph =
+    written === null && dated === null ? statusSectionParagraph(lines) : null
+  const status =
+    dated?.status ??
+    (paragraph === null
+      ? normalizeStatus(rawStatus)
+      : normalizeStatusParagraph(rawStatus, paragraph))
   const date = frontmatter?.date ?? DATE_LINE.exec(header)?.[1] ?? null
 
   const titleLine = lines.slice(bodyStart).find(line => line.startsWith('# '))

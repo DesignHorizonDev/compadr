@@ -30,6 +30,14 @@ describe('acceptRecordStatus', () => {
       '# 7. Retries\n\n## Status\n\nAccepted (2026-11-17)\n\n## Decision\n\nStatus: proposed in the text stays.\n',
     ],
     [
+      '# Shop: annex C\n\n## The checkout\n\n**Status:** proposed\n\n## 1. Scope\n\nStatus: proposed in the text stays.\n',
+      '# Shop: annex C\n\n## The checkout\n\n**Status:** accepted (2026-11-17)\n\n## 1. Scope\n\nStatus: proposed in the text stays.\n',
+    ],
+    [
+      '## ADR 7: Retries\r\n\r\nStatus: proposed\r\n\r\n## Context\r\n',
+      '## ADR 7: Retries\r\n\r\nStatus: accepted (2026-11-17)\r\n\r\n## Context\r\n',
+    ],
+    [
       '---\nstatus: proposed # until the review\ndate: 2026-10-01\n---\n# 7. Retries\n',
       '---\nstatus: accepted\ndate: 2026-10-01\n---\n# 7. Retries\n',
     ],
