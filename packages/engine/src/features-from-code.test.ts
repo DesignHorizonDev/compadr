@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import {
   isSourceFile,
+  isTestFile,
   packageFolders,
   packageName,
   proposeFeaturesFromCode,
@@ -26,6 +27,63 @@ describe('isSourceFile', () => {
     expect(isSourceFile('bench/read.go')).toBe(false)
     // A folder of tools or scripts can be the product.
     expect(isSourceFile('tools/release.ts')).toBe(true)
+  })
+
+  it('leaves out a test that only its name marks', () => {
+    expect(isSourceFile('vfs/fs_test.go')).toBe(false)
+    expect(isSourceFile('billing/test_invoice.py')).toBe(false)
+    expect(isSourceFile('lib/billing/invoice_spec.rb')).toBe(false)
+    expect(isSourceFile('src/invoice.spec.tsx')).toBe(false)
+    // The rule reads the name in any language, and a helper named as a test.
+    expect(isSourceFile('src/parser_test.ts')).toBe(false)
+    expect(isSourceFile('src/split_test.rs')).toBe(false)
+    expect(isSourceFile('billing/test_utils.py')).toBe(false)
+    // A name that only holds the word is not a test.
+    expect(isSourceFile('billing/testing.py')).toBe(true)
+    expect(isSourceFile('src/contest.ts')).toBe(true)
+    expect(isSourceFile('src/latest_test_run.go')).toBe(true)
+  })
+})
+
+describe('isTestFile', () => {
+  it('reads a test from its name or from its folder', () => {
+    expect(isTestFile('src/billing/invoice.test.ts')).toBe(true)
+    expect(isTestFile('src/billing/invoice.spec.tsx')).toBe(true)
+    expect(isTestFile('vfs/fs_test.go')).toBe(true)
+    expect(isTestFile('billing/test_invoice.py')).toBe(true)
+    expect(isTestFile('lib/billing/invoice_spec.rb')).toBe(true)
+    expect(isTestFile('src/billing/__tests__/invoice.ts')).toBe(true)
+    // A helper of code in a folder of tests, or named as a test, counts.
+    expect(isTestFile('billing/tests/conftest.py')).toBe(true)
+    expect(isTestFile('billing/test_utils.py')).toBe(true)
+    expect(isTestFile('src/parser_test.ts')).toBe(true)
+    expect(isTestFile('packages/e2e/checkout.ts')).toBe(true)
+  })
+
+  it('leaves out the source code, the data and the fixtures of the tests', () => {
+    expect(isTestFile('src/billing/invoice.ts')).toBe(false)
+    expect(isTestFile('src/billing/invoice.stories.tsx')).toBe(false)
+    expect(isTestFile('src/billing/tests/README.md')).toBe(false)
+    expect(isTestFile('src/billing/tests/data.json')).toBe(false)
+    expect(isTestFile('src/billing/tests/fixtures/invoice.ts')).toBe(false)
+    expect(isTestFile('internal/testdata/sample.go')).toBe(false)
+    expect(isTestFile('node_modules/x/test/a.js')).toBe(false)
+  })
+
+  it('never keeps a file that isSourceFile keeps', () => {
+    for (const file of [
+      'src/a.ts',
+      'src/a.test.ts',
+      'src/__tests__/a.ts',
+      'pkg/a_test.go',
+      'pkg/test_a.py',
+      'tools/a.ts',
+    ]) {
+      expect([file, isSourceFile(file) && isTestFile(file)]).toEqual([
+        file,
+        false,
+      ])
+    }
   })
 })
 

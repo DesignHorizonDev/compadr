@@ -708,3 +708,111 @@ describe('a status written as a sentence under `## Status`', () => {
     ).toBe('unknown')
   })
 })
+
+describe('a status written in a table', () => {
+  const read = (markdown: string) => parseAdr('0010-cache.md', markdown)!
+
+  it('reads the Status row of a table of the header', () => {
+    const adr = read(
+      '# Cache\n\n|Metadata|Value|\n|--------|-----|\n|Date    |2021-07-21|\n|Status  |Approved|\n|Tags    |client|\n\n## Context\n\nText.\n'
+    )
+    expect(adr.status).toBe('accepted')
+    expect(adr.rawStatus).toBe('Approved')
+  })
+
+  it('reads the Status row of a table that opens the Status section', () => {
+    const adr = read(
+      '# Cache\n\n## Status\n\n| Stage          | State        |\n| -------------- | ------------ |\n| Status         | Accepted ✅  |\n| Implementation | Adopted ✅   |\n\n## Context\n'
+    )
+    expect(adr.status).toBe('accepted')
+    expect(adr.rawStatus).toBe('Accepted ✅')
+  })
+
+  it.each([
+    ['| **Status** | Proposed |', 'proposed'],
+    ['| Statut | acceptée |', 'accepted'],
+    ['|status|Rejected|', 'rejected'],
+    ['| Status | Deprecated', 'deprecated'],
+    ['  | Status | Not accepted |', 'unknown'],
+  ] as const)('reads the row "%s" as %s', (row, status) => {
+    expect(
+      read(`# Cache\n\n| Field | Value |\n|---|---|\n${row}\n\n## Context\n`)
+        .status
+    ).toBe(status)
+  })
+
+  it('reads the decisions that a superseded row names', () => {
+    const adr = read(
+      '# Cache\n\n## Status\n\n| Stage | State |\n| --- | --- |\n| Status | Superseded by [ADR-0012](./0012-store.md) ⚠️ |\n'
+    )
+    expect(adr.status).toBe('superseded')
+    expect(adr.supersededBy).toEqual([12])
+  })
+
+  it('does not read the header row of a table as a status', () => {
+    // The index of a folder: "Status" names a column.
+    const index = read(
+      '# Records\n\n| Status | Record |\n|--------|--------|\n| Accepted | 0001 |\n| Proposed | 0002 |\n\n## Notes\n'
+    )
+    expect(index.status).toBe('unknown')
+    expect(
+      read(
+        '# Cache\n\n## Status\n\n| Stage | Status |\n| --- | --- |\n| Approved | 🚧 |\n'
+      ).status
+    ).toBe('unknown')
+  })
+
+  it('does not read a row with an empty cell, or another row', () => {
+    expect(
+      read(
+        '# Cache\n\n| Field | Value |\n|---|---|\n| Status | |\n\n## Context\n'
+      ).status
+    ).toBe('unknown')
+    expect(
+      read(
+        '# Cache\n\n| Field | Value |\n|---|---|\n| Implementation | Accepted |\n| Status of the work | Accepted |\n\n## Context\n'
+      ).status
+    ).toBe('unknown')
+  })
+
+  it('does not read a table outside the header and the start of the Status section', () => {
+    expect(
+      read(
+        '# Cache\n\n## Context\n\n| Field | Value |\n|---|---|\n| Status | Accepted |\n'
+      ).status
+    ).toBe('unknown')
+    // The section starts with a sentence: the sentence gives the status.
+    expect(
+      read(
+        '# Cache\n\n## Status\n\nProposed.\n\n| Field | Value |\n|---|---|\n| Status | Accepted |\n'
+      ).status
+    ).toBe('proposed')
+  })
+
+  it('reads the frontmatter and a Status line before a table', () => {
+    expect(
+      read(
+        '---\nstatus: rejected\n---\n# Cache\n\n| Status | Accepted |\n\n## Context\n'
+      ).status
+    ).toBe('rejected')
+    expect(
+      read(
+        '# Cache\n\nStatus: proposed\n\n| Status | Accepted |\n\n## Context\n'
+      ).status
+    ).toBe('proposed')
+  })
+
+  it('reads a table of the header before the Status section', () => {
+    expect(
+      read('# Cache\n\n| Status | Accepted |\n\n## Status\n\nProposed\n').status
+    ).toBe('accepted')
+  })
+
+  it('reads a record with Windows line ends', () => {
+    expect(
+      read(
+        '# Cache\r\n\r\n|Metadata|Value|\r\n|---|---|\r\n|Status|Approved|\r\n\r\n## Context\r\n'
+      ).rawStatus
+    ).toBe('Approved')
+  })
+})

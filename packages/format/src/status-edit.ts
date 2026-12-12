@@ -5,7 +5,9 @@ import {
   datedEntries,
   headerLines,
   headerOf,
+  headerStatusCell,
   readDatedStatus,
+  statusSectionCell,
   statusSectionLines,
   type DatedStatusPlace,
 } from './dated-status.ts'
@@ -96,8 +98,9 @@ function addDatedEntry(
 /**
  * The record with its status changed to accepted on `date`
  * (YYYY-MM-DD): in the YAML frontmatter, else in a `Status:` line of the
- * header, else in a `## Status` section, else in dated lines of the header,
- * as the parser reads it. A dated list of states gets a new entry. Throws a
+ * header, else in a table row (`| Status | Proposed |`), else in a
+ * `## Status` section, else in dated lines of the header, as the parser
+ * reads it. In a table, only the value of the cell changes. A dated list of states gets a new entry. Throws a
  * StatusEditError when the record has no status, or is not proposed.
  */
 export function acceptRecordStatus(markdown: string, date: string): string {
@@ -145,6 +148,23 @@ export function acceptRecordStatus(markdown: string, date: string): string {
       markdown.slice(0, start + line.index) +
       replaced +
       markdown.slice(start + line.index + whole.length)
+    )
+  }
+  const cell = headerStatusCell(lines, bodyStart) ?? statusSectionCell(lines)
+  if (cell !== null) {
+    checkProposed(cell.value)
+    const row = lines[cell.line]!
+    const french =
+      /statut/i.test(row.slice(0, cell.start)) || /proposée/i.test(cell.value)
+    const at =
+      markdown
+        .split('\n')
+        .slice(0, cell.line)
+        .reduce((length, line) => length + line.length + 1, 0) + cell.start
+    return (
+      markdown.slice(0, at) +
+      acceptedValue(cell.value, french, date) +
+      markdown.slice(at + cell.value.length)
     )
   }
   const fromSection = addDatedEntry(markdown, statusSectionLines(lines), date)

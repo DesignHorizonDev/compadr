@@ -50,14 +50,49 @@ export interface CodePackage {
   name: string | null
 }
 
+/** Folders whose files of code are tests. */
+const TEST_FOLDERS = new Set(['test', 'tests', '__tests__', 'e2e'])
+
+/**
+ * Names that mark a file of code as a test: `.test.` or `.spec.` before the
+ * extension (`invoice.test.ts`), `_test` before the extension in any
+ * language (`invoice_test.go`, `parser_test.ts`), `_spec.rb`, and
+ * `test_*.py` (`test_invoice.py`, and a helper such as `test_utils.py`).
+ */
+const TEST_NAME =
+  /\.(?:test|spec)\.[a-z]+$|_test\.[a-z]+$|_spec\.rb$|^test_[^/]*\.py$/i
+
+/** Whether the name of a file has the extension of a file of code. */
+function hasSourceExtension(name: string): boolean {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 && SOURCE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase())
+}
+
+/**
+ * Whether a tracked file is a test: a file of code that its name or one of
+ * its folders marks as a test. A file of code in a folder of tests is a
+ * test, even a helper such as `tests/conftest.py`. The data and the
+ * fixtures of the tests are not tests.
+ */
+export function isTestFile(file: string): boolean {
+  const parts = file.split('/')
+  const name = parts[parts.length - 1]!
+  if (!hasSourceExtension(name)) return false
+  if (TEST_NAME.test(name)) return true
+  const folders = parts.slice(0, -1)
+  return (
+    folders.some(part => TEST_FOLDERS.has(part)) &&
+    !folders.some(part => SKIPPED_FOLDERS.has(part) && !TEST_FOLDERS.has(part))
+  )
+}
+
 /** Whether a tracked file is source code that a feature can hold. */
 export function isSourceFile(file: string): boolean {
   const parts = file.split('/')
   if (parts.slice(0, -1).some(part => SKIPPED_FOLDERS.has(part))) return false
   const name = parts[parts.length - 1]!
-  if (/\.(test|spec|stories)\.[a-z]+$/i.test(name)) return false
-  const dot = name.lastIndexOf('.')
-  return dot > 0 && SOURCE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase())
+  if (TEST_NAME.test(name) || /\.stories\.[a-z]+$/i.test(name)) return false
+  return hasSourceExtension(name)
 }
 
 /** The manifests of a package, in the order that gives its name. */

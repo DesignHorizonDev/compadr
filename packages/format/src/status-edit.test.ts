@@ -73,6 +73,39 @@ describe('acceptRecordStatus', () => {
   })
 })
 
+describe('acceptRecordStatus on a table', () => {
+  it.each([
+    [
+      '# 7. Retries\n\n|Metadata|Value|\n|--------|-----|\n|Date    |2026-10-04|\n|Status  |Proposed|\n|Tags    |client|\n\n## Context\n\n| Status | Proposed |\n',
+      '# 7. Retries\n\n|Metadata|Value|\n|--------|-----|\n|Date    |2026-10-04|\n|Status  |Accepted (2026-11-17)|\n|Tags    |client|\n\n## Context\n\n| Status | Proposed |\n',
+    ],
+    [
+      '# 7. Retries\n\n## Status\n\n| Stage          | State       |\n| -------------- | ----------- |\n| Status         | Proposed ❓ |\n| Implementation | Not planned |\n\n## Context\n',
+      '# 7. Retries\n\n## Status\n\n| Stage          | State       |\n| -------------- | ----------- |\n| Status         | Accepted (2026-11-17) |\n| Implementation | Not planned |\n\n## Context\n',
+    ],
+    [
+      '# 7. Relances\r\n\r\n| Champ | Valeur |\r\n|---|---|\r\n| **Statut** | proposée |\r\n\r\n## Contexte\r\n',
+      '# 7. Relances\r\n\r\n| Champ | Valeur |\r\n|---|---|\r\n| **Statut** | acceptée (2026-11-17) |\r\n\r\n## Contexte\r\n',
+    ],
+    [
+      '# 7. Retries\n\n| Field | Value |\n|---|---|\n| Cost | $1 and $& |\n| Status | Draft\n\n## Context\n',
+      '# 7. Retries\n\n| Field | Value |\n|---|---|\n| Cost | $1 and $& |\n| Status | Accepted (2026-11-17)\n\n## Context\n',
+    ],
+  ])('accepts %j', (before, after) => {
+    expect(statusOf(before)).toBe('proposed')
+    expect(accept(before)).toBe(after)
+    expect(statusOf(after)).toBe('accepted')
+  })
+
+  it('refuses a table whose status is not proposed', () => {
+    expect(() =>
+      accept(
+        '# 7. Retries\n\n| Field | Value |\n|---|---|\n| Status | Approved |\n\n## Context\n'
+      )
+    ).toThrow('the record is accepted, not proposed')
+  })
+})
+
 describe('acceptRecordStatus on a dated list', () => {
   it('adds an entry after the latest one', () => {
     const before =

@@ -27,6 +27,43 @@ const hostile: [string, () => unknown][] = [
     () => parseAdr('0001-a.md', `# T\n\nStatus:${' '.repeat(N)}\n`),
   ],
   [
+    'a Status row of spaces',
+    () => parseAdr('0001-a.md', `# T\n\n| Status |${' '.repeat(N)}\n\n## C\n`),
+  ],
+  [
+    'a Status row of stars',
+    () => parseAdr('0001-a.md', `# T\n\n| ${'*'.repeat(N)}Status\n\n## C\n`),
+  ],
+  [
+    'a table rule of dashes after a Status row',
+    () =>
+      parseAdr(
+        '0001-a.md',
+        `# T\n\n| Status | a |\n|${'-'.repeat(N)}x\n\n## C\n`
+      ),
+  ],
+  [
+    'a Status section of table rows',
+    () =>
+      parseAdr(
+        '0001-a.md',
+        `# T\n\n## Status\n\n${'| a | b |\n'.repeat(N / 10)}`
+      ),
+  ],
+  [
+    'the acceptance of a Status row of spaces',
+    () => {
+      try {
+        acceptRecordStatus(
+          `# T\n\n| Status | proposed${' '.repeat(N)}\n\n## C\n`,
+          '2026-11-17'
+        )
+      } catch {
+        // Only the time counts.
+      }
+    },
+  ],
+  [
     'a Date line of spaces',
     () => parseAdr('0001-a.md', `# T\n\nDate:${' '.repeat(N)}\n`),
   ],
