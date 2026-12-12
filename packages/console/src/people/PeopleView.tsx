@@ -87,25 +87,35 @@ export function PeopleView({ portal, me }: { portal: PortalSource; me: Me }) {
           </p>
         )}
         <div className="table-wrap">
-          <table className="signals">
-            <thead>
-              <tr>
-                <th scope="col">Person</th>
-                <th scope="col">Role</th>
-                <th scope="col">Last sign-in</th>
-                {admin && <th scope="col">Editor seat</th>}
+          <table className="signals signals-stack" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  Person
+                </th>
+                <th scope="col" role="columnheader">
+                  Role
+                </th>
+                <th scope="col" role="columnheader">
+                  Last sign-in
+                </th>
+                {admin && (
+                  <th scope="col" role="columnheader">
+                    Editor seat
+                  </th>
+                )}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {people.value.people.map(person => (
-                <tr key={person.login}>
-                  <td>
+                <tr key={person.login} role="row">
+                  <td role="cell">
                     {person.name}
                     <p className="muted">
                       <code>{person.login}</code>
                     </p>
                   </td>
-                  <td>
+                  <td role="cell" data-label="Role">
                     {
                       ROLES[
                         person.admin
@@ -118,9 +128,11 @@ export function PeopleView({ portal, me }: { portal: PortalSource; me: Me }) {
                       ]
                     }
                   </td>
-                  <td className="muted">{formatDate(person.lastSeenAt)}</td>
+                  <td role="cell" className="muted" data-label="Last sign-in">
+                    {formatDate(person.lastSeenAt)}
+                  </td>
                   {admin && (
-                    <td>
+                    <td role="cell" data-label="Editor seat">
                       {person.admin ? (
                         <span className="muted">Always</span>
                       ) : (

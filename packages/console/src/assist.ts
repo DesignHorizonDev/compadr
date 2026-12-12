@@ -283,7 +283,7 @@ function isEstimate(value: unknown): value is AssistEstimate {
 export async function fetchEstimateAnswer(
   kind: EstimatedKind,
   body: { report: string; decision?: number },
-  fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
+  fetch: typeof globalThis.fetch = pageFetch
 ): Promise<EstimateAnswer> {
   if ((await assistAvailability(fetch)).estimates === false) {
     return { state: 'none' }
@@ -355,9 +355,35 @@ async function failure(response: Response, url: string): Promise<Error> {
   )
 }
 
-/** What the server offers, or nothing when it does not ask the service. */
-export async function assistAvailability(
-  fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
+/** The fetch of the page. It keeps one identity, so that its reads are shared. */
+const pageFetch: typeof globalThis.fetch = (input, init) =>
+  globalThis.fetch(input, init)
+
+/** The reads of what the server offers that have not answered yet, by fetch. */
+const pendingAvailability = new WeakMap<
+  typeof globalThis.fetch,
+  Promise<AssistAvailability>
+>()
+
+/**
+ * What the server offers, or nothing when it does not ask the service.
+ * Callers that ask while a read is under way share its answer, so a page
+ * that asks for several features sends one request.
+ */
+export function assistAvailability(
+  fetch: typeof globalThis.fetch = pageFetch
+): Promise<AssistAvailability> {
+  const pending = pendingAvailability.get(fetch)
+  if (pending !== undefined) return pending
+  const read = readAvailability(fetch).finally(() => {
+    pendingAvailability.delete(fetch)
+  })
+  pendingAvailability.set(fetch, read)
+  return read
+}
+
+async function readAvailability(
+  fetch: typeof globalThis.fetch
 ): Promise<AssistAvailability> {
   const response = await fetch(ASSIST_API, {
     headers: { accept: 'application/json' },
@@ -376,7 +402,7 @@ export async function assistAvailability(
 }
 
 export function httpDraftDecisionSource(
-  fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
+  fetch: typeof globalThis.fetch = pageFetch
 ): DraftDecisionSource {
   const route = (id: string) => `${ASSIST_API}/${encodeURIComponent(id)}/draft`
   return {
@@ -426,7 +452,7 @@ export function httpDraftDecisionSource(
 }
 
 export function httpPlainSource(
-  fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
+  fetch: typeof globalThis.fetch = pageFetch
 ): PlainSource {
   const route = (id: string, decision: number) =>
     `${ASSIST_API}/${encodeURIComponent(id)}/plain/${decision}`

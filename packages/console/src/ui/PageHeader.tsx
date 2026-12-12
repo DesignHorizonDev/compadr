@@ -17,7 +17,10 @@ export function PageHeader({
   return (
     <header className="ui-page-header">
       <div className="ui-page-heading">
-        <h1 className="ui-page-title">{title}</h1>
+        {/* The console moves the focus here when a person chooses a view. */}
+        <h1 className="ui-page-title" tabIndex={-1}>
+          {title}
+        </h1>
         {meta !== undefined && <div className="ui-page-meta">{meta}</div>}
       </div>
       {actions !== undefined && (

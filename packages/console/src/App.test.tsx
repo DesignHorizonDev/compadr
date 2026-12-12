@@ -300,6 +300,66 @@ describe('the menu on a narrow screen', () => {
   })
 })
 
+describe('the keyboard', () => {
+  it('reaches a link past the menu first, which leads to the content', async () => {
+    const { user, container } = renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    const address = window.location.href
+
+    await user.tab()
+    const link = screen.getByRole('link', { name: 'Skip to the content' })
+    expect(document.activeElement).toBe(link)
+    await user.keyboard('{Enter}')
+
+    expect(document.activeElement).toBe(container.querySelector('main'))
+    // The address names the view: the link adds no anchor to it.
+    expect(window.location.href).toBe(address)
+  })
+
+  it('moves the focus to the title of the view that the menu opens', async () => {
+    const { user } = renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+
+    await user.click(screen.getByRole('button', { name: 'Reviews' }))
+
+    const title = screen.getByRole('heading', { level: 1, name: 'Reviews' })
+    expect(document.activeElement).toBe(title)
+  })
+
+  it('leaves the focus on the repository list when its value changes the page', async () => {
+    const { user } = renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    const list = select('Repository')
+    list.focus()
+
+    // "All repositories" opens the Overview.
+    await user.selectOptions(list, '')
+    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    expect(document.activeElement).toBe(list)
+
+    // A repository chosen there opens its Drift view.
+    await user.selectOptions(list, 'billing-web')
+    await screen.findByRole('heading', { level: 1, name: 'Drift' })
+    expect(document.activeElement).toBe(list)
+  })
+
+  it('leaves the focus on the reference list when its value changes the report', async () => {
+    const { user } = renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    const list = select('Git reference')
+    list.focus()
+    await user.selectOptions(list, 'api-develop')
+    await screen.findByText(/develop at commit 9a8b7c6d/)
+    expect(document.activeElement).toBe(list)
+  })
+
+  it('leaves the focus in place when the console opens', async () => {
+    renderApp()
+    await screen.findByText(/main at commit 4f1c2a9e/)
+    expect(document.activeElement).toBe(document.body)
+  })
+})
+
 describe('a next step of the Overview', () => {
   it('opens Drift on the level it names, for its repository only', async () => {
     const reports: Record<string, DriftReport> = {

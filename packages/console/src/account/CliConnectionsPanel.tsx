@@ -161,23 +161,33 @@ export function CliConnectionsPanel({
         </p>
       ) : (
         <div className="table-wrap">
-          <table className="signals">
-            <thead>
-              <tr>
-                {admin && <th scope="col">Person</th>}
-                <th scope="col">Machine</th>
-                <th scope="col">Last used</th>
-                <th scope="col">Expires</th>
-                <th scope="col">
+          <table className="signals signals-stack" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                {admin && (
+                  <th scope="col" role="columnheader">
+                    Person
+                  </th>
+                )}
+                <th scope="col" role="columnheader">
+                  Machine
+                </th>
+                <th scope="col" role="columnheader">
+                  Last used
+                </th>
+                <th scope="col" role="columnheader">
+                  Expires
+                </th>
+                <th scope="col" role="columnheader">
                   <span className="visually-hidden">Action</span>
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {rows.map(connection => (
-                <tr key={connection.id}>
+                <tr key={connection.id} role="row">
                   {admin && (
-                    <td>
+                    <td role="cell">
                       {connection.login ? (
                         <code>{connection.login}</code>
                       ) : (
@@ -185,7 +195,7 @@ export function CliConnectionsPanel({
                       )}
                     </td>
                   )}
-                  <td>
+                  <td role="cell" data-label={admin ? 'Machine' : undefined}>
                     {connection.machine ?? (
                       <span className="muted">Unnamed machine</span>
                     )}
@@ -193,17 +203,17 @@ export function CliConnectionsPanel({
                       Connected {formatDate(connection.createdAt)}
                     </p>
                   </td>
-                  <td className="muted">
+                  <td role="cell" className="muted" data-label="Last used">
                     {connection.lastUsedAt === null
                       ? 'Never'
                       : formatDate(connection.lastUsedAt)}
                   </td>
-                  <td className="muted">
+                  <td role="cell" className="muted" data-label="Expires">
                     {connection.expiresAt === null
                       ? '–'
                       : formatDate(connection.expiresAt)}
                   </td>
-                  <td>
+                  <td role="cell">
                     {isExpired(connection, readAt) ? (
                       <span className="muted">Expired</span>
                     ) : confirming === connection.id ? (
