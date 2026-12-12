@@ -1,7 +1,7 @@
 // The correction of a declared feature: a form in the right column of its
 // page, which adds one commit to the draft. Only the entry of the feature in
 // features.yml changes.
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { DriftReport, Feature } from '@compadr/format'
 import { FEATURE_GLOSSARY, isCodePath } from '@compadr/format'
 import { decisionLabelIn } from '../drift/signals.ts'
@@ -11,14 +11,24 @@ import { Button, Card } from '../ui/index.ts'
 export function FeatureForm({
   report,
   feature,
+  pathsFocus = 0,
   onClose,
 }: {
   report: DriftReport
   feature: Feature
+  /**
+   * A number that changes each time the page asks for the paths: the field
+   * "Paths" then takes the focus, and what the person typed stays.
+   */
+  pathsFocus?: number
   onClose: () => void
 }) {
   const { feature: correct } = useDraft()
   const id = useId()
+  const pathsField = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (pathsFocus > 0) pathsField.current?.focus()
+  }, [pathsFocus])
   const [label, setLabel] = useState(feature.label)
   const [description, setDescription] = useState(feature.description ?? '')
   const [paths, setPaths] = useState((feature.paths ?? []).join('\n'))
@@ -43,7 +53,7 @@ export function FeatureForm({
           id={`${id}-label`}
           // On a narrow screen the form sits below the decisions: the focus
           // brings it into view.
-          autoFocus
+          autoFocus={pathsFocus === 0}
           value={label}
           onChange={event => setLabel(event.target.value)}
         />
@@ -57,6 +67,7 @@ export function FeatureForm({
         <label htmlFor={`${id}-paths`}>Paths, one per line</label>
         <textarea
           id={`${id}-paths`}
+          ref={pathsField}
           rows={4}
           value={paths}
           onChange={event => setPaths(event.target.value)}

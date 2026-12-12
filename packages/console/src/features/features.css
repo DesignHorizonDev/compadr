@@ -132,6 +132,91 @@
 .feature-path-counts dd {
   text-align: right;
 }
+/* The audit of a declared feature: one row for each thing that the
+   repository holds, a label and then what was read. */
+.feature-audit {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feature-audit-row {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--compadr-border-subtle);
+}
+.feature-audit-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.feature-audit-row:last-child {
+  padding-bottom: 0;
+}
+.feature-audit-label {
+  margin: 0;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
+  font-weight: 600;
+}
+.feature-audit-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.feature-audit-body p {
+  margin: 0;
+}
+.feature-audit-result b {
+  font-weight: 600;
+}
+/* A reading that could not be made: not a count of zero. */
+.feature-audit-absent {
+  color: var(--compadr-text-muted);
+}
+.feature-audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feature-audit-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+.feature-audit-list code {
+  overflow-wrap: anywhere;
+}
+.feature-audit-people {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  margin: 0;
+}
+.feature-audit-people dd {
+  text-align: right;
+  color: var(--compadr-text-muted);
+}
+.feature-audit-subtitle {
+  color: var(--compadr-text-muted);
+}
+.feature-audit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+@media (max-width: 720px) {
+  .feature-audit-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 900px) {
   .feature-columns {
     grid-template-columns: minmax(0, 1fr);

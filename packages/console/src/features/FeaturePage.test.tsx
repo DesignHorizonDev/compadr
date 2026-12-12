@@ -408,6 +408,53 @@ describe('the correction of a feature in the draft', () => {
     ).toBeNull()
   })
 
+  it('opens the correction on the paths from the audit of a feature without paths', async () => {
+    const user = userEvent.setup()
+    const report = declaredReport()
+    const billing = {
+      ...report.features![0]!,
+      paths: undefined,
+      pathFiles: undefined,
+    }
+    withDraft(
+      { ...report, features: [billing] },
+      {
+        id: 'billing',
+        proposed: false,
+      }
+    )
+    const audit = within(screen.getByRole('region', { name: 'Audit' }))
+    // The request of the audit is the main action of the page.
+    expect(
+      screen.getByRole('button', { name: 'Edit the feature' }).className
+    ).toContain('ui-button-secondary')
+    expect(
+      audit.getByRole('button', { name: 'Add paths' }).className
+    ).toContain('ui-button-primary')
+    await user.click(audit.getByRole('button', { name: 'Add paths' }))
+    const paths = screen.getByLabelText('Paths, one per line')
+    expect(document.activeElement).toBe(paths)
+    // A second request keeps what the person typed, and brings the focus back.
+    await user.type(screen.getByLabelText('Label'), ' and invoices')
+    await user.click(audit.getByRole('button', { name: 'Add paths' }))
+    expect(document.activeElement).toBe(paths)
+    expect(screen.getByLabelText<HTMLInputElement>('Label').value).toBe(
+      'Billing and invoices'
+    )
+  })
+
+  it('offers no correction from the audit on a page that cannot correct', () => {
+    const report = declaredReport()
+    const billing = {
+      ...report.features![0]!,
+      paths: undefined,
+      pathFiles: undefined,
+    }
+    view({ ...report, features: [billing] }, { id: 'billing', proposed: false })
+    const audit = within(screen.getByRole('region', { name: 'Audit' }))
+    expect(audit.queryByRole('button')).toBeNull()
+  })
+
   it('shows None for a main decision that the folder does not hold', async () => {
     const user = userEvent.setup()
     const report = declaredReport()
