@@ -66,6 +66,22 @@ describe('PeopleView', () => {
     ).toBeTruthy()
   })
 
+  it('names each cell after its column, for the rows that a narrow frame stacks', async () => {
+    render(
+      <PeopleView
+        portal={fakePortal({ people: () => Promise.resolve(PEOPLE) })}
+        me={ADMIN}
+      />
+    )
+    await screen.findByText('Always')
+    const [, row] = screen.getAllByRole('row')
+    expect(
+      [...row!.querySelectorAll('td')].map(cell =>
+        cell.getAttribute('data-label')
+      )
+    ).toEqual([null, 'Role', 'Last sign-in', 'Editor seat'])
+  })
+
   it('shows a refusal of the portal', async () => {
     const user = userEvent.setup()
     render(

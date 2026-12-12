@@ -91,6 +91,12 @@ function errorMessage(error: unknown): string {
 }
 
 /** Repository names, in the order of their first report. */
+/** Moves the focus to the title of the page, or to the page without one. */
+function focusPage(content: HTMLElement | null) {
+  const title = content?.querySelector<HTMLElement>('h1[tabindex]')
+  ;(title ?? content)?.focus()
+}
+
 function repositoryNames(reports: ReportSummary[]): string[] {
   return [...new Set(reports.map(report => report.repository.name))]
 }
@@ -290,6 +296,7 @@ export function App({
   }, [])
   const repositoryLabel = useId()
   const menuId = useId()
+  const contentId = useId()
   // On a narrow screen the navigation stays folded until the person opens it.
   const [menuOpen, setMenuOpen] = useState(false)
   const refLabel = useId()
@@ -522,7 +529,17 @@ export function App({
     setOpenFile(undefined)
   }
 
+  // A person who chooses a view moves to its page: the focus follows, so
+  // that the keyboard and a screen reader start at the title of the page.
+  const content = useRef<HTMLElement>(null)
+  const [pageChosen, setPageChosen] = useState(0)
+  useEffect(() => {
+    if (pageChosen === 0) return
+    focusPage(content.current)
+  }, [pageChosen])
+
   function selectView(id: ViewId) {
+    setPageChosen(chosen => chosen + 1)
     if (id === 'account') setAccountVersion(version => version + 1)
     setView(id)
     setOpenDecision(undefined)
@@ -604,6 +621,18 @@ export function App({
     <LocalCommandsContext.Provider value={commands}>
       <DraftContext.Provider value={draftContext}>
         <div className="shell">
+          {/* The first stop of the keyboard leads past the menu. */}
+          <a
+            className="skip-link"
+            href={`#${contentId}`}
+            onClick={event => {
+              // The address of the console names its view: it keeps no anchor.
+              event.preventDefault()
+              content.current?.focus()
+            }}
+          >
+            Skip to the content
+          </a>
           <aside className="sidebar">
             <div className="sidebar-head">
               <img className="sidebar-logo" src={logoUrl} alt="Compadr" />
@@ -806,7 +835,12 @@ export function App({
                 ))}
               </select>
             </header>
-            <main className="content">
+            <main
+              id={contentId}
+              ref={content}
+              className="content"
+              tabIndex={-1}
+            >
               {!decisionOpen && featureOpen === undefined && (
                 <PageHeader
                   title={refused === undefined ? viewLabel(view) : NOT_FOUND}

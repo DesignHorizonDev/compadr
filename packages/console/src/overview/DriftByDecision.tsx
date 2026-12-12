@@ -134,6 +134,8 @@ export function DriftByDecision({
       return next
     })
 
+  // The name of the column of counts, which a stacked row repeats.
+  const counted = level === 'all' ? 'Signals' : LEVELS[level].label
   return (
     <Card
       title="Drift by decision"
@@ -181,27 +183,36 @@ export function DriftByDecision({
           />
         </div>
         <div className="table-wrap">
-          <table className="signals drift-by-decision">
-            <thead>
-              <tr>
-                <th scope="col">Decision</th>
-                <th scope="col">Repository</th>
-                <th scope="col" className="num">
-                  {level === 'all' ? 'Signals' : LEVELS[level].label}
+          <table
+            className="signals signals-stack drift-by-decision"
+            role="table"
+          >
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  Decision
                 </th>
-                <th scope="col">Oldest citation</th>
-                <th scope="col">
+                <th scope="col" role="columnheader">
+                  Repository
+                </th>
+                <th scope="col" role="columnheader" className="num">
+                  {counted}
+                </th>
+                <th scope="col" role="columnheader">
+                  Oldest citation
+                </th>
+                <th scope="col" role="columnheader">
                   <span className="visually-hidden">Actions</span>
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {groups.map(group => {
                 const expanded = open.has(group.key)
                 return (
                   <Fragment key={group.key}>
-                    <tr>
-                      <td>
+                    <tr role="row">
+                      <td role="cell">
                         <button
                           type="button"
                           className="signal-title drift-decision-toggle"
@@ -212,12 +223,20 @@ export function DriftByDecision({
                           <code>{group.label}</code> {group.title ?? ''}
                         </button>
                       </td>
-                      <td className="muted">{group.repository}</td>
-                      <td className="num">{group.signals.length}</td>
-                      <td className="muted">
+                      <td role="cell" className="muted" data-label="Repository">
+                        {group.repository}
+                      </td>
+                      <td role="cell" className="num" data-label={counted}>
+                        {group.signals.length}
+                      </td>
+                      <td
+                        role="cell"
+                        className="muted"
+                        data-label="Oldest citation"
+                      >
                         {group.oldest ? formatDate(group.oldest) : '–'}
                       </td>
-                      <td className="drift-decision-open">
+                      <td role="cell" className="drift-decision-open">
                         <button
                           type="button"
                           className="link-button"
@@ -233,14 +252,18 @@ export function DriftByDecision({
                     {expanded &&
                       byTitle(group.signals).map(([title, signals]) => (
                         <Fragment key={title}>
-                          <tr className="drift-signal-group">
-                            <td colSpan={5}>
+                          <tr role="row" className="drift-signal-group">
+                            <td role="cell" colSpan={5}>
                               <LevelBadge level={signals[0]!.level} /> {title}
                             </td>
                           </tr>
                           {signals.map(signal => (
-                            <tr key={signal.signalId} className="drift-signal">
-                              <td colSpan={3}>
+                            <tr
+                              key={signal.signalId}
+                              role="row"
+                              className="drift-signal"
+                            >
+                              <td role="cell" colSpan={3}>
                                 <code>{signal.target}</code>
                                 {signal.note && (
                                   <span className="muted">
@@ -248,12 +271,16 @@ export function DriftByDecision({
                                   </span>
                                 )}
                               </td>
-                              <td className="muted">
+                              <td
+                                role="cell"
+                                className="muted"
+                                data-label="Cited"
+                              >
                                 {signal.citedAt
                                   ? formatDate(signal.citedAt)
                                   : '–'}
                               </td>
-                              <td />
+                              <td role="cell" />
                             </tr>
                           ))}
                         </Fragment>

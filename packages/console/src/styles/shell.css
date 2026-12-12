@@ -37,6 +37,39 @@ strong {
   white-space: nowrap;
 }
 
+/* The link that leads past the menu shows only while it holds the focus. */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+  padding: 8px 12px;
+  font-size: var(--compadr-type-body-size);
+  line-height: var(--compadr-type-body-line);
+  font-weight: 500;
+  color: var(--compadr-text);
+  background: var(--compadr-surface);
+  border: 1px solid var(--compadr-border);
+  border-radius: var(--compadr-radius-md);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.skip-link:focus-visible,
+.ui-page-title:focus-visible {
+  outline: 2px solid var(--compadr-cobalt);
+  outline-offset: 2px;
+}
+
+/* The page that receives the focus after a choice shows no frame: the
+   title that receives it shows the ring of the other controls. */
+.content:focus {
+  outline: none;
+}
+
 /* The shell fills the window. The sidebar and the content scroll on their
    own, and the topbar stays in place above the content. */
 .shell {
@@ -420,6 +453,56 @@ button.nav-item {
 
 .signals tr:last-child td {
   border-bottom: 0;
+}
+
+/* A table marked "signals-stack" measures its frame. In a narrow frame it
+   shows each row as a block, its cells one under the other, each after the
+   name of its column, so that the table never scrolls sideways. The markup
+   names the roles, which a row shown as a block would lose. */
+.table-wrap:has(.signals-stack) {
+  container-type: inline-size;
+}
+
+@container (max-width: 560px) {
+  .signals-stack thead {
+    display: none;
+  }
+
+  .signals-stack,
+  .signals-stack tbody,
+  .signals-stack tr,
+  .signals-stack td {
+    display: block;
+  }
+
+  .signals-stack tr {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--compadr-border-subtle);
+  }
+
+  .signals-stack tr:last-child {
+    border-bottom: 0;
+  }
+
+  .signals-stack td,
+  .signals-stack td:nth-child(n) {
+    padding: 2px 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+    border-bottom: 0;
+  }
+
+  .signals-stack td:empty {
+    display: none;
+  }
+
+  .signals-stack td[data-label]::before {
+    content: attr(data-label) ' ';
+    font-size: var(--compadr-type-small-size);
+    line-height: var(--compadr-type-small-line);
+    color: var(--compadr-text-muted);
+  }
 }
 
 .signals tr.selected td {

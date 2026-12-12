@@ -101,25 +101,43 @@ export function PublicationRulesPanel({
         </p>
       )}
       <div className="table-wrap">
-        <table className="signals" aria-label="Approvals by repository">
-          <thead>
-            <tr>
-              <th scope="col">Repository</th>
-              <th scope="col">Approvals</th>
-              <th scope="col">Rule</th>
-              {admin && <th scope="col">Change</th>}
+        <table
+          className="signals signals-stack"
+          role="table"
+          aria-label="Approvals by repository"
+        >
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                Repository
+              </th>
+              <th scope="col" role="columnheader">
+                Approvals
+              </th>
+              <th scope="col" role="columnheader">
+                Rule
+              </th>
+              {admin && (
+                <th scope="col" role="columnheader">
+                  Change
+                </th>
+              )}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {value.repositories.map(rule => (
-              <tr key={rule.repository}>
-                <td>
+              <tr role="row" key={rule.repository}>
+                <td role="cell">
                   <code>{rule.repository}</code>
                 </td>
-                <td>{rule.approvals}</td>
-                <td className="muted">{sourceLabel(rule)}</td>
+                <td role="cell" data-label="Approvals">
+                  {rule.approvals}
+                </td>
+                <td role="cell" className="muted" data-label="Rule">
+                  {sourceLabel(rule)}
+                </td>
                 {admin && (
-                  <td>
+                  <td role="cell">
                     <RuleForm
                       // A new key starts the field from the rule served now.
                       key={`${rule.source}:${rule.approvals}`}

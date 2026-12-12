@@ -1,0 +1,69 @@
+// @vitest-environment node
+// A table of the class "signals" sits in a frame that scrolls sideways when
+// the table is wider. Each of these tables is marked "signals-stack": in a
+// narrow frame it shows a row as a block, and its markup names the roles
+// that a row shown as a block would lose.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const SOURCES = fileURLToPath(new URL('..', import.meta.url))
+
+function components(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
+    const path = join(folder, entry.name)
+    if (entry.isDirectory()) return components(path)
+    return entry.name.endsWith('.tsx') && !entry.name.endsWith('.test.tsx')
+      ? [path]
+      : []
+  })
+}
+
+/** The markup of every table of the class "signals", with its file. */
+function signalTables(): { file: string; markup: string }[] {
+  return components(SOURCES).flatMap(path => {
+    const text = readFileSync(path, 'utf8')
+    return [...text.matchAll(/<table\b[\s\S]*?<\/table>/g)]
+      .map(match => match[0])
+      .filter(markup => /className="signals[ "]/.test(markup))
+      .map(markup => ({ file: relative(SOURCES, path), markup }))
+  })
+}
+
+describe('tables in a frame that scrolls', () => {
+  it('finds the tables of the console', () => {
+    expect(signalTables().length).toBeGreaterThan(0)
+  })
+
+  it('marks each table as one that stacks its rows in a narrow frame', () => {
+    const plain = signalTables()
+      .filter(
+        table => !/<table\s+className="signals signals-stack/.test(table.markup)
+      )
+      .map(table => table.file)
+    expect(plain).toEqual([])
+  })
+
+  it('names the role of the table, of each row and of each cell', () => {
+    const unnamed = signalTables().flatMap(({ file, markup }) => {
+      const opening = [
+        ...markup.matchAll(/<(table|thead|tbody|tr|th|td)\b[^>]*>/g),
+      ]
+      return opening
+        .filter(tag => !/\brole="/.test(tag[0]))
+        .map(tag => `${file}: <${tag[1]}>`)
+    })
+    expect(unnamed).toEqual([])
+  })
+
+  it('stacks the rows from the width of the frame, not of the window', () => {
+    const css = readFileSync(join(SOURCES, 'styles/shell.css'), 'utf8')
+    expect(css).toMatch(
+      /\.table-wrap:has\(\.signals-stack\)\s*\{\s*container-type: inline-size;/
+    )
+    expect(css).toMatch(
+      /@container \(max-width: 560px\)\s*\{[\s\S]*?\.signals-stack td\s*\{\s*display: block;/
+    )
+  })
+})

@@ -281,46 +281,56 @@ export function CiTokensPanel({
         <p className="muted">No CI token yet.</p>
       ) : (
         <div className="table-wrap">
-          <table className="signals">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Repositories</th>
-                <th scope="col">Last used</th>
-                <th scope="col">State</th>
-                <th scope="col">
+          <table className="signals signals-stack" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  Name
+                </th>
+                <th scope="col" role="columnheader">
+                  Repositories
+                </th>
+                <th scope="col" role="columnheader">
+                  Last used
+                </th>
+                <th scope="col" role="columnheader">
+                  State
+                </th>
+                <th scope="col" role="columnheader">
                   <span className="visually-hidden">Action</span>
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {value.tokens.map(token => {
                 const live =
                   token.revokedAt === null &&
                   new Date(token.expiresAt).getTime() > now().getTime()
                 return (
-                  <tr key={token.id}>
-                    <td>
+                  <tr role="row" key={token.id}>
+                    <td role="cell">
                       {token.name}
                       <p className="muted">
                         Created {formatDate(token.createdAt)}
                         {token.createdBy !== null && ` by ${token.createdBy}`}
                       </p>
                     </td>
-                    <td>
+                    <td role="cell" data-label="Repositories">
                       {token.repositories.map(repository => (
                         <p key={repository}>
                           <code>{repository}</code>
                         </p>
                       ))}
                     </td>
-                    <td className="muted">
+                    <td role="cell" className="muted" data-label="Last used">
                       {token.lastUsedAt === null
                         ? 'Never'
                         : formatDate(token.lastUsedAt)}
                     </td>
-                    <td className="muted">{stateOf(token, now())}</td>
-                    <td>
+                    <td role="cell" className="muted" data-label="State">
+                      {stateOf(token, now())}
+                    </td>
+                    <td role="cell">
                       {!live ? null : confirming === token.id ? (
                         <span className="row-actions">
                           <Button
