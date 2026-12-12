@@ -88,6 +88,15 @@ describe('the shared table with stacked rows', () => {
     expect(rule).toContain('position: absolute')
   })
 
+  it('writes "Sort by" only in a header with a sort button', () => {
+    const selectors = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)]
+      .filter(([, , body]) => body!.includes("content: 'Sort by'"))
+      .map(([, selector]) => selector!.replace(/\/\*[\s\S]*?\*\//g, '').trim())
+    expect(selectors).toEqual([
+      '.ui-table-stack thead:has(.ui-table-sort) tr::before',
+    ])
+  })
+
   it('hides no header and no column header by "display: none"', () => {
     const hidden = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)]
       .filter(

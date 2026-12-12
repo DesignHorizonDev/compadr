@@ -687,7 +687,8 @@
     border-bottom: 1px solid var(--compadr-border);
   }
 
-  .ui-table-stack thead tr::before {
+  /* Only a header with a sort button announces "Sort by". */
+  .ui-table-stack thead:has(.ui-table-sort) tr::before {
     content: 'Sort by';
     color: var(--compadr-text-muted);
   }
