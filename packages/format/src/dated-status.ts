@@ -214,6 +214,78 @@ export function statusSectionParagraph(
     .join(' ')
 }
 
+// The first cell of a table row that gives the status: "| Status | Approved |",
+// "|Status  |Implemented|", "| **Statut** | acceptée |".
+const STATUS_ROW = /^[ \t]*\|[ \t]*\**(?:Status|Statut)\**[ \t]*\|/i
+
+/** Whether a line separates the header row of a table from its rows. */
+function isTableRule(line: string | undefined): boolean {
+  return line !== undefined && line.includes('-') && /^[ \t|:-]+$/.test(line)
+}
+
+/** The cell of a table that holds the status, and its place in the record. */
+export interface StatusCell {
+  /** Index of the line in the record. */
+  line: number
+  /** Where the value starts and ends in that line, without its spaces. */
+  start: number
+  end: number
+  value: string
+}
+
+/**
+ * The second cell of the first table row whose first cell is "Status",
+ * between the lines `from` and `to`. A header row is not a status: the row
+ * that a rule (`|---|---|`) follows names the columns of a table, such as the
+ * "Status" column of an index of records. A row with an empty cell is skipped.
+ */
+function statusCell(
+  lines: readonly string[],
+  from: number,
+  to: number
+): StatusCell | null {
+  for (let i = from; i < to; i++) {
+    const line = lines[i]!
+    const first = STATUS_ROW.exec(line)
+    if (first === null || isTableRule(lines[i + 1])) continue
+    const cellStart = first[0].length
+    let cellEnd = cellStart
+    while (
+      cellEnd < line.length &&
+      (line[cellEnd] !== '|' || line[cellEnd - 1] === '\\')
+    ) {
+      cellEnd++
+    }
+    const cell = line.slice(cellStart, cellEnd)
+    const value = cell.trim()
+    if (value === '') continue
+    const start = cellStart + (cell.length - cell.trimStart().length)
+    return { line: i, start, end: start + value.length, value }
+  }
+  return null
+}
+
+/** The status that a table of the header gives. */
+export function headerStatusCell(
+  lines: readonly string[],
+  bodyStart: number
+): StatusCell | null {
+  return statusCell(lines, bodyStart, headerOf(lines, bodyStart).length)
+}
+
+/** The status that the table at the start of the `## Status` section gives. */
+export function statusSectionCell(lines: readonly string[]): StatusCell | null {
+  const place = statusSectionLines(lines)
+  if (place === null) return null
+  const isRow = (line: string | undefined) =>
+    line !== undefined && line.trimStart().startsWith('|')
+  const first = place.lines.findIndex(line => line.trim() !== '')
+  if (first === -1 || !isRow(place.lines[first])) return null
+  let end = first
+  while (isRow(place.lines[end])) end++
+  return statusCell(lines, place.start + first, place.start + end)
+}
+
 /** The lines of the header, after the frontmatter. */
 export function headerLines(
   lines: readonly string[],
