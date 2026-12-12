@@ -687,7 +687,8 @@
     border-bottom: 1px solid var(--compadr-border);
   }
 
-  .ui-table-stack thead tr::before {
+  /* Only a header with a sort button announces "Sort by". */
+  .ui-table-stack thead:has(.ui-table-sort) tr::before {
     content: 'Sort by';
     color: var(--compadr-text-muted);
   }
@@ -698,13 +699,21 @@
     border-bottom: 0;
   }
 
-  .ui-table-stack th:not(:has(.ui-table-sort, input)) {
-    display: none;
-  }
-
-  /* A table without a sort button and without selection keeps no header. */
+  /* A column without a sort button, and the header of a table without a
+     sort button and without selection, leave the screen. They stay in the
+     accessibility tree, so that a screen reader still names the column of
+     each cell. */
+  .ui-table-stack th:not(:has(.ui-table-sort, input)),
   .ui-table-stack thead:not(:has(.ui-table-sort, input)) {
-    display: none;
+    position: absolute;
+    width: 1px !important;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   .ui-table-stack,

@@ -75,3 +75,36 @@ describe('tables in a frame that scrolls', () => {
     expect(header).not.toContain('display: none')
   })
 })
+
+describe('the shared table with stacked rows', () => {
+  const css = readFileSync(join(SOURCES, 'ui/ui.css'), 'utf8')
+
+  it('keeps a header without a sort button in the accessibility tree', () => {
+    const rule =
+      /\.ui-table-stack th:not\(:has\(\.ui-table-sort, input\)\),\s*\.ui-table-stack thead:not\(:has\(\.ui-table-sort, input\)\)\s*\{([^}]*)\}/.exec(
+        css
+      )?.[1]
+    expect(rule).toContain('clip-path: inset(50%)')
+    expect(rule).toContain('position: absolute')
+  })
+
+  it('writes "Sort by" only in a header with a sort button', () => {
+    const selectors = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)]
+      .filter(([, , body]) => body!.includes("content: 'Sort by'"))
+      .map(([, selector]) => selector!.replace(/\/\*[\s\S]*?\*\//g, '').trim())
+    expect(selectors).toEqual([
+      '.ui-table-stack thead:has(.ui-table-sort) tr::before',
+    ])
+  })
+
+  it('hides no header and no column header by "display: none"', () => {
+    const hidden = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)]
+      .filter(
+        ([, selector, body]) =>
+          /\.ui-table-stack (?:thead|th)\b/.test(selector!) &&
+          body!.includes('display: none')
+      )
+      .map(([, selector]) => selector!.trim())
+    expect(hidden).toEqual([])
+  })
+})
