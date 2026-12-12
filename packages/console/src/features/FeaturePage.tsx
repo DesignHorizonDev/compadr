@@ -9,6 +9,7 @@ import { decisionLabelIn } from '../drift/signals.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
 import { count } from '../format.ts'
 import type { ReportSource } from '../reports.ts'
+import type { ReviewSource } from '../reviews.ts'
 import {
   ActionBanner,
   Button,
@@ -25,11 +26,12 @@ import {
   featureLinkDetail,
   featureLinks,
   featureOrigin,
+  featurePulls,
   type FeatureDecisionRow,
 } from './feature-page.ts'
 import { RulesInForce, StateBadge } from './FeaturesView.tsx'
 import { FeatureForm } from './FeatureForm.tsx'
-import { AuditCard } from './AuditCard.tsx'
+import { AuditCard, type AuditPulls } from './AuditCard.tsx'
 import { Markdown } from './markdown.tsx'
 
 export interface FeaturePageProps {
@@ -42,6 +44,48 @@ export interface FeaturePageProps {
   /** Where the page reads the report of the draft, when it keeps one. */
   draftReports?: Pick<ReportSource, 'get'>
   onOpenDraft?: () => void
+  /** Where the audit reads the open pull requests, with the report they compare to. */
+  pullRequests?: { reviews: ReviewSource; baseReportId: string }
+  onOpenReviews?: () => void
+}
+
+/**
+ * The open pull requests that change the code of a declared feature with
+ * paths, read from the list of reviews once the page shows: undefined when
+ * the page reads none, or when the server does not give them.
+ */
+export function useFeaturePulls(
+  pullRequests: FeaturePageProps['pullRequests'],
+  feature: Feature
+): AuditPulls | undefined {
+  const reviews = pullRequests?.reviews
+  const baseReportId = pullRequests?.baseReportId
+  const audited =
+    feature.source === 'declared' && (feature.paths ?? []).length > 0
+  const [pulls, setPulls] = useState<AuditPulls | undefined>(
+    reviews === undefined ? undefined : { state: 'loading' }
+  )
+  useEffect(() => {
+    if (reviews === undefined || baseReportId === undefined || !audited) return
+    let current = true
+    reviews
+      .list()
+      .then(list => {
+        if (!current) return
+        setPulls(
+          list === null
+            ? undefined
+            : featurePulls(list, baseReportId, feature.id)
+        )
+      })
+      .catch(() => {
+        if (current) setPulls({ state: 'unread' })
+      })
+    return () => {
+      current = false
+    }
+  }, [reviews, baseReportId, audited, feature.id])
+  return pulls
 }
 
 /**
@@ -187,7 +231,10 @@ function FeatureCards({
   onFirstRecord,
   form,
   onEditPaths,
+  pullRequests,
+  onOpenReviews,
 }: FeaturePageProps & { form: ReactNode; onEditPaths?: () => void }) {
+  const pulls = useFeaturePulls(pullRequests, feature)
   const links = useMemo(() => featureLinks(report, feature), [report, feature])
   const rows = useMemo(
     () => featureDecisionRows(report, feature),
@@ -275,7 +322,12 @@ function FeatureCards({
               consolidationOf={consolidationOf}
             />
           )}
-          <AuditCard feature={feature} onEditPaths={onEditPaths} />
+          <AuditCard
+            feature={feature}
+            pulls={pulls}
+            onOpenReviews={onOpenReviews}
+            onEditPaths={onEditPaths}
+          />
         </div>
         <aside className="feature-aside" aria-label="About the feature">
           {form}

@@ -1,5 +1,7 @@
 // What the page of a feature shows, read from the report. These functions
 // hold no state.
+import type { ReviewLists } from '../reviews.ts'
+import type { AuditPulls } from './AuditCard.tsx'
 import type { DriftReport, Feature, SignalType } from '@compadr/format'
 import { FEATURE_GLOSSARY } from '@compadr/format'
 import {
@@ -133,5 +135,38 @@ export function featureOrigin(
   return {
     kind: 'Glossary',
     where: `${report.repository.adrDir}/${FEATURE_GLOSSARY}`,
+  }
+}
+
+/**
+ * The open pull requests that change the code of a feature, from the list
+ * of reviews: the branches of the report whose pull request is open and
+ * that change a file under the paths of the feature. Undefined when the
+ * server does not say which features a branch changes (an older server),
+ * and "unread" when it could not read the pull requests.
+ */
+export function featurePulls(
+  list: Pick<ReviewLists, 'reviews' | 'changes'>,
+  baseReportId: string,
+  feature: string
+): AuditPulls | undefined {
+  const branches = [...list.reviews, ...list.changes].filter(
+    branch => branch.baseReportId === baseReportId
+  )
+  if (branches.some(branch => branch.pullRequestUnreadable === true)) {
+    return { state: 'unread' }
+  }
+  const open = branches.filter(branch => branch.pullRequest !== null)
+  if (open.some(branch => branch.features === undefined)) return undefined
+  return {
+    state: 'ready',
+    pulls: open
+      .filter(branch => branch.features!.includes(feature))
+      .map(branch => ({
+        ...branch.pullRequest!,
+        branch: branch.branch,
+        lastCommitAt: branch.lastCommitAt,
+      }))
+      .sort((a, b) => b.number - a.number),
   }
 }

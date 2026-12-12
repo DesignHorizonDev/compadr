@@ -2,7 +2,13 @@
 // adds or changes a record with the status "proposed", compared with the
 // commit it starts from on the followed reference. Only read-only git
 // commands run, and the repository is never written.
-import { isCode, numberDatedRecords, runGit } from '@compadr/engine'
+import {
+  isCode,
+  numberDatedRecords,
+  pathMatcher,
+  runGit,
+} from '@compadr/engine'
+import type { Feature } from '@compadr/format'
 import { isRecordFileName, parseAdr } from '@compadr/format'
 import type { ProposedRecord, ReviewBase } from '../src/reviews.ts'
 
@@ -176,6 +182,28 @@ export async function commitDates(
 }
 
 /**
+ * The files that the change from `from` to `commit` touches. A moved file
+ * gives its old path and its new one: the folder that loses the file
+ * changes too.
+ */
+export async function changedFiles(
+  repository: string,
+  from: string,
+  commit: string
+): Promise<string[]> {
+  const files = await runGit(repository, 'diff', [
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-renames',
+    '--name-only',
+    '-z',
+    from,
+    commit,
+  ])
+  return files.split('\0').filter(file => file !== '')
+}
+
+/**
  * Whether the change from `from` to `commit` touches a file of code: a file
  * outside the folder of the records that is not Markdown or text.
  */
@@ -185,17 +213,54 @@ export async function changesCode(
   from: string,
   commit: string
 ): Promise<boolean> {
-  const files = await runGit(repository, 'diff', [
-    '--no-ext-diff',
-    '--no-textconv',
-    '--name-only',
-    '-z',
-    from,
-    commit,
-  ])
-  return files
-    .split('\0')
-    .some(file => file !== '' && isCode(file) && !file.startsWith(`${adrDir}/`))
+  return (await changedFiles(repository, from, commit)).some(
+    file => isCode(file) && !file.startsWith(`${adrDir}/`)
+  )
+}
+
+/**
+ * The declared features whose paths hold one of the files, by identifier,
+ * in the order of the report. A feature without paths holds no file.
+ */
+export function featuresHolding(
+  features: readonly Pick<Feature, 'id' | 'source' | 'paths'>[],
+  files: readonly string[]
+): string[] {
+  return features
+    .filter(feature => feature.source === 'declared')
+    .filter(feature => {
+      const matchers = (feature.paths ?? []).map(pathMatcher)
+      return files.some(file => matchers.some(matches => matches(file)))
+    })
+    .map(feature => feature.id)
+}
+
+/**
+ * The declared features that each of the branches changes, by branch name.
+ * One `git diff` runs for each branch, and none when no declared feature
+ * has paths.
+ */
+export async function featuresChangedBy(
+  repository: string,
+  branches: readonly Pick<BranchUnderReview, 'branch' | 'from'>[],
+  features: readonly Pick<Feature, 'id' | 'source' | 'paths'>[]
+): Promise<Map<string, string[]>> {
+  const changed = new Map<string, string[]>()
+  const withPaths = features.filter(
+    feature => feature.source === 'declared' && (feature.paths ?? []).length > 0
+  )
+  for (const { branch, from } of branches) {
+    changed.set(
+      branch.name,
+      withPaths.length === 0
+        ? []
+        : featuresHolding(
+            withPaths,
+            await changedFiles(repository, from, branch.commit)
+          )
+    )
+  }
+  return changed
 }
 
 /** Branches compared with the base at once by `findReviews`. */

@@ -33,7 +33,7 @@ import {
 import type { ConsoleReports } from './http.ts'
 import type { RecordSource } from './plain.ts'
 import type { OpenPullRequest, PullRequestListing } from './pull-requests.ts'
-import { baseBehind, findReviews } from './reviews.ts'
+import { baseBehind, featuresChangedBy, findReviews } from './reviews.ts'
 
 function lastFolder(path: string): string {
   const trimmed = path.replace(/\/+$/, '')
@@ -380,6 +380,24 @@ export function repositoryReports(
         if (behind !== undefined) {
           bases.push({ baseReportId: repository.id, ...behind })
         }
+        // The declared features that each branch with an open pull request
+        // changes: the page of a feature lists these pull requests. A report
+        // that fails leaves the reviews, without the features.
+        const withPullRequest = branches.filter(({ branch }) =>
+          pullRequests.some(p => p.branch === branch.name)
+        )
+        let changed = new Map<string, string[]>()
+        if (withPullRequest.length > 0) {
+          try {
+            changed = await featuresChangedBy(
+              o.repository,
+              withPullRequest,
+              (await repository.cache.get()).features ?? []
+            )
+          } catch {
+            // The branches then carry no feature, as on an older server.
+          }
+        }
         // The branches of the repository are replaced at once, after the
         // last wait: a request meanwhile reads the previous list. A branch
         // merged or removed since is no longer under review.
@@ -419,6 +437,9 @@ export function repositoryReports(
                   },
             ...(unreadablePullRequests
               ? { pullRequestUnreadable: true as const }
+              : {}),
+            ...(changed.has(branch.name)
+              ? { features: changed.get(branch.name)! }
               : {}),
           }
           if (proposed.length > 0) found.push({ ...summary, proposed })

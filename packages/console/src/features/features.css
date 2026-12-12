@@ -206,6 +206,18 @@
 .feature-audit-subtitle {
   color: var(--compadr-text-muted);
 }
+.feature-audit-pulls li {
+  flex-direction: column;
+  gap: 2px;
+}
+.feature-audit-pulls a {
+  font-weight: 500;
+  color: var(--compadr-cobalt);
+  text-decoration: none;
+}
+.feature-audit-pulls a:hover {
+  text-decoration: underline;
+}
 .feature-audit-actions {
   display: flex;
   flex-wrap: wrap;
