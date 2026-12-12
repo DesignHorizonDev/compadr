@@ -35,20 +35,47 @@ const STATUS_KEYWORDS: readonly [DecisionStatus, RegExp][] = [
   ],
 ]
 
+// Some repositories write the progress of the work in place of the status.
+// "Implemented", "Partially implemented" and "Implementing" count as
+// accepted: the decision is taken and the code follows it. "Implementable"
+// and "Implementation" give no status. "In review" and "On hold" count as
+// proposed. "Withdrawn", "Abandoned" and "Declined" count as rejected: the
+// decision never came into force. "Reverted" counts as deprecated: the
+// decision was in force and no longer is. These words give the status only
+// when the text holds no keyword of a status: "Implemented. Superseded by
+// ADR-0013" is superseded, and "Accepted, then reverted" is accepted.
+const PROGRESS_KEYWORDS: readonly [DecisionStatus, RegExp][] = [
+  ['deprecated', /(?<![a-z])reverted(?![a-z])/g],
+  ['rejected', /(?<![a-z])(?:withdrawn|abandoned|declined)(?![a-z])/g],
+  ['proposed', /(?<![a-z])(?:in review|on hold)(?![a-z])/g],
+  ['accepted', /(?<![a-z])(?:implemented|implementing)(?![a-z])/g],
+]
+
 // A keyword right after a negation does not give the status: "not accepted",
-// "no longer accepted", "pas acceptée".
-const NEGATION = /\b(?:not|never|no longer|non|pas|jamais)\s+$/
+// "no longer accepted", "not yet implemented", "pas acceptée".
+const NEGATION =
+  /\b(?:not|never|no longer|non|pas|jamais)(?:\s+(?:yet|encore))?\s+$/
 // The negation and its spaces sit in the few characters before the keyword:
 // reading only those keeps the reading linear in the length of the text. A
 // negation followed by more than about 30 spaces is no longer read.
 const NEGATION_REACH = 40
 
-/** The first keyword of a text that no negation precedes, and its place. */
+/**
+ * The first keyword of a status that no negation precedes, and its place.
+ * Without one, the first word that gives the progress of the work.
+ */
 function firstKeyword(
   text: string
 ): { index: number; status: DecisionStatus } | null {
+  return firstOf(STATUS_KEYWORDS, text) ?? firstOf(PROGRESS_KEYWORDS, text)
+}
+
+function firstOf(
+  keywords: readonly [DecisionStatus, RegExp][],
+  text: string
+): { index: number; status: DecisionStatus } | null {
   let best: { index: number; status: DecisionStatus } | null = null
-  for (const [status, keyword] of STATUS_KEYWORDS) {
+  for (const [status, keyword] of keywords) {
     const match = [...text.matchAll(keyword)].find(
       m =>
         !NEGATION.test(

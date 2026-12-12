@@ -37,6 +37,57 @@ describe('normalizeStatus', () => {
   })
 
   it.each([
+    ['Implemented', 'accepted'],
+    ['Implemented in #1234', 'accepted'],
+    ['Partially implemented', 'accepted'],
+    ['Partially Implemented (2026-04-23)', 'accepted'],
+    ['implementing', 'accepted'],
+    ['In review', 'proposed'],
+    ['In Review.', 'proposed'],
+    ['On hold', 'proposed'],
+    ['Withdrawn', 'rejected'],
+    ['ABANDONED. A replacement is being discussed.', 'rejected'],
+    ['Declined', 'rejected'],
+    ['Reverted', 'deprecated'],
+    ['Reverted by the discussion 1198', 'deprecated'],
+  ] as const)('reads the progress of the work "%s" as %s', (raw, status) => {
+    expect(normalizeStatus(raw)).toBe(status)
+  })
+
+  it.each([
+    ['Implementable', 'unknown'],
+    ['Deferred', 'unknown'],
+    ['Incomplete', 'unknown'],
+    ['Implementation', 'unknown'],
+    ['Unimplemented', 'unknown'],
+    ['Not implemented', 'unknown'],
+    ['Not yet implemented', 'unknown'],
+    ['Pas encore acceptée', 'unknown'],
+    ['Preview', 'unknown'],
+    ['Threshold', 'unknown'],
+  ] as const)('reads no status in "%s"', (raw, status) => {
+    expect(normalizeStatus(raw)).toBe(status)
+  })
+
+  it.each([
+    ['Accepted, not yet implemented', 'accepted'],
+    ['Accepted (not implemented)', 'accepted'],
+    ['Proposed: not implemented', 'proposed'],
+    ['Draft, not implemented', 'proposed'],
+    ['Accepted, then reverted', 'accepted'],
+    ['Not implemented, withdrawn', 'rejected'],
+    ['Implemented. Superseded by ADR-0013', 'superseded'],
+    ['Implemented, then deprecated', 'deprecated'],
+    ['In review, proposed by the platform team', 'proposed'],
+    ['Reverted, see the rejected option', 'rejected'],
+  ] as const)(
+    'reads a keyword of a status before the progress of the work: %s',
+    (raw, status) => {
+      expect(normalizeStatus(raw)).toBe(status)
+    }
+  )
+
+  it.each([
     ['Decided (2024-03-01)', 'accepted'],
     ['Décidée le 2024-03-01', 'accepted'],
     ['Decided to wait', 'unknown'],
