@@ -438,6 +438,60 @@ export const FeatureAuditSchema = z.object({
         'Whether a path of the feature could be searched in the documents: a path with a wildcard or of a single folder is not searched'
       ),
   }),
+  owners: z
+    .object({
+      file: z.string().describe('Path of the CODEOWNERS file'),
+      count: z.int().min(0).describe('Number of owners; 0 when none'),
+      owners: z
+        .array(
+          z.object({
+            owner: z
+              .string()
+              .describe('A user, a team or an address, as the file gives it'),
+            files: z.int().min(1).describe('Files under the paths it owns'),
+          })
+        )
+        .describe(
+          'The first 20 owners, by number of files and then by name. A file with two owners counts for both'
+        ),
+      unowned: z
+        .int()
+        .min(0)
+        .describe('Files under the paths that the file gives to no owner'),
+    })
+    .optional()
+    .describe(
+      'Owners that the CODEOWNERS file gives to the tracked files under the paths, the last rule that matches a file giving its owners. Absent when the repository has no CODEOWNERS file'
+    ),
+  authors: z
+    .object({
+      since: z
+        .string()
+        .describe('First day of the period, 12 months before the report'),
+      commits: z
+        .int()
+        .min(0)
+        .describe('Commits that changed a file under the paths; 0 when none'),
+      people: z.int().min(0).describe('Number of distinct author names'),
+      top: z
+        .array(
+          z.object({
+            name: z.string().describe('Author name, after `.mailmap`'),
+            commits: z.int().min(1),
+          })
+        )
+        .describe('The 3 authors with the most commits, then by name'),
+    })
+    .optional()
+    .describe(
+      'Authors of the commits of the last 12 months that changed a file under the paths. Merges and automated accounts are left out. An author is not an owner. Absent when the history is partial'
+    ),
+  partialHistory: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when the clone holds a part of the history only (a shallow clone): the authors are then not counted'
+    ),
 })
 
 /** A group of decisions: a main decision and its details. */

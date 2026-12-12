@@ -12,6 +12,8 @@ export interface FixtureCommit {
   /** Files to write. `null` deletes the file. */
   files: Record<string, string | null>
   message?: string
+  /** Name of the author. Defaults to `Compadr`. */
+  author?: string
 }
 
 export interface FixtureRepo {
@@ -42,7 +44,7 @@ export function createFixtureRepo(commits: FixtureCommit[]): FixtureRepo {
         '-C',
         path,
         '-c',
-        'user.name=Compadr',
+        `user.name=${commit.author ?? 'Compadr'}`,
         '-c',
         'user.email=fixture@example.com',
         'commit',

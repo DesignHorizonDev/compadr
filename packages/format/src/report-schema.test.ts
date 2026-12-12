@@ -226,6 +226,62 @@ describe('DriftReportSchema', () => {
     ).toBe(false)
   })
 
+  it('reads the owners and the authors of an audit, or a partial history', () => {
+    const feature = {
+      id: 'billing',
+      label: 'Billing',
+      main: 1,
+      source: 'declared' as const,
+      decisions: [1],
+    }
+    const audit = {
+      tests: { files: 0, listed: [] },
+      documents: {
+        under: { files: 0, listed: [] },
+        naming: { files: 0, listed: [] },
+        searched: true,
+      },
+    }
+    const people = {
+      ...audit,
+      owners: {
+        file: '.github/CODEOWNERS',
+        count: 1,
+        owners: [{ owner: '@acme/payments', files: 12 }],
+        unowned: 3,
+      },
+      authors: {
+        since: '2025-02-01',
+        commits: 3,
+        people: 2,
+        top: [
+          { name: 'Ada Moreau', commits: 2 },
+          { name: 'Lin Okafor', commits: 1 },
+        ],
+      },
+    }
+    const partial = { ...audit, partialHistory: true }
+    const audited = {
+      ...report,
+      features: [
+        { ...feature, audit: people },
+        { ...feature, id: 'search', audit: partial },
+      ],
+    }
+    expect(DriftReportSchema.parse(audited).features).toEqual(audited.features)
+    // A listed owner owns one file at least.
+    const noFile = {
+      ...people,
+      owners: { ...people.owners, owners: [{ owner: '@ada', files: 0 }] },
+    }
+    expect(
+      DriftReportSchema.safeParse({
+        ...report,
+        features: [{ ...feature, audit: noFile }],
+      }).success
+    ).toBe(false)
+  })
+
   it('refuses another schema version', () => {
     expect(
       DriftReportSchema.safeParse({ ...report, schemaVersion: 1 }).success
