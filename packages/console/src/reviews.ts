@@ -5,6 +5,8 @@
 // report of each branch is a report like the others, on the report routes.
 
 export const REVIEWS_API = '/api/reviews'
+/** The parameter of REVIEWS_API that names one repository. */
+export const REVIEWS_REPOSITORY = 'repository'
 
 /** A record that a branch adds or changes, with the status "proposed". */
 export interface ProposedRecord {
@@ -135,8 +137,12 @@ function readBases(value: unknown): ReviewBase[] {
 }
 
 export interface ReviewSource {
-  /** The reviews, or null when the server does not serve them. */
-  list(): Promise<ReviewLists | null>
+  /**
+   * The reviews, or null when the server does not serve them. With the
+   * identifier of a repository, the server may read that repository alone;
+   * a server that does not know the parameter answers every repository.
+   */
+  list(repository?: string): Promise<ReviewLists | null>
 }
 
 /** Reads the reviews over HTTP. The development server has none (404). */
@@ -144,10 +150,13 @@ export function httpReviewSource(
   fetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis)
 ): ReviewSource {
   return {
-    async list() {
-      const response = await fetch(REVIEWS_API, {
-        headers: { accept: 'application/json' },
-      })
+    async list(repository) {
+      const response = await fetch(
+        repository === undefined
+          ? REVIEWS_API
+          : `${REVIEWS_API}?${new URLSearchParams({ [REVIEWS_REPOSITORY]: repository })}`,
+        { headers: { accept: 'application/json' } }
+      )
       if (response.status === 404) return null
       if (!response.ok) {
         throw new Error(`${REVIEWS_API} answered ${response.status}`)

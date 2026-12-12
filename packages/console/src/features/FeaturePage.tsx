@@ -68,8 +68,9 @@ export function useFeaturePulls(
   useEffect(() => {
     if (reviews === undefined || baseReportId === undefined || !audited) return
     let current = true
+    // The reviews of the repository of the page are enough.
     reviews
-      .list()
+      .list(baseReportId)
       .then(list => {
         if (!current) return
         setPulls(
