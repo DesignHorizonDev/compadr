@@ -75,3 +75,27 @@ describe('tables in a frame that scrolls', () => {
     expect(header).not.toContain('display: none')
   })
 })
+
+describe('the shared table with stacked rows', () => {
+  const css = readFileSync(join(SOURCES, 'ui/ui.css'), 'utf8')
+
+  it('keeps a header without a sort button in the accessibility tree', () => {
+    const rule =
+      /\.ui-table-stack th:not\(:has\(\.ui-table-sort, input\)\),\s*\.ui-table-stack thead:not\(:has\(\.ui-table-sort, input\)\)\s*\{([^}]*)\}/.exec(
+        css
+      )?.[1]
+    expect(rule).toContain('clip-path: inset(50%)')
+    expect(rule).toContain('position: absolute')
+  })
+
+  it('hides no header and no column header by "display: none"', () => {
+    const hidden = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)]
+      .filter(
+        ([, selector, body]) =>
+          /\.ui-table-stack (?:thead|th)\b/.test(selector!) &&
+          body!.includes('display: none')
+      )
+      .map(([, selector]) => selector!.trim())
+    expect(hidden).toEqual([])
+  })
+})
