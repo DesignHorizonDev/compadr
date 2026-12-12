@@ -15,6 +15,7 @@ export {
   type RepositoryReports,
 } from './repository-reports.ts'
 export { commitLookup } from './attribution.ts'
+export { changedFiles, featuresHolding } from './reviews.ts'
 export {
   DraftRequestError,
   type ConsoleDrafts,

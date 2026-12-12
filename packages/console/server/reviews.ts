@@ -146,6 +146,11 @@ export interface BranchUnderReview {
    */
   changesCode?: boolean
   /**
+   * The files that the branch changes since `from`, when the comparison
+   * read them: for a branch that proposes no record only.
+   */
+  files?: string[]
+  /**
    * The committer date of the head commit of the branch, in ISO 8601 with
    * its offset, or null when git could not read it.
    */
@@ -204,6 +209,14 @@ export async function changedFiles(
 }
 
 /**
+ * Whether one of the files is a file of code: a file outside the folder of
+ * the records that is not Markdown or text.
+ */
+function holdCode(files: readonly string[], adrDir: string): boolean {
+  return files.some(file => isCode(file) && !file.startsWith(`${adrDir}/`))
+}
+
+/**
  * Whether the change from `from` to `commit` touches a file of code: a file
  * outside the folder of the records that is not Markdown or text.
  */
@@ -213,9 +226,7 @@ export async function changesCode(
   from: string,
   commit: string
 ): Promise<boolean> {
-  return (await changedFiles(repository, from, commit)).some(
-    file => isCode(file) && !file.startsWith(`${adrDir}/`)
-  )
+  return holdCode(await changedFiles(repository, from, commit), adrDir)
 }
 
 /**
@@ -235,36 +246,46 @@ export function featuresHolding(
     .map(feature => feature.id)
 }
 
+/** Branches compared with the base at once. */
+export const REVIEWS_AT_ONCE = 8
+
 /**
  * The declared features that each of the branches changes, by branch name.
- * One `git diff` runs for each branch, and none when no declared feature
- * has paths.
+ * A branch that carries its changed files costs no git command. One
+ * `git diff` runs for each of the others, REVIEWS_AT_ONCE at once, and none
+ * when no declared feature has paths.
  */
 export async function featuresChangedBy(
   repository: string,
-  branches: readonly Pick<BranchUnderReview, 'branch' | 'from'>[],
+  branches: readonly Pick<BranchUnderReview, 'branch' | 'from' | 'files'>[],
   features: readonly Pick<Feature, 'id' | 'source' | 'paths'>[]
 ): Promise<Map<string, string[]>> {
   const changed = new Map<string, string[]>()
   const withPaths = features.filter(
     feature => feature.source === 'declared' && (feature.paths ?? []).length > 0
   )
-  for (const { branch, from } of branches) {
-    changed.set(
-      branch.name,
-      withPaths.length === 0
-        ? []
-        : featuresHolding(
-            withPaths,
-            await changedFiles(repository, from, branch.commit)
-          )
-    )
+  let next = 0
+  async function work() {
+    while (next < branches.length) {
+      const { branch, from, files } = branches[next++]!
+      changed.set(
+        branch.name,
+        withPaths.length === 0
+          ? []
+          : featuresHolding(
+              withPaths,
+              files ?? (await changedFiles(repository, from, branch.commit))
+            )
+      )
+    }
   }
+  await Promise.all(
+    Array.from({ length: Math.min(REVIEWS_AT_ONCE, branches.length) }, () =>
+      work()
+    )
+  )
   return changed
 }
-
-/** Branches compared with the base at once by `findReviews`. */
-export const REVIEWS_AT_ONCE = 8
 
 /**
  * The branches ahead of `base`, compared with it: those that propose
@@ -336,12 +357,9 @@ async function underReview(
     branch.commit
   )
   if (proposed.length > 0) return { branch, from, proposed }
-  return {
-    branch,
-    from,
-    proposed,
-    changesCode: await changesCode(repository, adrDir, from, branch.commit),
-  }
+  // The files are kept: the features that the branch changes read them too.
+  const files = await changedFiles(repository, from, branch.commit)
+  return { branch, from, proposed, files, changesCode: holdCode(files, adrDir) }
 }
 
 /** The most commits that `baseBehind` counts. */

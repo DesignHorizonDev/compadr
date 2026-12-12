@@ -510,6 +510,8 @@ describe('the correction of a feature in the draft', () => {
       ).getAttribute('href')
     ).toBe('https://github.com/acme/atlas/pull/12')
     expect(list).toHaveBeenCalledOnce()
+    // The reviews of the repository of the page only.
+    expect(list).toHaveBeenCalledWith('atlas')
     await userEvent
       .setup()
       .click(audit.getByRole('button', { name: 'Open Reviews' }))

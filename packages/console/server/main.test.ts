@@ -239,6 +239,28 @@ describe('compadr-console', () => {
     expect(await answer.json()).toEqual({ reviews: [], changes: [], bases: [] })
   })
 
+  it('lists the reviews of the repository that the request names', async () => {
+    const { result } = await start([
+      fixture.path,
+      '--cache-dir',
+      cacheDir,
+      '--no-github',
+    ])
+    if (typeof result === 'number') throw new Error(`exit ${result}`)
+    const { reports } = (await (
+      await fetch(`${base(result)}/api/reports`)
+    ).json()) as { reports: { id: string }[] }
+    const one = await fetch(
+      `${base(result)}/api/reviews?repository=${encodeURIComponent(reports[0]!.id)}`
+    )
+    expect(one.status).toBe(200)
+    expect(await one.json()).toMatchObject({ reviews: [], changes: [] })
+    // The identifier of another report has no reviews.
+    const other = await fetch(`${base(result)}/api/reviews?repository=a-draft`)
+    expect(other.status).toBe(200)
+    expect(await other.json()).toMatchObject({ reviews: [], changes: [] })
+  })
+
   it('refuses a request for another domain name', async () => {
     const { result } = await start([fixture.path, '--cache-dir', cacheDir])
     if (typeof result === 'number') throw new Error(`exit ${result}`)

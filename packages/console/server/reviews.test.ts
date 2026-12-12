@@ -166,6 +166,57 @@ describe('findReviews', () => {
     ).toBe(false)
   })
 
+  it('counts a file of code that a branch moves into a document', async () => {
+    const moved = createFixtureRepo([
+      {
+        date: '2026-01-10T09:00:00Z',
+        files: {
+          'docs/adr/0001-mail.md': record(1, 'Mail sender', 'Accepted'),
+          'src/tool.ts': 'export const tool = 1\n',
+          'src/notes.ts': 'export const notes = 1\n',
+          'README.md': '# App\n',
+        },
+      },
+    ])
+    try {
+      const move = (branch: string, from: string, to: string) => {
+        moved.git('checkout', '-q', '-b', branch, 'main')
+        moved.git('mv', from, to)
+        moved.git(
+          '-c',
+          'user.name=Compadr',
+          '-c',
+          'user.email=fixture@example.com',
+          '-c',
+          'commit.gpgsign=false',
+          'commit',
+          '-q',
+          '-m',
+          branch
+        )
+        moved.git('checkout', '-q', 'main')
+        return moved.git('rev-parse', branch).trim()
+      }
+      const base = moved.git('rev-parse', 'main').trim()
+      // The file leaves the code: its old path is a file of code.
+      const intoRecords = move('move/tool', 'src/tool.ts', 'docs/adr/tool.ts')
+      const intoMarkdown = move('move/notes', 'src/notes.ts', 'src/notes.md')
+      const document = move('move/readme', 'README.md', 'docs/README.md')
+      expect(await changesCode(moved.path, 'docs/adr', base, intoRecords)).toBe(
+        true
+      )
+      expect(
+        await changesCode(moved.path, 'docs/adr', base, intoMarkdown)
+      ).toBe(true)
+      // A document moved to another place changes no code.
+      expect(await changesCode(moved.path, 'docs/adr', base, document)).toBe(
+        false
+      )
+    } finally {
+      moved.remove()
+    }
+  })
+
   it('names the local branches without refs/heads', async () => {
     const names = (await branchesOf(fixture.path)).map(b => b.name).sort()
     expect(names).toEqual([

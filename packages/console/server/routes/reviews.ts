@@ -1,13 +1,21 @@
 // The branches that propose decisions.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { FAULT, type ReportFolder } from '../../dev/reports-api.ts'
-import { REVIEWS_API, type ReviewList } from '../../src/reviews.ts'
+import {
+  REVIEWS_API,
+  REVIEWS_REPOSITORY,
+  type ReviewList,
+} from '../../src/reviews.ts'
+import { unknownRepository } from '../unknown-repository.ts'
 import type { ConsoleRoute } from './route.ts'
 
-/** Answers REVIEWS_API with the branches that propose decisions. */
-async function serveReviews(
+/**
+ * Answers REVIEWS_API with the branches under review: those of every
+ * repository, or of the repository that the request names.
+ */
+export async function serveReviews(
   reports: ReportFolder & {
-    reviews(): Promise<ReviewList & { problems: string[] }>
+    reviews(repositoryId?: string): Promise<ReviewList & { problems: string[] }>
   },
   request: IncomingMessage,
   response: ServerResponse,
@@ -21,8 +29,19 @@ async function serveReviews(
     return
   }
   try {
-    const { reviews, changes, bases, problems } = await reports.reviews()
-    for (const problem of problems) warn(problem)
+    // A page that shows one repository asks for its reviews only. The
+    // identifier of another report, such as a draft, has no reviews: the
+    // lists are empty, and this is no problem of the server.
+    const asked = new URL(
+      request.url ?? '/',
+      'http://localhost'
+    ).searchParams.get(REVIEWS_REPOSITORY)
+    const { reviews, changes, bases, problems } = await reports.reviews(
+      asked ?? undefined
+    )
+    for (const problem of problems) {
+      if (asked === null || problem !== unknownRepository(asked)) warn(problem)
+    }
     response.statusCode = 200
     response.end(
       JSON.stringify({ reviews, changes, bases } satisfies ReviewList)

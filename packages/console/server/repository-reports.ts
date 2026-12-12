@@ -34,6 +34,7 @@ import type { ConsoleReports } from './http.ts'
 import type { RecordSource } from './plain.ts'
 import type { OpenPullRequest, PullRequestListing } from './pull-requests.ts'
 import { baseBehind, featuresChangedBy, findReviews } from './reviews.ts'
+import { unknownRepository } from './unknown-repository.ts'
 
 function lastFolder(path: string): string {
   const trimmed = path.replace(/\/+$/, '')
@@ -491,7 +492,7 @@ export function repositoryReports(
         ? Promise.resolve({
             reviews: [],
             changes: [],
-            problems: [`${repositoryId}: no repository with this identifier`],
+            problems: [unknownRepository(repositoryId)],
           })
         : reviews(repository, true)
     },
