@@ -391,6 +391,55 @@ export const FamilySchema = z.object({
     .describe('True when the main decision is itself a detail of another'),
 })
 
+/** Files that the audit of a feature counts, with the first of them. */
+const AuditFilesSchema = z.object({
+  files: z.int().min(0).describe('Number of files; 0 when none'),
+  listed: z
+    .array(z.string())
+    .describe('The first 20 of these files, in path order'),
+})
+
+/**
+ * What the repository holds for the code under the paths of a declared
+ * feature, read without any service. The audit counts files: it gives no
+ * drift signal and says nothing of what the tests cover.
+ */
+export const FeatureAuditSchema = z.object({
+  tests: AuditFilesSchema.describe(
+    'Test files under the paths: files of code that their name or one of their folders marks as tests. A test kept outside the paths is not counted'
+  ),
+  documents: z.object({
+    under: AuditFilesSchema.describe(
+      'Documents under the paths (Markdown, reStructuredText, AsciiDoc)'
+    ),
+    naming: z
+      .object({
+        files: z.int().min(0).describe('Number of documents; 0 when none'),
+        listed: z
+          .array(
+            z.object({
+              path: z.string(),
+              lines: z
+                .int()
+                .min(1)
+                .describe('Lines of the document that name a path'),
+            })
+          )
+          .describe(
+            'The first 20 of these documents, by number of lines and then by path'
+          ),
+      })
+      .describe(
+        'Documents outside the paths and outside the folder of the records whose text names a path of the feature'
+      ),
+    searched: z
+      .boolean()
+      .describe(
+        'Whether a path of the feature could be searched in the documents: a path with a wildcard or of a single folder is not searched'
+      ),
+  }),
+})
+
 /** A group of decisions: a main decision and its details. */
 export const FeatureSchema = z.object({
   id: z.string().regex(FEATURE_ID),
@@ -442,6 +491,9 @@ export const FeatureSchema = z.object({
     .describe(
       'The files of code that the paths of the feature cover. The paths give no drift signal'
     ),
+  audit: FeatureAuditSchema.optional().describe(
+    'What the repository holds for the code under the paths of a declared feature. A feature without paths and a proposed feature have none'
+  ),
   source: z
     .enum(['declared', 'proposed'])
     .describe(
@@ -651,6 +703,7 @@ export const DriftReportSchema = z
   })
 
 export type Decision = z.infer<typeof DecisionSchema>
+export type FeatureAudit = z.infer<typeof FeatureAuditSchema>
 export type Attribution = z.infer<typeof AttributionSchema>
 export type CodeReference = z.infer<typeof CodeReferenceSchema>
 export type Anchor = z.infer<typeof AnchorSchema>

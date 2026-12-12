@@ -1697,6 +1697,120 @@
             ],
             "additionalProperties": false
           },
+          "audit": {
+            "description": "What the repository holds for the code under the paths of a declared feature. A feature without paths and a proposed feature have none",
+            "type": "object",
+            "properties": {
+              "tests": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Number of files; 0 when none"
+                  },
+                  "listed": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "The first 20 of these files, in path order"
+                  }
+                },
+                "required": [
+                  "files",
+                  "listed"
+                ],
+                "additionalProperties": false,
+                "description": "Test files under the paths: files of code that their name or one of their folders marks as tests. A test kept outside the paths is not counted"
+              },
+              "documents": {
+                "type": "object",
+                "properties": {
+                  "under": {
+                    "type": "object",
+                    "properties": {
+                      "files": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Number of files; 0 when none"
+                      },
+                      "listed": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The first 20 of these files, in path order"
+                      }
+                    },
+                    "required": [
+                      "files",
+                      "listed"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Documents under the paths (Markdown, reStructuredText, AsciiDoc)"
+                  },
+                  "naming": {
+                    "type": "object",
+                    "properties": {
+                      "files": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Number of documents; 0 when none"
+                      },
+                      "listed": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string"
+                            },
+                            "lines": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "Lines of the document that name a path"
+                            }
+                          },
+                          "required": [
+                            "path",
+                            "lines"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "The first 20 of these documents, by number of lines and then by path"
+                      }
+                    },
+                    "required": [
+                      "files",
+                      "listed"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Documents outside the paths and outside the folder of the records whose text names a path of the feature"
+                  },
+                  "searched": {
+                    "type": "boolean",
+                    "description": "Whether a path of the feature could be searched in the documents: a path with a wildcard or of a single folder is not searched"
+                  }
+                },
+                "required": [
+                  "under",
+                  "naming",
+                  "searched"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "tests",
+              "documents"
+            ],
+            "additionalProperties": false
+          },
           "source": {
             "type": "string",
             "enum": [

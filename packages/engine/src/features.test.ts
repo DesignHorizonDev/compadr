@@ -372,6 +372,15 @@ describe('createDriftReport with the decisions of a glossary entry', () => {
           uncited: 0,
           uncitedFiles: [],
         },
+        // The fixture holds no test and no document besides the records.
+        audit: {
+          tests: { files: 0, listed: [] },
+          documents: {
+            under: { files: 0, listed: [] },
+            naming: { files: 0, listed: [] },
+            searched: true,
+          },
+        },
         source: 'declared',
         decisions: [1, 4],
       },

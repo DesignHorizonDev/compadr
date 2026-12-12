@@ -13,6 +13,7 @@ import {
   type CodeOfRepository,
 } from './features.ts'
 import { packageFolders, packageName, ROOT } from './features-from-code.ts'
+import { withAudit } from './feature-audit.ts'
 import { withPathFiles } from './feature-paths.ts'
 import { inventoryOf } from './inventory.ts'
 import { readCorpus, type Corpus } from './read-corpus.ts'
@@ -124,14 +125,18 @@ export async function createDriftReport(
     citations: corpus.citations,
     signals: [...signals, ...anchors],
     families: computeFamilies(corpus.decisions),
-    features: withPathFiles(
-      computeFeatures(
+    features: await withAudit(
+      withPathFiles(
+        computeFeatures(
+          corpus,
+          path => repo.files.has(path),
+          await codeOfRepository(repo, corpus)
+        ),
         corpus,
-        path => repo.files.has(path),
-        await codeOfRepository(repo, corpus)
+        repo.files
       ),
-      corpus,
-      repo.files
+      repo,
+      corpus.adrDir
     ),
     featureProblems: featureProblems(corpus),
     replacedRules: findReplacedRules(corpus),

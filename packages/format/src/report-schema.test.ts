@@ -189,6 +189,43 @@ describe('DriftReportSchema', () => {
     expect(DriftReportSchema.safeParse(malformed).success).toBe(false)
   })
 
+  it('reads the audit of a feature, and a feature without one', () => {
+    const feature = {
+      id: 'billing',
+      label: 'Billing',
+      main: 1,
+      source: 'declared' as const,
+      decisions: [1],
+    }
+    const audit = {
+      tests: { files: 1, listed: ['src/billing/invoice.test.ts'] },
+      documents: {
+        under: { files: 0, listed: [] },
+        naming: {
+          files: 1,
+          listed: [{ path: 'docs/design/invoices.md', lines: 2 }],
+        },
+        searched: true,
+      },
+    }
+    const audited = { ...report, features: [{ ...feature, audit }, feature] }
+    expect(DriftReportSchema.parse(audited).features).toEqual(audited.features)
+    // A listed document names a path on one line at least.
+    const noLine = {
+      ...audit,
+      documents: {
+        ...audit.documents,
+        naming: { files: 1, listed: [{ path: 'README.md', lines: 0 }] },
+      },
+    }
+    expect(
+      DriftReportSchema.safeParse({
+        ...report,
+        features: [{ ...feature, audit: noLine }],
+      }).success
+    ).toBe(false)
+  })
+
   it('refuses another schema version', () => {
     expect(
       DriftReportSchema.safeParse({ ...report, schemaVersion: 1 }).success
