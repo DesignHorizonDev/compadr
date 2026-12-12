@@ -121,9 +121,9 @@ function DraftContent({
         >
           <p>
             Each correction made in a page adds a commit to the draft{' '}
-            <strong>{draft.name}</strong>, for example a link marked as checked,
-            a link anchored on its symbol, or a proposed decision accepted.
-            Drift lists the links that need a correction.
+            <code>{draft.name}</code>, for example a link marked as checked, a
+            link anchored on its symbol, or a proposed decision accepted. Drift
+            lists the links that need a correction.
           </p>
         </EmptyState>
       </Card>
@@ -166,7 +166,7 @@ function DraftContent({
         }
       >
         <p>
-          The draft <strong>{draft.name}</strong> starts from commit{' '}
+          The draft <code>{draft.name}</code> starts from commit{' '}
           <code>{shortCommit(draft.base ?? '')}</code>
           {draft.baseBranch !== null && (
             <>
@@ -292,8 +292,7 @@ function DraftList({ draft }: { draft: DraftState }) {
   return (
     <Card title="Drafts of the repository">
       <p>
-        The corrections of the pages go to the draft{' '}
-        <strong>{draft.name}</strong>.
+        The corrections of the pages go to the draft <code>{draft.name}</code>.
       </p>
       {others.length > 0 && (
         <DataTable

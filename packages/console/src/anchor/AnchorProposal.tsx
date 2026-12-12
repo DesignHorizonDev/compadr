@@ -1,7 +1,8 @@
-import { useId, useState } from 'react'
+import { useContext, useId, useState } from 'react'
 import type { CodeReference, DriftReport } from '@compadr/format'
 import { count, shortCommit } from '../format.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
+import { draftNoun, LocalConsoleContext } from '../local-console.ts'
 import {
   anchorCommand,
   anchorEntry,
@@ -28,6 +29,7 @@ export function AnchorProposal({
   const checkboxId = useId()
   const proposal = reference.proposal ?? null
   const { draft, anchor } = useDraft()
+  const local = useContext(LocalConsoleContext)
 
   if (proposal === null) {
     return (
@@ -91,7 +93,7 @@ export function AnchorProposal({
       {draft && (
         <>
           <p className="proposal-label">
-            Add the anchor to the local draft {draft.name}
+            Add the anchor to the {draftNoun(local)} <code>{draft.name}</code>
           </p>
           <AddToDraftButton
             key={String(withLines)}

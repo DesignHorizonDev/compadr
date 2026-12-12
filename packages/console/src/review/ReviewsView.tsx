@@ -29,6 +29,7 @@ import type {
 } from '../reviews.ts'
 import { byLastCommit, groupChanges, isDependencyBranch } from './branches.ts'
 import type { CreditsManager } from '../assist-confirm.tsx'
+import { draftNoun, sentToAssist } from '../local-console.ts'
 import { DraftDecisionCell } from './DraftDecisionCell.tsx'
 import { openPullRequestCommand, reviewCommands } from './commands.ts'
 import { reviewPage, type OverlapReason } from './overlaps.ts'
@@ -414,6 +415,9 @@ function PullRequestCell({
           #{row.pullRequest.number}
           {row.pullRequest.draft ? ' (draft)' : ''}
         </a>
+        {row.pullRequest.title.trim() !== '' && (
+          <span className="pull-request-title"> {row.pullRequest.title}</span>
+        )}
         {unreadable && <span className="muted"> · previous reading</span>}
       </>
     )
@@ -558,10 +562,11 @@ function ChangesSection({
         <>
           <p className="hint">
             These branches change the code and propose no record. The assist
-            service can suggest a record from the change of a branch, and the
-            change leaves the machine. The suggested record, with the status
-            proposed, goes into a new local draft that starts at the tip of the
-            branch. A person reviews it there before publishing it.
+            service can suggest a record from the change of a branch.{' '}
+            {sentToAssist('The change', local === true)} The suggested record,
+            with the status proposed, goes into a new{' '}
+            {draftNoun(local === true)} that starts at the tip of the branch. A
+            person reviews it there before publishing it.
           </p>
           <BranchTable
             label="Branches that change the code"

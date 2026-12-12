@@ -8,6 +8,7 @@ import { AccountView } from './account/AccountView.tsx'
 import { LinksView } from './anchor/LinksView.tsx'
 import type { DraftDecisionSource, PlainSource } from './assist.ts'
 import type { CreditsManager } from './assist-confirm.tsx'
+import { LocalConsoleContext } from './local-console.ts'
 import { DecisionsView } from './decisions/DecisionsView.tsx'
 import { DocumentsView } from './documents/DocumentsView.tsx'
 import { DraftView } from './drafts/DraftView.tsx'
@@ -375,5 +376,10 @@ export function viewContent(
   const entry = VIEW_CONTENT[view]
   if (entry === undefined) return undefined
   const data = NEEDS[entry.needs](context)
-  return data === undefined ? undefined : entry.render(context, data)
+  if (data === undefined) return undefined
+  return (
+    <LocalConsoleContext.Provider value={context.localConsole}>
+      {entry.render(context, data)}
+    </LocalConsoleContext.Provider>
+  )
 }

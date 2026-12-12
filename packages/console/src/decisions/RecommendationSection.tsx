@@ -1,7 +1,8 @@
-import { useEffect, useId, useState } from 'react'
+import { useContext, useEffect, useId, useState } from 'react'
 import type { AcceptRecommendation, AcceptSuggestion } from '@compadr/format'
 import { formatDate } from '../drift/signals.ts'
 import { AddToDraftButton, useDraft } from '../drafts/draft-context.tsx'
+import { draftNoun, LocalConsoleContext } from '../local-console.ts'
 import type { ReportSource } from '../reports.ts'
 import { LocalCommand } from '../ui/index.ts'
 
@@ -98,6 +99,7 @@ function RecommendationBody({
   revisedAt: string | null
 }) {
   const { draft, accept } = useDraft()
+  const local = useContext(LocalConsoleContext)
   // A record edited after the recommendation may say something else now.
   const stale =
     revisedAt !== null &&
@@ -157,10 +159,11 @@ function RecommendationBody({
       {suggestion.recommendation !== 'accept' || stale ? null : draft ? (
         <div className="notice">
           <p>
-            Accepting adds a commit to the local draft {draft.name}: the status
-            of the record becomes accepted, with the date of today. The commit
-            names the recommendation. Review the draft, then publish it from the
-            Draft changes page.
+            Accepting adds a commit to the {draftNoun(local)}{' '}
+            <code>{draft.name}</code>: the status of the record becomes
+            accepted, with the date of today. The commit names the
+            recommendation. Review the draft, then publish it from the Draft
+            changes page.
           </p>
           <AddToDraftButton
             label="Accept as recommended"

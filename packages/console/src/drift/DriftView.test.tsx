@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   makeAnchoredReport,
+  makeDecision,
   makeDriftReport,
   makeReport,
 } from '../testing/report.ts'
@@ -112,12 +113,25 @@ describe('DriftView', () => {
     expect(screen.getByText('No signal matches the search.')).toBeTruthy()
     unmount()
     renderView(makeReport())
+    // A repository without a decision record has nothing to compare.
     expect(
-      screen.getByText('No signal: the cited code still matches the decisions.')
+      screen.getByText('No signal: this repository has no decision record yet.')
     ).toBeTruthy()
+    expect(
+      screen.queryByText(
+        'No signal: the cited code still matches the decisions.'
+      )
+    ).toBeNull()
     expect(tab(/^All signals/).textContent).toBe(
       'All signals 0 0 of 0 path links anchored on symbols (–)'
     )
+  })
+
+  it('says that the code matches the decisions only when the report has decisions', () => {
+    renderView(makeReport({}, { decisions: [makeDecision(1)] }))
+    expect(
+      screen.getByText('No signal: the cited code still matches the decisions.')
+    ).toBeTruthy()
   })
 
   it('shows the detail of the selected signal and closes it', async () => {

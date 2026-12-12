@@ -191,11 +191,13 @@ export function DriftView({
             pageSize={PAGE_SIZE}
             stack
             empty={
-              rows.length === 0
-                ? 'No signal: the cited code still matches the decisions.'
-                : visible.length === 0
-                  ? 'No signal at this level.'
-                  : 'No signal matches the search.'
+              report.decisions.length === 0
+                ? 'No signal: this repository has no decision record yet.'
+                : rows.length === 0
+                  ? 'No signal: the cited code still matches the decisions.'
+                  : visible.length === 0
+                    ? 'No signal at this level.'
+                    : 'No signal matches the search.'
             }
             foot={
               tab === 'all'
