@@ -181,7 +181,11 @@ export async function commitDates(
   return dates
 }
 
-/** The files that the change from `from` to `commit` touches. */
+/**
+ * The files that the change from `from` to `commit` touches. A moved file
+ * gives its old path and its new one: the folder that loses the file
+ * changes too.
+ */
 export async function changedFiles(
   repository: string,
   from: string,
@@ -190,6 +194,7 @@ export async function changedFiles(
   const files = await runGit(repository, 'diff', [
     '--no-ext-diff',
     '--no-textconv',
+    '--no-renames',
     '--name-only',
     '-z',
     from,

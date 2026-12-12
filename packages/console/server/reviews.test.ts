@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -810,6 +810,23 @@ describe('the features that a pull request changes', () => {
     commitOn('fix/invoice', {
       'src/billing/invoice.ts': 'export const a = 2\n',
     })
+    // A file moved out of the paths of a feature, with the same content.
+    declared.git('checkout', '-q', '-b', 'move/invoice', 'main')
+    mkdirSync(join(declared.path, 'src/invoicing'))
+    declared.git('mv', 'src/billing/invoice.ts', 'src/invoicing/invoice.ts')
+    declared.git(
+      '-c',
+      'user.name=Compadr',
+      '-c',
+      'user.email=fixture@example.com',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-q',
+      '-m',
+      'move/invoice'
+    )
+    declared.git('checkout', '-q', 'main')
   })
 
   afterAll(() => declared.remove())
@@ -846,6 +863,19 @@ describe('the features that a pull request changes', () => {
       ['fix/invoice', undefined],
       // A pull request that changes no declared feature has an empty list.
       ['fix/mail', []],
+      ['move/invoice', undefined],
+    ])
+  })
+
+  it('counts a file that a pull request moves out of the paths of a feature', async () => {
+    const reports = repositoryReports(
+      [{ repository: declared.path, ref: 'main', generatorVersion: '0.0.0' }],
+      { pullRequests: () => Promise.resolve([pullRequest(9, 'move/invoice')]) }
+    )
+    const { changes } = await reports.reviews()
+    // The feature loses the file: the old path counts, not only the new one.
+    expect(changes.find(c => c.branch === 'move/invoice')?.features).toEqual([
+      'billing',
     ])
   })
 
