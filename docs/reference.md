@@ -111,7 +111,7 @@ The code and the other records cite a dated record by its name, as Log4brains wr
 
 The rank of a dated record can change. A record added later with an older date, or a second record of the same day whose name comes first, moves the ranks of the records after it. A numbered record added to a folder that holds dated records moves the rank of every dated record, since the dated records follow the highest number. The numbers of the report, the addresses of the console (`/decisions/5`) and the decisions that the local draft keeps by number then name other records.
 
-In a folder that holds dated records, `compadr propose`, the MCP tool `propose_decision` and the draft of the assist service name the next record by the date of the day (`20261210-title.md`, or `2026-12-10-title.md` when the latest dated record writes the date so). That record comes last, and the other ranks stay the same. Its title carries no number, and it links the records that it amends or supersedes by their file.
+In a folder that holds dated records, `compadr assist draft --draft <name>`, the MCP tool `propose_decision` and the button "Suggest a record from this change" of the Reviews view name the next record by the date of the day (`20261210-title.md`, or `2026-12-10-title.md` when the latest dated record writes the date so). That record comes last, and the other ranks stay the same. Its title carries no number, and it links the records that it amends or supersedes by their file.
 
 ## Inventory of the documents
 
