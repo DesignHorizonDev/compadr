@@ -1,7 +1,14 @@
 // The table that the lists of the console share: sorting, a search, a filter
 // per column, pages, a selection of rows, and the width and visibility of the
 // columns. TanStack Table computes the rows; this file draws them.
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   columnFilteringFeature,
   columnSizingFeature,
@@ -24,6 +31,77 @@ import {
 } from '@tanstack/react-table'
 import { Button } from './Button.tsx'
 import './ui.css'
+
+/**
+ * The distance, in pixels, between the left edge of a button and the left
+ * edge of the menu that opens under it. The menu starts under the left edge
+ * of the button. When it would then pass the right edge of the frame, it
+ * moves left by what passes, and never beyond the left edge of the frame.
+ */
+export function menuOffset(
+  button: { left: number },
+  width: number,
+  frame: { left: number; right: number }
+): number {
+  const beyond = button.left + width - frame.right
+  if (beyond <= 0) return 0
+  return -Math.min(beyond, Math.max(0, button.left - frame.left))
+}
+
+/**
+ * The menu of the columns of a table. The toolbar is the frame of the menu:
+ * the button sits at the right edge of a wide toolbar, and anywhere on a line
+ * of a narrow one, so the place of the menu is measured when it opens.
+ */
+function ColumnsMenu({ children }: { children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null)
+  const list = useRef<HTMLFieldSetElement>(null)
+  const [open, setOpen] = useState(false)
+  const [left, setLeft] = useState(0)
+  // Before the browser paints the open menu, and at each change of the width
+  // of the window while it stays open.
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const toolbar = menu.current?.parentElement
+      if (!menu.current || !list.current || !toolbar) return
+      setLeft(
+        menuOffset(
+          menu.current.getBoundingClientRect(),
+          list.current.offsetWidth,
+          toolbar.getBoundingClientRect()
+        )
+      )
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [open])
+  return (
+    <details
+      ref={menu}
+      className="ui-table-columns"
+      open={open}
+      // The browser opens the menu by itself when a search in the page finds
+      // a text in it.
+      onToggle={event => setOpen(event.currentTarget.open)}
+    >
+      <summary
+        // The component opens the menu, so that the menu is placed in the
+        // same render.
+        onClick={event => {
+          event.preventDefault()
+          setOpen(!open)
+        }}
+      >
+        Columns
+      </summary>
+      <fieldset ref={list} style={{ left }}>
+        {children}
+      </fieldset>
+    </details>
+  )
+}
 
 /** The value of a cell, as the table sorts, filters and searches it. */
 export type CellValue = string | number | null | undefined
@@ -264,25 +342,22 @@ export function DataTable<Row extends RowData>({
         {/* A table of one row needs no menu, unless a column is hidden:
             the menu is the only way to show it again. */}
         {hideable.length > 0 && (rows.length > 1 || someHidden) && (
-          <details className="ui-table-columns">
-            <summary>Columns</summary>
-            <fieldset>
-              <legend className="visually-hidden">Shown columns</legend>
-              {hideable.map(column => (
-                <label key={column.id}>
-                  <input
-                    type="checkbox"
-                    aria-label={`Show the column ${String(column.columnDef.header)}`}
-                    checked={column.getIsVisible()}
-                    onChange={event =>
-                      column.toggleVisibility(event.target.checked)
-                    }
-                  />
-                  {String(column.columnDef.header)}
-                </label>
-              ))}
-            </fieldset>
-          </details>
+          <ColumnsMenu>
+            <legend className="visually-hidden">Shown columns</legend>
+            {hideable.map(column => (
+              <label key={column.id}>
+                <input
+                  type="checkbox"
+                  aria-label={`Show the column ${String(column.columnDef.header)}`}
+                  checked={column.getIsVisible()}
+                  onChange={event =>
+                    column.toggleVisibility(event.target.checked)
+                  }
+                />
+                {String(column.columnDef.header)}
+              </label>
+            ))}
+          </ColumnsMenu>
         )}
         {selectionActions !== undefined && selected.length > 0 && (
           <div className="ui-table-selection" role="status">
