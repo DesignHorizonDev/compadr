@@ -1,10 +1,11 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 import './ui.css'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** The main action of a page or a banner is primary. */
   variant?: 'primary' | 'secondary'
   size?: 'regular' | 'small'
+  ref?: Ref<HTMLButtonElement>
 }
 
 /** A button of the console. Its type is "button" unless the caller sets it. */

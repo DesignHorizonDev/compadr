@@ -1,7 +1,7 @@
 // The page of a feature: its decisions, its rules in force, the files of its
 // paths and its facts, in cards. A proposal from the code explains its
 // grouping.
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Decision, DriftReport, Feature } from '@compadr/format'
 import { FEATURE_GLOSSARY } from '@compadr/format'
 import type { DriftLevel } from '../drift/signals.ts'
@@ -136,6 +136,36 @@ export function FeaturePage(props: FeaturePageProps) {
   const [editing, setEditing] = useState(false)
   // Counts the requests for the paths: the form then focuses that field.
   const [pathsFocus, setPathsFocus] = useState(0)
+  // The element that had the focus when the form opened. Once the form
+  // closes, the focus goes back to it, or to "Edit the feature" when the
+  // page no longer holds it: that button leaves the page while the form is
+  // open.
+  const opener = useRef<Element | null>(null)
+  const editButton = useRef<HTMLButtonElement>(null)
+  const closing = useRef(false)
+  const open = () => {
+    if (!editing) opener.current = document.activeElement
+    setEditing(true)
+  }
+  const close = () => {
+    closing.current = true
+    setEditing(false)
+  }
+  useEffect(() => {
+    if (editing || !closing.current) return
+    closing.current = false
+    const previous = opener.current
+    opener.current = null
+    if (
+      previous instanceof HTMLElement &&
+      previous.isConnected &&
+      previous !== document.body
+    ) {
+      previous.focus()
+    } else {
+      editButton.current?.focus()
+    }
+  }, [editing])
   // Without a link to fix, the correction is the main action of the page.
   const links = featureLinks(report, feature)
   const quiet = links.broken === 0 && links.review === 0
@@ -150,10 +180,11 @@ export function FeaturePage(props: FeaturePageProps) {
           actions.has('features') &&
           !editing && (
             <Button
+              ref={editButton}
               variant={quiet && !needsPaths ? 'primary' : 'secondary'}
               onClick={() => {
                 setPathsFocus(0)
-                setEditing(true)
+                open()
               }}
             >
               Edit the feature
@@ -205,7 +236,7 @@ export function FeaturePage(props: FeaturePageProps) {
                 report={report}
                 feature={feature}
                 pathsFocus={pathsFocus}
-                onClose={() => setEditing(false)}
+                onClose={close}
               />
             )
           }
@@ -213,7 +244,7 @@ export function FeaturePage(props: FeaturePageProps) {
             actions.has('features')
               ? () => {
                   setPathsFocus(pathsFocus + 1)
-                  setEditing(true)
+                  open()
                 }
               : undefined
           }
