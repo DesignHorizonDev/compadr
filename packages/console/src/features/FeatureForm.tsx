@@ -51,6 +51,7 @@ export function FeatureForm({
         <label htmlFor={`${id}-label`}>Label</label>
         <input
           id={`${id}-label`}
+          className="select"
           // On a narrow screen the form sits below the decisions: the focus
           // brings it into view.
           autoFocus={pathsFocus === 0}
@@ -60,6 +61,7 @@ export function FeatureForm({
         <label htmlFor={`${id}-description`}>Description</label>
         <textarea
           id={`${id}-description`}
+          className="select"
           rows={4}
           value={description}
           onChange={event => setDescription(event.target.value)}
@@ -67,6 +69,7 @@ export function FeatureForm({
         <label htmlFor={`${id}-paths`}>Paths, one per line</label>
         <textarea
           id={`${id}-paths`}
+          className="select"
           ref={pathsField}
           rows={4}
           value={paths}
@@ -85,6 +88,7 @@ export function FeatureForm({
         <label htmlFor={`${id}-main`}>Main decision</label>
         <select
           id={`${id}-main`}
+          className="select"
           value={main ?? ''}
           onChange={event =>
             setMain(

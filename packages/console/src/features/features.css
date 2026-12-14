@@ -235,17 +235,32 @@
   }
 }
 
-/* The correction of a feature, in the right column of its page. */
+/* The correction of a feature, in the right column of its page. Its fields
+   take the style of a field (.select in shell.css) and the height of a field
+   of a toolbar (ui.css). A label and its field are 4px apart, and a field
+   and what follows it 10px, as in the first step of the overview. */
 .feature-form {
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 
-.feature-form input,
-.feature-form textarea,
-.feature-form select {
-  font: inherit;
+.feature-form label {
+  font-weight: 500;
+}
+
+/* The note on the commit and the buttons stand apart from the last field.
+   The list of the refused paths stays close to the field of the paths. */
+.feature-form :is(label:not(:first-child), p.hint, .feature-form-actions) {
+  margin-top: 10px;
+}
+
+.feature-form :is(input, textarea, select) {
   width: 100%;
+  min-width: 0;
+}
+
+.feature-form :is(input, select) {
+  height: 32px;
 }
 
 .feature-form-actions {

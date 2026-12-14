@@ -443,6 +443,51 @@ describe('the correction of a feature in the draft', () => {
     )
   })
 
+  it('gives the focus back to the button that opened the correction', async () => {
+    const user = userEvent.setup()
+    const report = declaredReport()
+    const billing = {
+      ...report.features![0]!,
+      paths: undefined,
+      pathFiles: undefined,
+    }
+    withDraft(
+      { ...report, features: [billing] },
+      { id: 'billing', proposed: false }
+    )
+    const cancel = () => screen.getByRole('button', { name: 'Cancel' })
+    // "Add paths" stays on the page while the form is open.
+    const add = screen.getByRole('button', { name: 'Add paths' })
+    add.focus()
+    await user.keyboard('{Enter}')
+    await user.click(cancel())
+    expect(document.activeElement).toBe(add)
+    // "Edit the feature" leaves the page while the form is open: the focus
+    // goes to the button that comes back.
+    screen.getByRole('button', { name: 'Edit the feature' }).focus()
+    await user.keyboard('{Enter}')
+    expect(
+      screen.queryByRole('button', { name: 'Edit the feature' })
+    ).toBeNull()
+    await user.click(cancel())
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit the feature' })
+    )
+  })
+
+  it('keeps the correction open on Escape, as every form outside a dialog', async () => {
+    const user = userEvent.setup()
+    withDraft(declaredReport(), { id: 'billing', proposed: false })
+    await user.click(screen.getByRole('button', { name: 'Edit the feature' }))
+    const label = screen.getByLabelText<HTMLInputElement>('Label')
+    await user.type(label, ' of the month')
+    await user.keyboard('{Escape}')
+    expect(
+      screen.getByRole('region', { name: 'Edit the feature' })
+    ).toBeTruthy()
+    expect(label.value).toBe('Billing of the month')
+  })
+
   it('offers no correction from the audit on a page that cannot correct', () => {
     const report = declaredReport()
     const billing = {
