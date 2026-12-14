@@ -440,6 +440,7 @@
   border-radius: var(--compadr-radius-md);
 }
 
+/* The component sets `left`, so that the menu stays inside the toolbar. */
 .ui-table-columns fieldset {
   position: absolute;
   z-index: 2;

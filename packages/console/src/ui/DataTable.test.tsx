@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   cleanup,
   fireEvent,
@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { Button } from './Button.tsx'
-import { DataTable, type DataColumn } from './DataTable.tsx'
+import { DataTable, menuOffset, type DataColumn } from './DataTable.tsx'
 
 interface Decision {
   number: number
@@ -36,7 +36,10 @@ function titles(): string[] {
 }
 
 describe('DataTable', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
 
   it('sorts by a column, numbers as numbers, and says the order', () => {
     render(
@@ -209,6 +212,57 @@ describe('DataTable', () => {
       screen.getByRole('checkbox', { name: 'Show the column Status' })
     )
     expect(screen.queryByRole('columnheader', { name: /Status/ })).toBeNull()
+  })
+
+  it('keeps the menu of the columns inside the toolbar', () => {
+    // Under a button at the left of a wide toolbar, the menu has room.
+    expect(menuOffset({ left: 40 }, 180, { left: 40, right: 1235 })).toBe(0)
+    // Under a button at the right edge, it moves left by what would pass.
+    expect(menuOffset({ left: 1160 }, 180, { left: 195, right: 1235 })).toBe(
+      -105
+    )
+    // On a narrow screen, the button sits in the middle of a line.
+    expect(menuOffset({ left: 197 }, 180, { left: 17, right: 358 })).toBe(-19)
+    // A menu wider than the toolbar starts at the left edge of the toolbar.
+    expect(menuOffset({ left: 197 }, 400, { left: 17, right: 358 })).toBe(-180)
+  })
+
+  it('places the menu of the columns when it opens, and when the window changes', () => {
+    // jsdom lays nothing out: the test gives the place of the button, the
+    // edges of the toolbar and the width of the menu.
+    const edges = { toolbar: { left: 195, right: 1235 }, button: 1160 }
+    const rect = (left: number, right: number) =>
+      ({ left, right, top: 0, bottom: 0, width: right - left }) as DOMRect
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      function (this: HTMLElement) {
+        return this.tagName === 'DETAILS'
+          ? rect(edges.button, edges.button + 75)
+          : rect(edges.toolbar.left, edges.toolbar.right)
+      }
+    )
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(180)
+    render(
+      <DataTable
+        label="Decisions"
+        rows={ROWS}
+        columns={COLUMNS}
+        rowId={d => String(d.number)}
+      />
+    )
+    const button = screen.getByText('Columns')
+    const menu = button.closest('details')!
+    const list = menu.querySelector('fieldset')!
+    expect(menu.open).toBe(false)
+    fireEvent.click(button)
+    expect(menu.open).toBe(true)
+    expect(list.style.left).toBe('-105px')
+    // The window narrows: the toolbar wraps, and the button moves.
+    edges.toolbar = { left: 17, right: 358 }
+    edges.button = 17
+    fireEvent(window, new Event('resize'))
+    expect(list.style.left).toBe('0px')
+    fireEvent.click(button)
+    expect(menu.open).toBe(false)
   })
 
   it('offers no menu of the columns for a table of one row', () => {
