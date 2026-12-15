@@ -120,10 +120,18 @@ const NEUTRAL_CONFIG = [
 
 // Options added to each subcommand that can run a textconv filter or an
 // external diff program of the configuration.
+//
+// `git grep` gets `--no-color` for another reason. Before git 2.52, a search
+// with no setting of color looks in each line that it writes for every
+// match of every pattern, as if it had to color them, and writes no color.
+// A line of a few megabytes that holds a short text thousands of times then
+// costs the number of its matches times the number of patterns. The option
+// leaves the output as it is.
 const NEUTRAL_OPTIONS: Partial<Record<ReadOnlySubcommand, readonly string[]>> =
   {
     blame: ['--no-textconv'],
     diff: ['--no-ext-diff', '--no-textconv'],
+    grep: ['--no-color'],
     log: ['--no-ext-diff', '--no-textconv', '--no-show-signature'],
     show: ['--no-ext-diff', '--no-textconv', '--no-show-signature'],
   }

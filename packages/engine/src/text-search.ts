@@ -7,6 +7,9 @@
 // line once per text, whatever the lines that match. The patterns stay
 // fixed texts, so the rows are the same.
 //
+// `runGit` adds `--no-color` to each search, which removes a second cost of
+// the older versions of git on the lines that hold a text many times.
+//
 // One extended expression that joins the escaped texts is faster with the
 // regular expressions of glibc, and many times slower with those of macOS
 // once it holds hundreds of texts: the engine does not use it.

@@ -223,3 +223,49 @@ describe('forEachLineWithText', () => {
     expect(await rowsOfSearch([], ['.'])).toEqual([])
   })
 })
+
+describe('forEachLineWithText on a very long line', () => {
+  // One line of 300 000 characters that holds short names thousands of
+  // times, as a page with an embedded image does.
+  const SHORT = ['K3', 'M7', 'T2a', 'W9', 'Z5']
+  const ABSENT = Array.from({ length: 12 }, (_, i) => `design-note-${i}.md`)
+  const alphabet =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  let state = 7
+  const embedded = Array.from({ length: 300_000 }, () => {
+    state = (state * 1103515245 + 12345) & 0x7fffffff
+    return alphabet[(state >> 16) % alphabet.length]
+  }).join('')
+  const page = createFixtureRepo([
+    {
+      date: '2026-01-05T10:00:00Z',
+      files: {
+        'site/page.html': `<p>T2a</p>\n<img src="data:image/png;base64,${embedded}">\n<p>none</p>\n`,
+      },
+    },
+  ])
+  afterAll(() => page.remove())
+
+  it('gives the output of git grep -F with one -e per text', async () => {
+    const head = page.git('rev-parse', 'HEAD').trim()
+    const texts = [...SHORT, ...ABSENT]
+    const expected = page.git(
+      'grep',
+      '-n',
+      '-z',
+      '-I',
+      '-F',
+      ...texts.flatMap(text => ['-e', text]),
+      head,
+      '--',
+      '.'
+    )
+    const rows: string[] = []
+    await forEachLineWithText(page.path, head, texts, ['.'], row =>
+      rows.push(row)
+    )
+    expect(rows).toHaveLength(2)
+    expect(rows[1]!.length).toBeGreaterThan(300_000)
+    expect(rows.map(row => `${row}\n`).join('')).toBe(expected)
+  })
+})
