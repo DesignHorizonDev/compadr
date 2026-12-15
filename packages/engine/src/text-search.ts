@@ -1,18 +1,16 @@
-// The search of fixed texts in a commit. `git grep -F` with one `-e` per
-// text looks ahead in each file for the next match of each text apart. In a
-// large file where some texts match many lines and other texts match none,
-// each matching line makes git read the rest of the file once per absent
-// text: the time grows with the number of texts times the number of
-// matching lines. Parentheses around the same patterns make git read each
-// line once per text, whatever the lines that match. The patterns stay
-// fixed texts, so the rows are the same.
+// The search of fixed texts in a commit: `git grep -F` with one `-e` per
+// text, in as many commands as the length of a command line asks for.
+// `runGit` adds `--no-color` to each search, which removes a cost of the
+// versions of git before 2.52 on the lines that hold a text many times.
 //
-// `runGit` adds `--no-color` to each search, which removes a second cost of
-// the older versions of git on the lines that hold a text many times.
-//
-// One extended expression that joins the escaped texts is faster with the
-// regular expressions of glibc, and many times slower with those of macOS
-// once it holds hundreds of texts: the engine does not use it.
+// A cost remains. `git grep` looks ahead in each file for the next match of
+// each text apart. In a large file where some texts match many lines and
+// other texts match none, each matching line makes git read the rest of the
+// file once per absent text. Parentheses around the patterns remove this
+// cost and make the search several times slower where few lines match. One
+// extended expression that joins the escaped texts is many times slower
+// with the regular expressions of macOS once it holds hundreds of texts.
+// The engine uses neither.
 import { forEachGitLine } from './git.ts'
 
 /**
@@ -80,9 +78,7 @@ export async function forEachLineWithText(
           '-z',
           '-I',
           '-F',
-          '(',
           ...group.flatMap(text => ['-e', text]),
-          ')',
           commit,
           '--',
           ...pathspec,
