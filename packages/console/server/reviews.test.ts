@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { readDecisionMemory } from '@compadr/engine'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -11,7 +12,7 @@ import {
   type PullRequestListing,
 } from './pull-requests.ts'
 import { ReportCache } from '@compadr/mcp'
-import { repositoryReports } from './repository-reports.ts'
+import { repositoryIds, repositoryReports } from './repository-reports.ts'
 import {
   baseBehind,
   branchesOf,
@@ -280,6 +281,50 @@ describe('the reviews of the console server', () => {
     const { reports: listed, repositories } = await reports.list()
     expect(listed.map(r => r.repository.ref)).toEqual(['main'])
     expect(repositories).toEqual([review.baseReportId])
+  })
+
+  it('gives the branch of a draft estimate without computing its report', async () => {
+    const read: string[] = []
+    let release = () => {}
+    const held = new Promise<void>(go => (release = go))
+    const reports = repositoryReports(
+      [{ repository: fixture.path, ref: 'main', generatorVersion: '0.0.0' }],
+      {
+        // A host reads the memory its own way; this one waits and counts.
+        decisionMemory: async (repository, { commit, adrDir }) => {
+          read.push(commit)
+          await held
+          return readDecisionMemory(repository, { ref: commit, adrDir })
+        },
+      }
+    )
+    // The source finds the branch before any list of reviews, as a page
+    // opened on the report of a branch does.
+    const id = `${repositoryIds([fixture.path])[0]!}--fix-code`
+    const [first, second] = [
+      reports.draftEstimateSource(id),
+      reports.draftEstimateSource(id),
+    ]
+    await vi.waitFor(() => expect(read).toHaveLength(1))
+    release()
+    const source = (await first)!
+    // Two calls for the same commit share one read.
+    expect(await second).toEqual(source)
+    expect(read).toEqual([source.commit])
+    const full = (await reports.branchSource(id))!
+    expect({ ...source, report: null }).toEqual({ ...full, report: null })
+    expect(source.report.repository).toEqual(full.report.repository)
+    expect(source.report.decisions).toEqual(full.report.decisions)
+    expect(source.report.assist).toEqual(full.report.assist)
+    expect(source.report).not.toHaveProperty('signals')
+    // A read that ended is not kept: the next call reads again.
+    await reports.draftEstimateSource(id)
+    expect(read).toHaveLength(2)
+    // The report of the repository and an unknown report have no branch.
+    const [base] = repositoryIds([fixture.path])
+    expect(await reports.draftEstimateSource(base!)).toBeUndefined()
+    expect(await reports.draftEstimateSource(`${base!}--none`)).toBeUndefined()
+    expect(read).toHaveLength(2)
   })
 
   it('marks the branches when gh fails, and keeps the previous pull requests', async () => {

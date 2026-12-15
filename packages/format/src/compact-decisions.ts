@@ -48,7 +48,9 @@ export interface CompactFileDecisions {
 const RANK = { broken: 0, review: 1, order: 2, info: 3 } as const
 
 /** The worst drift signal of each reference, info aside. */
-export function worstSignals(report: DriftReport): Map<string, Signal> {
+export function worstSignals(
+  report: Pick<DriftReport, 'signals'>
+): Map<string, Signal> {
   const worst = new Map<string, Signal>()
   for (const signal of report.signals) {
     if (signal.level === 'info' || !('reference' in signal)) continue

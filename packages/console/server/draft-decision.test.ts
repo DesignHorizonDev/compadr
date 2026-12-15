@@ -12,6 +12,7 @@ import {
   type SuggestionOutcome,
 } from '@compadr/assist'
 import { DraftStore, runCommand } from '@compadr/cli/drafts'
+import { assistInputHash } from '@compadr/engine'
 import { createFixtureRepo, type FixtureRepo } from '@compadr/engine/testing'
 import type { AssistRequest } from '@compadr/format'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -670,9 +671,28 @@ describe('the drafting of a decision from the change of a branch', () => {
       remaining: 40,
     })
     expect(sent).toEqual([])
+    // The estimate from the memory of the branch, without its report, asks
+    // for the same request, character for character.
+    const { changes } = await reports.reviews()
+    const light = (await reports.draftEstimateSource(
+      changes.find(c => c.branch === 'feat/receipts')!.reportId
+    ))!
+    expect(light.report).not.toHaveProperty('signals')
+    await drafting.estimate!(light)
+    expect(estimated).toHaveLength(2)
+    expect(JSON.stringify(estimated[1])).toBe(JSON.stringify(estimated[0]))
+    // The change holds a file that assist.exclude keeps in the repository.
+    expect(estimated[1]).toMatchObject({ kind: 'draft', nextNumber: 2 })
+    expect(JSON.stringify(estimated[1])).toContain('receipt.ts')
+    expect(JSON.stringify(estimated[1])).not.toContain('config/secrets')
     // The request estimated is the request that the draft sends.
     await drafting.draft(await sourceOf())
-    expect(sent).toEqual(estimated)
+    expect(sent).toHaveLength(1)
+    expect(JSON.stringify(sent[0])).toBe(JSON.stringify(estimated[1]))
+    expect(assistInputHash(sent[0]!)).toBe(assistInputHash(estimated[1]!))
+    await expect(drafting.estimate!(light)).rejects.toThrow(
+      DraftDecisionExistsError
+    )
     await expect(drafting.estimate!(await sourceOf())).rejects.toThrow(
       DraftDecisionExistsError
     )

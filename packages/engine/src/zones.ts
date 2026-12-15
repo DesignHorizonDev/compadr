@@ -71,7 +71,10 @@ function classify(
  * zone, and the folder keeps its own files in a zone of its own (`own`).
  */
 export function computeZones(
-  report: DriftReport,
+  report: Pick<
+    DriftReport,
+    'repository' | 'decisions' | 'references' | 'citations' | 'signals'
+  >,
   trackedFiles: Iterable<string>
 ): Zone[] {
   const adrDir = `${report.repository.adrDir}/`

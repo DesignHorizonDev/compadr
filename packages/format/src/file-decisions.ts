@@ -78,7 +78,10 @@ function covers(cited: string, path: string): boolean {
 }
 
 /** Every link between the decisions and `path`, by decision. */
-function linksTo(report: DriftReport, path: string): Map<number, FileLink[]> {
+function linksTo(
+  report: Pick<DriftReport, 'references' | 'citations'>,
+  path: string
+): Map<number, FileLink[]> {
   const links = new Map<number, FileLink[]>()
   const add = (link: FileLink) =>
     links.set(link.decision, [...(links.get(link.decision) ?? []), link])
@@ -204,7 +207,7 @@ function byStrength(path: string) {
  * decision leads to the decisions that replace it, with its links.
  */
 export function decisionsForFile(
-  report: DriftReport,
+  report: Pick<DriftReport, 'decisions' | 'references' | 'citations'>,
   path: string
 ): FileDecisions {
   const target = normalizeRepositoryPath(path)
