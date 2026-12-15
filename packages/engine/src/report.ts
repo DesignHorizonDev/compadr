@@ -15,6 +15,7 @@ import {
 import { packageFolders, packageName, ROOT } from './features-from-code.ts'
 import { withAudit } from './feature-audit.ts'
 import { withPathFiles } from './feature-paths.ts'
+import type { DecisionMemory } from './generated.ts'
 import { inventoryOf } from './inventory.ts'
 import { readCorpus, type Corpus } from './read-corpus.ts'
 import { computeFamilies } from './relations.ts'
@@ -210,4 +211,77 @@ export async function readDecisionRecords(
     decisions: corpus.decisions,
     citations: corpus.citations,
   })
+}
+
+const DecisionMemorySchema = DriftReportSchema.pick({
+  repository: true,
+  decisions: true,
+  features: true,
+  zones: true,
+  assist: true,
+})
+
+/**
+ * Reads the memory of the decisions of the repository at `path`: what the
+ * memory card and a draft request read in a drift report. The values are
+ * those of the drift report of the same commit. The engine reads the records
+ * and their links, and computes neither the signals, nor the anchors, nor
+ * the audit of the features, nor the inventory of the documents: the zones
+ * come without the weights that the signals give to their decisions, and
+ * the features are the declared ones.
+ */
+export async function readDecisionMemory(
+  path: string,
+  options: Pick<DriftReportOptions, 'ref' | 'adrDir' | 'name'> = {}
+): Promise<DecisionMemory> {
+  const repo = await Repository.open(path, options.ref ?? 'HEAD')
+  const corpus = await readCorpus(repo, options.adrDir)
+  const repository = {
+    name: options.name ?? lastFolder(repo.path),
+    ref: repo.ref,
+    commit: repo.commit,
+    adrDir: corpus.adrDir,
+  }
+  const read = DecisionMemorySchema.parse({
+    repository,
+    decisions: corpus.decisions,
+    // The features proposed from the code or from the citations stay out:
+    // the memory card names the declared ones only.
+    features: computeFeatures(corpus, file => repo.files.has(file)).filter(
+      feature => feature.source === 'declared'
+    ),
+    zones: computeZones(
+      {
+        repository,
+        decisions: corpus.decisions,
+        references: corpus.references,
+        citations: corpus.citations,
+        signals: [],
+      },
+      repo.files
+    ),
+    assist: corpus.config.assist,
+  })
+  return {
+    repository: read.repository,
+    decisions: read.decisions,
+    features: (read.features ?? []).map(
+      ({ source, label, main, decisions }) => ({
+        source,
+        label,
+        main,
+        decisions,
+      })
+    ),
+    zones: (read.zones ?? []).map(
+      ({ path: zone, own, linkedFiles, coverage, decisions }) => ({
+        path: zone,
+        own,
+        linkedFiles,
+        coverage,
+        decisions: decisions.map(({ number }) => ({ number })),
+      })
+    ),
+    assist: read.assist,
+  }
 }

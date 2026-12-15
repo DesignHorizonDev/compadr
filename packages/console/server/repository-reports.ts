@@ -4,7 +4,12 @@
 // again only when the commit of the reference changes, and a report already
 // on disk replaces the computation. The branches that propose decisions get
 // a report of their own, computed when the console asks for it.
-import { createInventory, runGit } from '@compadr/engine'
+import {
+  createInventory,
+  readDecisionMemory,
+  runGit,
+  type DecisionMemory,
+} from '@compadr/engine'
 import {
   COMPADR_CONFIG,
   parseCompadrConfig,
@@ -106,6 +111,24 @@ export type KeptDraftSource = Omit<BranchSource, 'report'> & {
   report: Pick<DriftReport, 'repository' | 'assist'>
 }
 
+/**
+ * A branch under review with the memory of its decisions in place of its
+ * report: what the estimate of a draft reads. The request built from it is
+ * the request built from the report of the branch.
+ */
+export type DraftEstimateSource = Omit<BranchSource, 'report'> & {
+  report: DecisionMemory
+}
+
+/**
+ * Reads the memory of the decisions of `repository` at `commit`, as
+ * `readDecisionMemory` does.
+ */
+export type DecisionMemoryReader = (
+  repository: string,
+  options: { commit: string; adrDir?: string }
+) => Promise<DecisionMemory>
+
 export interface RepositoryReports extends ReportFolder {
   /**
    * Starts every computation, with the lookup of the pull requests, so that
@@ -125,6 +148,13 @@ export interface RepositoryReports extends ReportFolder {
    * still ahead of it. Undefined for another report.
    */
   branchSource(id: string): Promise<BranchSource | undefined>
+  /**
+   * The same branch as `branchSource`, with the memory of its decisions and
+   * without its report: the signals, the anchors and the audit of the
+   * features are not computed. Two calls for the same commit of a branch
+   * share one read while it runs. Undefined for another report.
+   */
+  draftEstimateSource(id: string): Promise<DraftEstimateSource | undefined>
   /**
    * The branches of the repository of report `id` that change the code
    * without proposing a record, as the last list of reviews found them,
@@ -212,6 +242,12 @@ export function repositoryReports(
      * the caller keeps its own. They default to `repositoryIds`.
      */
     ids?: readonly string[]
+    /**
+     * Reads the memory of the decisions of a branch, for the estimate of a
+     * draft. A host that computes outside its event loop gives its own. It
+     * defaults to `readDecisionMemory` of the engine.
+     */
+    decisionMemory?: DecisionMemoryReader
   } = {}
 ): RepositoryReports {
   // The attributed copy of each report, made once per computed report. A
@@ -277,6 +313,14 @@ export function repositoryReports(
   // identifier stays the same for a branch while the server runs.
   const branchReports = new Map<string, ReportCache>()
   const branchIds = new Map<string, string>()
+  // The full name of the branch of each branch report.
+  const branchRefs = new Map<string, string>()
+  // The reads of the memory of a branch under way, by report and commit.
+  const memoryReads = new Map<string, Promise<DecisionMemory>>()
+  const readMemory: DecisionMemoryReader =
+    sources.decisionMemory ??
+    ((repository, { commit, adrDir }) =>
+      readDecisionMemory(repository, { ref: commit, adrDir }))
   // The repository of each branch report, by report identifier.
   const branchRepositories = new Map<string, string>()
   // The branch of each branch report, as the last list of reviews found it.
@@ -314,6 +358,7 @@ export function repositoryReports(
       branchIds.set(key, id)
       branchReports.set(id, new ReportCache({ ...repository.options, ref }))
       branchRepositories.set(id, repository.options.repository)
+      branchRefs.set(id, ref)
     }
     return id
   }
@@ -453,6 +498,19 @@ export function repositoryReports(
     return { reviews: found, changes, bases, problems }
   }
 
+  /**
+   * Looks the branch of a branch report up when no list of reviews did yet:
+   * only the identifier of a branch of a known repository is looked for,
+   * once.
+   */
+  async function lookUpBranch(id: string): Promise<void> {
+    const owner = repositories.find(r => id.startsWith(`${r.id}--`))
+    if (!branchReports.has(id) && owner !== undefined && !unknown.has(id)) {
+      await reviews(owner)
+      if (!branchReports.has(id)) unknown.add(id)
+    }
+  }
+
   return {
     warm() {
       // The pull requests are looked up too, before the first page asks.
@@ -517,6 +575,45 @@ export function repositoryReports(
         commit,
         from: now.from,
         report,
+      }
+    },
+    async draftEstimateSource(id) {
+      if (drafts?.isDraftReport(id)) return undefined
+      await lookUpBranch(id)
+      const cache = branchReports.get(id)
+      const found = branchFound.get(id)
+      const ref = branchRefs.get(id)
+      if (cache === undefined || found === undefined || ref === undefined) {
+        return undefined
+      }
+      const { options: o } = found.repository
+      // The commit of the branch now, as its report would read it.
+      const commit = await cache.commit()
+      const key = `${id}\0${commit}`
+      let reading = memoryReads.get(key)
+      if (reading === undefined) {
+        reading = readMemory(o.repository, { commit, adrDir: o.adrDir })
+        memoryReads.set(key, reading)
+        const started = reading
+        const forget = () => {
+          if (memoryReads.get(key) === started) memoryReads.delete(key)
+        }
+        started.then(forget, forget)
+      }
+      const memory = await reading
+      // A commit pushed since the list moves the change too.
+      if (commit !== found.commit) await reviews(found.repository)
+      const now = branchFound.get(id)
+      if (now === undefined || now.commit !== commit) return undefined
+      return {
+        repositoryId: now.repository.id,
+        repository: now.repository.options.repository,
+        adrDir: now.repository.options.adrDir,
+        branch: now.name,
+        commit,
+        from: now.from,
+        // The memory names the reference the server follows, as the report.
+        report: { ...memory, repository: { ...memory.repository, ref } },
       }
     },
     async keptDraftSources(id) {
@@ -645,13 +742,8 @@ export function repositoryReports(
       if (repository !== undefined) {
         return served(repository.options.repository, repository.cache)
       }
-      // A page opened on a branch report before the list of reviews: only
-      // the identifier of a branch of a known repository is looked for, once.
-      const owner = repositories.find(r => id.startsWith(`${r.id}--`))
-      if (!branchReports.has(id) && owner !== undefined && !unknown.has(id)) {
-        await reviews(owner)
-        if (!branchReports.has(id)) unknown.add(id)
-      }
+      // A page opened on a branch report before the list of reviews.
+      await lookUpBranch(id)
       const branch = branchReports.get(id)
       return branch === undefined
         ? undefined
