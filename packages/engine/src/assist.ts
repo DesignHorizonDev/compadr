@@ -25,7 +25,7 @@ import {
   type PlainRequest,
 } from '@compadr/format'
 import { checkChange, parseUnifiedDiff } from './change.ts'
-import { renderMemoryCard } from './generated.ts'
+import { renderMemoryCard, type DecisionMemory } from './generated.ts'
 import { closeDecisions, nextRecord, proposalOfDraft } from './propose.ts'
 import { citedDecisions, declarationLine, isCode } from './read-corpus.ts'
 import { maskSecrets, maskSecretsInDiff, secretFile } from './secrets.ts'
@@ -107,7 +107,7 @@ export function assistDiff(
   return { diff: kept.join(''), omittedFiles }
 }
 
-function repositoryOf(report: DriftReport) {
+function repositoryOf(report: Pick<DriftReport, 'repository'>) {
   const { name, commit, adrDir } = report.repository
   return { name, commit, adrDir }
 }
@@ -608,9 +608,13 @@ export async function buildAcceptRequest(
   }
 }
 
-/** A change and the decisions in force, for a draft record. */
+/**
+ * A change and the decisions in force, for a draft record. The request reads
+ * the memory of the decisions only: the one of `readDecisionMemory` gives the
+ * same request as the drift report of the same commit.
+ */
 export function buildDraftRequest(
-  report: DriftReport,
+  report: DecisionMemory,
   diff: string,
   budget: AssistBudget = {},
   today: string = new Date().toISOString().slice(0, 10)

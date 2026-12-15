@@ -47,7 +47,11 @@ import type {
   KeptDraft,
 } from '../src/assist.ts'
 import type { ConsoleDrafts, DraftActor } from './drafts.ts'
-import type { BranchSource, KeptDraftSource } from './repository-reports.ts'
+import type {
+  BranchSource,
+  DraftEstimateSource,
+  KeptDraftSource,
+} from './repository-reports.ts'
 
 /** A change that cannot be drafted, such as a branch without change. */
 export class DraftDecisionRequestError extends Error {}
@@ -106,9 +110,11 @@ export interface ConsoleDraftDecision {
   /**
    * What `draft` would cost for the request that it would send, when the
    * options give an estimator. It sends nothing to the service, and refuses
-   * the branches that `draft` refuses.
+   * the branches that `draft` refuses. It reads the memory of the decisions
+   * of the branch, which its report holds too: a source without the report
+   * gives the same request.
    */
-  estimate?(source: BranchSource): Promise<AssistEstimate>
+  estimate?(source: DraftEstimateSource): Promise<AssistEstimate>
   /**
    * A person published a draft: when the service drafted its record, the
    * outcome `followed` goes to the service. `draftReportId` is the report of
@@ -424,7 +430,7 @@ export function consoleDraftDecision(
     ...(estimator === undefined
       ? {}
       : {
-          async estimate(source: BranchSource) {
+          async estimate(source: DraftEstimateSource) {
             const change = await changeOf(source)
             await checkNoDraft(source)
             return estimator(buildDraftRequest(source.report, change.diff))

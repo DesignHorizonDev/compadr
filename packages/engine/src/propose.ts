@@ -92,7 +92,7 @@ export interface NextRecord {
  * every dated record. Elsewhere it follows the highest number.
  */
 export function nextRecord(
-  report: DriftReport,
+  report: Pick<DriftReport, 'repository' | 'decisions'>,
   slug: string,
   today: string
 ): NextRecord {

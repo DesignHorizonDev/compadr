@@ -8,6 +8,8 @@ import {
   isOutOfForce,
   type Decision,
   type DriftReport,
+  type Feature,
+  type Zone,
 } from '@compadr/format'
 import { decisionLabels } from './decisions-folder.ts'
 
@@ -62,11 +64,28 @@ export const AGENTS_FILES = ['AGENTS.md', 'CLAUDE.md'] as const
 const pad = (n: number) => String(n).padStart(4, '0')
 
 /**
+ * What the memory card reads in a report: the repository, the decisions, the
+ * declared features and, for each zone, its path, its coverage and the
+ * numbers of its decisions. A drift report is one. `readDecisionMemory`
+ * reads the same values without computing the signals, the anchors, the
+ * audit of the features or the weights of the zones.
+ */
+export type DecisionMemory = Pick<
+  DriftReport,
+  'repository' | 'decisions' | 'assist'
+> & {
+  features?: readonly Pick<Feature, 'source' | 'label' | 'main' | 'decisions'>[]
+  zones?: readonly (Pick<Zone, 'path' | 'own' | 'linkedFiles' | 'coverage'> & {
+    decisions: readonly { number: number }[]
+  })[]
+}
+
+/**
  * How the generated files name the decisions of a report: the number on four
  * digits, or the date of a record named by its date, whose number is a rank.
  * Two records of one day add the rest of their names.
  */
-const tags = (report: DriftReport) => {
+const tags = (report: Pick<DriftReport, 'decisions'>) => {
   const label = decisionLabels(report.decisions, pad)
   return (d: { number: number }) => label(d.number)
 }
@@ -171,7 +190,7 @@ function listed(decision: Decision): boolean {
 
 /** The groups of the index: each declared feature, then the others. */
 function groups(
-  report: DriftReport
+  report: Pick<DecisionMemory, 'decisions' | 'features'>
 ): { label: string; main: number | null; decisions: Decision[] }[] {
   const byNumber = new Map(report.decisions.map(d => [d.number, d]))
   const declared = (report.features ?? []).filter(f => f.source === 'declared')
@@ -234,7 +253,7 @@ export function renderIndex(report: DriftReport): string {
  * dates, signals and weights, so that it changes with the records and the
  * links, not with each commit.
  */
-export function renderMemoryCard(report: DriftReport): string {
+export function renderMemoryCard(report: DecisionMemory): string {
   const tag = tags(report)
   const words = WORDS[recordLanguage(report)]
   const adrDir = report.repository.adrDir
