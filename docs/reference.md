@@ -706,7 +706,7 @@ For a feature with paths, `pathFiles` gives the files of code that the paths cov
 
 The paths only count files: a path that matches no file, or a file that no decision cites, gives no drift signal.
 
-For a declared feature with paths, `audit` gives what the repository holds for the code under the paths. The engine computes it from the tracked files and from three git commands for all the features (one `git grep`, one `git show` and one `git log`), without any service:
+For a declared feature with paths, `audit` gives what the repository holds for the code under the paths. The engine computes it from the tracked files and from three kinds of git commands for all the features (one `git grep`, one `git show` and one `git log`), without any service. The `git grep` holds the paths of every feature, and the engine splits it into several commands when the paths exceed 200 000 bytes (20 000 on Windows):
 
 - `tests` counts the test files under the paths and lists the first 20 in path order. A test file is a file of code that its name marks as a test, or that a folder `test`, `tests`, `__tests__` or `e2e` holds. A name marks a test when it has `.test.` or `.spec.` before its extension (`invoice.test.ts`), when it ends with `_test` before its extension (`invoice_test.go`, in any language), when it ends with `_spec.rb`, or when it is `test_*.py` (`test_invoice.py`). A file of code in a folder of tests counts as a test file, even a helper such as `tests/conftest.py`. The data and the fixtures of the tests are not counted: a file that is not code, and a file in a folder of fixtures or of test data.
 - `documents.under` counts the documents under the paths (Markdown, reStructuredText, AsciiDoc) and lists the first 20.
