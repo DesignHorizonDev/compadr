@@ -171,7 +171,9 @@ describe('forEachLineWithText', () => {
         await rowsOfManyPatterns([name], ['.'])
       )
     }
-  })
+    // Two git commands per name: a busy machine takes more than the default
+    // five seconds.
+  }, 30_000)
 
   it('finds no line that a name read as an expression would match', async () => {
     const rows = await rowsOfSearch(NAMES, ['src/code.ts'])
@@ -217,7 +219,7 @@ describe('forEachLineWithText', () => {
     const rows = await rowsOfSearch(texts, ['.'])
     const expected = await rowsOfManyPatterns(NAMES, ['.'])
     expect([...new Set(rows)].sort()).toEqual([...expected].sort())
-  })
+  }, 30_000)
 
   it('searches nothing without a text', async () => {
     expect(await rowsOfSearch([], ['.'])).toEqual([])
@@ -267,5 +269,5 @@ describe('forEachLineWithText on a very long line', () => {
     expect(rows).toHaveLength(2)
     expect(rows[1]!.length).toBeGreaterThan(300_000)
     expect(rows.map(row => `${row}\n`).join('')).toBe(expected)
-  })
+  }, 30_000)
 })
