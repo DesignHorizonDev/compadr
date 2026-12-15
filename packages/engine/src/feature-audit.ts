@@ -9,8 +9,9 @@ import type { Feature, FeatureAudit } from '@compadr/format'
 import { codeownersFile, parseCodeowners } from './codeowners.ts'
 import { pathMatcher } from './feature-paths.ts'
 import { isSourceFile, isTestFile } from './features-from-code.ts'
-import { forEachGitLine, runGit } from './git.ts'
+import { runGit } from './git.ts'
 import type { Repository } from './repository.ts'
+import { forEachLineWithText } from './text-search.ts'
 
 /** The most files that the audit lists for one count. */
 export const MAX_AUDIT_FILES = 20
@@ -81,27 +82,19 @@ export interface DocumentLine {
 
 /**
  * The lines of the documents that hold the text of one of the paths, read
- * with one `git grep -F`. A document is never read whole.
+ * with `git grep`. A document is never read whole. A line may come twice
+ * when the paths need several searches.
  */
 export async function documentLines(
   repo: Pick<Repository, 'path' | 'commit'>,
   paths: readonly string[]
 ): Promise<DocumentLine[]> {
-  if (paths.length === 0) return []
   const rows: DocumentLine[] = []
-  await forEachGitLine(
+  await forEachLineWithText(
     repo.path,
-    'grep',
-    [
-      '-n',
-      '-z',
-      '-I',
-      '-F',
-      ...paths.flatMap(path => ['-e', path]),
-      repo.commit,
-      '--',
-      ...DOCUMENT_PATHSPECS,
-    ],
+    repo.commit,
+    paths,
+    DOCUMENT_PATHSPECS,
     row => {
       // <commit>:<file>\0<line>\0<content>
       const [location, line, ...content] = row.split('\0')
@@ -111,9 +104,7 @@ export async function documentLines(
         line: Number(line),
         content: content.join('\0'),
       })
-    },
-    // git grep exits with 1 when nothing matches.
-    { okExitCodes: [1] }
+    }
   )
   return rows
 }

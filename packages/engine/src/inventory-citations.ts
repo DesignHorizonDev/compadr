@@ -5,8 +5,8 @@
 // its path names no file of the repository, or when its section names no
 // numbered heading of the document.
 //
-// The engine runs two `git grep` for all the documents, one for the names
-// (`-F`) and one for the paths (`-E`), then shares the lines out among them.
+// The engine runs two searches with `git grep` for all the documents, one
+// for the names and one for the paths, then shares the lines out among them.
 import {
   CITING_ZONES_LISTED,
   type BrokenCitation,
@@ -14,6 +14,7 @@ import {
 } from '@compadr/format'
 import { forEachGitLine } from './git.ts'
 import type { Repository } from './repository.ts'
+import { forEachLineWithText } from './text-search.ts'
 import { zoneRoot } from './zones.ts'
 
 /** What the search needs to know of one document of the inventory. */
@@ -191,7 +192,7 @@ export class CitationCollector {
           )
   }
 
-  /** The names that cite a document, for `git grep -F`. */
+  /** The names that cite a document, which the search reads as fixed texts. */
   terms(): string[] {
     return [...this.owners.keys()]
   }
@@ -337,9 +338,10 @@ export class CitationCollector {
 
 /**
  * Searches the code of the commit for the citations of the documents. One
- * `git grep -F` finds the names of all the documents, and one `git grep -E`
- * finds the paths: a single extended expression with hundreds of names is
- * many times slower. `decisionsDir` holds the records, which are not code.
+ * search finds the names of all the documents as fixed texts, and one
+ * `git grep -E` finds the paths: a single extended expression with hundreds
+ * of names is many times slower on some platforms. `decisionsDir` holds the
+ * records, which are not code.
  */
 export async function collectCitations(
   repo: Repository,
@@ -348,13 +350,7 @@ export async function collectCitations(
   countedAside?: (path: string) => boolean
 ): Promise<CitationCollector> {
   const collector = new CitationCollector(documents, repo.files, countedAside)
-  const pathspec = [
-    repo.commit,
-    '--',
-    '.',
-    `:(exclude)${decisionsDir}/**`,
-    ...NOT_CODE,
-  ]
+  const pathspec = ['.', `:(exclude)${decisionsDir}/**`, ...NOT_CODE]
   // A line that both searches find is read once.
   const rows = new Map<
     string,
@@ -371,28 +367,28 @@ export async function collectCitations(
       content: content.join('\0'),
     })
   }
-  const terms = collector.terms()
   await Promise.all([
-    terms.length === 0
-      ? Promise.resolve()
-      : forEachGitLine(
-          repo.path,
-          'grep',
-          [
-            '-n',
-            '-z',
-            '-I',
-            '-F',
-            ...terms.flatMap(term => ['-e', term]),
-            ...pathspec,
-          ],
-          keep,
-          { okExitCodes: [1] }
-        ),
+    forEachLineWithText(
+      repo.path,
+      repo.commit,
+      collector.terms(),
+      pathspec,
+      keep
+    ),
     forEachGitLine(
       repo.path,
       'grep',
-      ['-n', '-z', '-I', '-E', '-e', DOCUMENT_PATH_SEARCH, ...pathspec],
+      [
+        '-n',
+        '-z',
+        '-I',
+        '-E',
+        '-e',
+        DOCUMENT_PATH_SEARCH,
+        repo.commit,
+        '--',
+        ...pathspec,
+      ],
       keep,
       { okExitCodes: [1] }
     ),

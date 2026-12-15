@@ -188,9 +188,12 @@ export async function findCitations(
       '-I',
       '-E',
       '-i',
-      '-e',
-      ADR_CITATION_SEARCH,
-      ...(names.size > 0 ? ['-e', DATED_NAME_SEARCH] : []),
+      // Two patterns side by side make git look ahead in each file for
+      // each of them apart, which is slow when one matches many lines and
+      // the other none. Parentheses make git read each line once.
+      ...(names.size > 0
+        ? ['(', '-e', ADR_CITATION_SEARCH, '-e', DATED_NAME_SEARCH, ')']
+        : ['-e', ADR_CITATION_SEARCH]),
       repo.commit,
       '--',
       '.',
