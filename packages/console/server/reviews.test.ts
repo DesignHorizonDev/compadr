@@ -305,7 +305,9 @@ describe('the reviews of the console server', () => {
       reports.draftEstimateSource(id),
       reports.draftEstimateSource(id),
     ]
-    await vi.waitFor(() => expect(read).toHaveLength(1))
+    // The read starts after git gives the commit of the branch, which can
+    // take more than the default second on a loaded machine.
+    await vi.waitFor(() => expect(read).toHaveLength(1), { timeout: 10_000 })
     release()
     const source = (await first)!
     // Two calls for the same commit share one read.
