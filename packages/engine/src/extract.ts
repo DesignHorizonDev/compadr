@@ -18,7 +18,7 @@ import { ASSIST_MAX_EXCERPT_CHARS } from './assist.ts'
 import type { DocumentCitation } from './inventory-citations.ts'
 import { documentTraits, readInventoryDocuments } from './inventory.ts'
 import type { Repository } from './repository.ts'
-import { maskSecrets } from './secrets.ts'
+import { maskSecrets, secretFile } from './secrets.ts'
 
 /** A section of a document. */
 export interface DocumentSection {
@@ -225,8 +225,9 @@ export interface ExtractSource {
   sections: DocumentSection[]
   /**
    * The code files that cite each section, without the files that
-   * compadr.yml keeps from the service: neither their paths nor their
-   * citations are counted.
+   * compadr.yml keeps from the service and without those that hold secrets
+   * by their nature (`.env`, a key): neither their paths nor their citations
+   * are counted.
    */
   citations: ExtractCitations[]
   /** The other documents that may hold decisions, as the requests list them. */
@@ -265,7 +266,8 @@ export class ExtractRefusedError extends Error {
  * the inventory does not list, and for one that `assist.exclude` of
  * compadr.yml keeps from the service. The files and the documents that
  * `assist.exclude` names are left out of everything it returns, as the other
- * requests leave them out: a path that never leaves is not named either.
+ * requests leave them out: a path that never leaves is not named either. The
+ * same holds for a citing file that holds secrets by its nature.
  */
 export async function readExtractSource(
   repo: Repository,
@@ -302,11 +304,13 @@ export async function readExtractSource(
     citations: sectionCitations(
       path,
       sections,
-      inventory.citations
-        .citationLinesOf(path)
-        .filter(
-          citation => !excludedFromAssist(inventory.assist, citation.file)
-        )
+      inventory.citations.citationLinesOf(path).filter(
+        citation =>
+          !excludedFromAssist(inventory.assist, citation.file) &&
+          // A file that holds secrets by its nature is not named either,
+          // as the other requests never send it.
+          !secretFile(citation.file)
+      )
     ),
     inventory: inventory.documents
       .filter(
@@ -489,6 +493,9 @@ export function filesCitingSection(
   for (const entry of source.citations) {
     if (!from.includes(entry.section)) continue
     for (const { file, count } of entry.files) {
+      // A source built by hand may still name such a file: a record never
+      // lists it.
+      if (secretFile(file)) continue
       files.set(file, (files.get(file) ?? 0) + count)
     }
   }

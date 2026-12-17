@@ -29,6 +29,11 @@ export interface Proposal {
   amends?: number[]
   /** Decisions that this one replaces. */
   supersedes?: number[]
+  /**
+   * Name of the file of the record, without its number or its date. It
+   * comes from the title by default.
+   */
+  slug?: string
 }
 
 export interface ProposedRecord {
@@ -112,6 +117,18 @@ export function nextRecord(
   return { path, number: ranks.byFile.get(path)!, name }
 }
 
+/** The name of the file of a record, from its title. */
+export function recordSlug(title: string): string {
+  return featureId(title) === 'feature' ? 'decision' : featureId(title)
+}
+
+/** Whether a record writes its status line or its sections in French. */
+export function writtenInFrench(record: string): boolean {
+  return /^##[ \t]+(?:Contexte|Décision|Conséquences)\b|Statut\**[ \t]*:/im.test(
+    record
+  )
+}
+
 function featureOf(report: DriftReport, number: number) {
   return report.features?.find(feature => feature.decisions.includes(number))
 }
@@ -125,19 +142,18 @@ export function draftDecision(
   report: DriftReport,
   proposal: Proposal,
   latest: string | null,
-  today: string
+  today: string,
+  /** Language of a record that has no record to follow (default: English). */
+  language?: 'en' | 'fr'
 ): ProposedRecord {
   const notes: string[] = []
-  const slug =
-    featureId(proposal.title) === 'feature'
-      ? 'decision'
-      : featureId(proposal.title)
+  const slug = proposal.slug ?? recordSlug(proposal.title)
   const { path, number, name } = nextRecord(report, slug, today)
   const template = (latest ?? '').replace(/\r\n?/g, '\n')
   const french =
-    /^##[ \t]+(?:Contexte|Décision|Conséquences)\b|Statut\**[ \t]*:/im.test(
-      template
-    )
+    template.trim() === '' && language !== undefined
+      ? language === 'fr'
+      : writtenInFrench(template)
   const words = SECTIONS[french ? 'fr' : 'en']
   const relations = RELATIONS[french ? 'fr' : 'en']
 

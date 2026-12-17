@@ -456,6 +456,37 @@ export const AssistSuggestionSchema = z.discriminatedUnion('kind', [
   ExtractSuggestionSchema,
 ])
 
+/**
+ * What a request would cost, as an assist service tells it before the call,
+ * without calling a model. A service that gives estimates answers
+ * `POST <url>/v1/assist/<kind>/estimate` with these fields.
+ */
+export const AssistEstimateSchema = z.object({
+  kind: z.string(),
+  credits: z
+    .int()
+    .min(0)
+    .describe('AI credits that the call would probably cost'),
+  replay: z
+    .boolean()
+    .describe('Whether the answer would come from a result already kept'),
+  remaining: z
+    .int()
+    .nullable()
+    .describe('AI credits left for the month; null without a cap'),
+  sufficient: z
+    .boolean()
+    .optional()
+    .describe('Whether the credits left cover the call, as the service tells'),
+  maxCredits: z
+    .int()
+    .min(0)
+    .optional()
+    .describe(
+      'AI credits that the call costs at most; absent when the service does not tell'
+    ),
+})
+
 export type AssistKind = (typeof ASSIST_KINDS)[number]
 export type AssistDecision = z.infer<typeof AssistDecisionSchema>
 export type AssistRecord = z.infer<typeof AssistRecordSchema>
@@ -479,6 +510,7 @@ export type AcceptSuggestion = z.infer<typeof AcceptSuggestionSchema>
 export type ExtractSuggestion = z.infer<typeof ExtractSuggestionSchema>
 export type ExtractedDecision = z.infer<typeof ExtractedDecisionSchema>
 export type ExtractRelation = z.infer<typeof ExtractRelationSchema>
+export type AssistEstimate = z.infer<typeof AssistEstimateSchema>
 export type AcceptRecommendation = (typeof ACCEPT_RECOMMENDATIONS)[number]
 
 /** JSON Schema of an assist request, as published in `schema/`. */

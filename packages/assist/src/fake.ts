@@ -4,10 +4,14 @@
 import { assistInputHash, parseUnifiedDiff } from '@compadr/engine'
 import {
   ASSIST_SCHEMA_VERSION,
+  EXTRACT_HEAD_ANCHOR,
+  EXTRACT_MIN_SECTION_CHARS,
+  type AssistEstimate,
   type AssistRequest,
   type AssistSuggestion,
+  type ExtractRequest,
 } from '@compadr/format'
-import type { AssistClient } from './client.ts'
+import type { AssistClient, AssistEstimateClient } from './client.ts'
 
 /** The content of a suggestion, without its kind, version, status or provenance. */
 export type FakeAnswer = (
@@ -101,17 +105,67 @@ function content(request: AssistRequest): Record<string, unknown> {
         amendments: [],
       }
     }
-    // The fake client proposes no decision: it gives every section a reason.
     case 'extract':
-      return {
-        documentKind: request.document.class,
-        decisions: [],
-        skipped: request.sections.map(section => ({
-          section: section.anchor,
-          reason: 'The fake client extracts no decision.',
-        })),
-        leftOut: [],
-      }
+      return extracted(request)
+  }
+}
+
+/** Whether a section of a request has a text of its own, as the engine counts it. */
+function hasText(section: ExtractRequest['sections'][number]): boolean {
+  if (section.anchor === EXTRACT_HEAD_ANCHOR) return false
+  const body =
+    section.title === null
+      ? section.text
+      : section.text.split('\n').slice(1).join('\n')
+  return body.trim().length >= EXTRACT_MIN_SECTION_CHARS
+}
+
+/**
+ * One decision for each section that has a text of its own and a line that
+ * a quote can copy. The feature is the name of the document, so that every
+ * request of a document proposes the same one. The other sections are
+ * skipped, with a reason.
+ */
+function extracted(request: ExtractRequest): Record<string, unknown> {
+  const feature =
+    request.document.path
+      .split('/')
+      .at(-1)!
+      .replace(/\.[^.]+$/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'document'
+  const decisions: Record<string, unknown>[] = []
+  const skipped: { section: string; reason: string }[] = []
+  for (const section of request.sections) {
+    const quote = hasText(section)
+      ? quotable(section.text.split('\n').slice(1).join('\n'))
+      : ''
+    if (quote === '') {
+      skipped.push({
+        section: section.anchor,
+        reason: 'The section has no text that states a rule.',
+      })
+      continue
+    }
+    decisions.push({
+      title:
+        section.title?.replace(/^(?:§\s*)?\d+(?:\.\d+)*\.?\s*/, '').trim() ||
+        `Decision of section ${section.anchor}`,
+      rule: quote,
+      section: section.anchor,
+      quote,
+      sourceStatus: request.document.status,
+      feature,
+      relations: [],
+      decision: quote,
+    })
+  }
+  return {
+    documentKind: request.document.class,
+    decisions,
+    skipped,
+    leftOut: [],
   }
 }
 
@@ -135,6 +189,35 @@ export function fakeAssistClient(
         },
         ...body,
       } as AssistSuggestion)
+    },
+  }
+}
+
+export interface FakeAssistEstimatesOptions {
+  /** Credits of each request (default: 1). */
+  credits?: number
+  /** Credits of each request at most; absent by default, as an older service. */
+  maxCredits?: number
+  /** Credits left for the month (default: null, no cap). */
+  remaining?: number | null
+}
+
+/** A client that gives the same estimate for every request, without a service. */
+export function fakeAssistEstimates(
+  options: FakeAssistEstimatesOptions = {}
+): AssistEstimateClient {
+  return {
+    estimate(request) {
+      const estimate: AssistEstimate = {
+        kind: request.kind,
+        credits: options.credits ?? 1,
+        replay: false,
+        remaining: options.remaining ?? null,
+        ...(options.maxCredits === undefined
+          ? {}
+          : { maxCredits: options.maxCredits }),
+      }
+      return Promise.resolve(estimate)
     },
   }
 }

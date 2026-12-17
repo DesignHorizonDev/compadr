@@ -2,7 +2,9 @@
 // itself is not part of this repository: this client only knows the contract
 // of @compadr/format.
 import {
+  AssistEstimateSchema,
   AssistSuggestionSchema,
+  type AssistEstimate,
   type AssistRequest,
   type AssistSuggestion,
 } from '@compadr/format'
@@ -482,6 +484,96 @@ export function httpAssistClient(
       // no control character comes with them. The walk follows the depth of
       // the schema, not the depth of the answer.
       return withoutControls(parsed.data) as AssistSuggestion
+    },
+  }
+}
+
+/** Tells what an assist request would cost, before anything is sent to a model. */
+export interface AssistEstimateClient {
+  /**
+   * The estimate of a request, or null when the service gives no estimate.
+   * It rejects when the service refuses the request or fails.
+   */
+  estimate(request: AssistRequest): Promise<AssistEstimate | null>
+}
+
+/**
+ * A client of `POST <url>/v1/assist/<kind>/estimate`, with the address, the
+ * token and the headers of the assist client. The service reads the request
+ * and calls no model. A service without the route answers 404, which the
+ * client gives as null: the caller then knows no cost.
+ */
+export function httpAssistEstimates(
+  options: HttpAssistClientOptions
+): AssistEstimateClient {
+  const url = serviceUrl(options.url)
+  const send = options.fetch ?? globalThis.fetch
+  const timeoutMs = options.timeoutMs ?? 30_000
+  const now = options.now ?? (() => new Date())
+  return {
+    async estimate(request) {
+      const token = serviceToken(options.token)
+      const extra = hostedHeaders(options.hosted, true)
+      let response: Response
+      let body: string
+      try {
+        response = await send(`${url}/v1/assist/${request.kind}/estimate`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            accept: 'application/json',
+            authorization: `Bearer ${token}`,
+            ...extra,
+          },
+          body: JSON.stringify(request),
+          redirect: 'error',
+          signal: AbortSignal.timeout(timeoutMs),
+        })
+        body = await readBody(response)
+      } catch (error) {
+        throw new AssistServiceError(
+          `the assist service did not answer: ${oneLine((error as Error).message)}`
+        )
+      }
+      if (response.status === 404) return null
+      if (response.status === 429) {
+        throw retryLater(body, response.headers.get('retry-after'), now())
+      }
+      if (!response.ok) {
+        const refused =
+          options.hosted === undefined
+            ? null
+            : hostedRefusal(response.status, body)
+        if (refused !== null) throw refused
+        throw new AssistServiceError(
+          `the assist service answered ${response.status} to the estimate: ${oneLine(body.slice(0, QUOTED_BODY))}`,
+          response.status
+        )
+      }
+      let json: unknown = null
+      try {
+        json = JSON.parse(body)
+      } catch {
+        // Read below as an answer outside the contract.
+      }
+      const parsed = AssistEstimateSchema.safeParse(json)
+      if (!parsed.success) {
+        throw new AssistServiceError(
+          'the estimate that the assist service gives does not follow the contract',
+          response.status
+        )
+      }
+      // Only the fields of the contract are kept.
+      const { kind, credits, replay, remaining, sufficient, maxCredits } =
+        parsed.data
+      return {
+        kind: oneLine(kind),
+        credits,
+        replay,
+        remaining,
+        ...(sufficient === undefined ? {} : { sufficient }),
+        ...(maxCredits === undefined ? {} : { maxCredits }),
+      }
     },
   }
 }
