@@ -181,7 +181,7 @@ const sectionAnchor = z
   .string()
   .min(1)
   .describe(
-    'Number of the heading of the section, such as "4.2"; "_head" for the text before the first numbered heading; "_document" for a document without a numbered heading'
+    'Number of the heading of the section, such as "4.2", unique in the document; "_head" for the text before the first numbered heading; "_document" for a document without a numbered heading'
   )
 
 /** A section of a document, as an extract request sends it. */

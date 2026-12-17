@@ -573,7 +573,7 @@
               "anchor": {
                 "type": "string",
                 "minLength": 1,
-                "description": "Number of the heading of the section, such as \"4.2\"; \"_head\" for the text before the first numbered heading; \"_document\" for a document without a numbered heading"
+                "description": "Number of the heading of the section, such as \"4.2\", unique in the document; \"_head\" for the text before the first numbered heading; \"_document\" for a document without a numbered heading"
               },
               "title": {
                 "description": "Text of the heading; null when the section has none",
@@ -603,7 +603,7 @@
               "anchor": {
                 "type": "string",
                 "minLength": 1,
-                "description": "Number of the heading of the section, such as \"4.2\"; \"_head\" for the text before the first numbered heading; \"_document\" for a document without a numbered heading"
+                "description": "Number of the heading of the section, such as \"4.2\", unique in the document; \"_head\" for the text before the first numbered heading; \"_document\" for a document without a numbered heading"
               },
               "title": {
                 "description": "Text of the heading; null when the section has none",
@@ -631,7 +631,7 @@
                   {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Number of the heading of the section, such as \"4.2\"; \"_head\" for the text before the first numbered heading; \"_document\" for a document without a numbered heading"
+                    "description": "Number of the heading of the section, such as \"4.2\", unique in the document; \"_head\" for the text before the first numbered heading; \"_document\" for a document without a numbered heading"
                   },
                   {
                     "type": "null"

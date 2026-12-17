@@ -472,6 +472,8 @@ export interface InventoryDocuments {
   decisionsDir: string
   /** Number of release notes and changelog fragments, not listed. */
   releaseNotes: number
+  /** The text of each document, by its path. */
+  texts: ReadonlyMap<string, string>
   /** The citations of the documents in the code, line by line. */
   citations: CitationCollector
   /** The assist settings of compadr.yml. */
@@ -620,6 +622,7 @@ export async function readInventoryDocuments(
     documents,
     decisionsDir: folder.dir,
     releaseNotes: releaseNotes.length,
+    texts: new Map(listed.map((file, i) => [file, texts[i]!])),
     citations,
     assist: folder.config.assist,
   }

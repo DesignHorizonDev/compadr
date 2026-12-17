@@ -151,6 +151,24 @@ describe('documentSections', () => {
     expect(conflicts.text).toContain('1. The client shows the conflict.')
   })
 
+  it('qualifies a subheading numbered from 1 again by its parent section', () => {
+    const anchors = (text: string) =>
+      documentSections('rfc.md', text).map(section => section.anchor)
+    // Two sections never share an anchor, and "§3.1" names option A.
+    expect(
+      anchors(
+        '# RFC\n\n## 1. Context\n\n## 3. Decision\n\n### 1. Option A\n\n#### 2. Detail\n\n### 2. Option B\n\n## 4. Cost\n\n### 4.1 Hosting\n\n### 1. Staff\n'
+      )
+    ).toEqual(['_head', '1', '3', '3.1', '3.1.2', '3.2', '4', '4.1', '4.1-1'])
+    // A heading without a number between the two, and the numbered title
+    // of the document, qualify nothing.
+    expect(
+      anchors(
+        '# 12. Storage\n\n## 1. Context\n\n## 2. Decision\n\n### Options\n\n#### 1. Files\n'
+      )
+    ).toEqual(['12', '1', '2', '1-1'])
+  })
+
   it('reads no heading in a front matter, and numbers a repeated heading', () => {
     const sections = documentSections(
       'rfc.md',
@@ -268,6 +286,68 @@ describe('extract requests', () => {
         ],
       },
     ])
+  })
+
+  it('masks a secret in a heading, in the title and in the status, as in the text', async () => {
+    const token = 'ghp_' + 'A1b2C3d4'.repeat(5)
+    const leaking = createFixtureRepo([
+      {
+        date: '2026-03-02T09:00:00Z',
+        files: {
+          'docs/appendix-e.md': [
+            `# Appendix E: Tokens ${token}`,
+            '',
+            `Status: approved with ${token}`,
+            '',
+            `## 1. Rotate ${token}`,
+            '',
+            `The service must rotate ${token} every month, and it must log each rotation.`,
+            '',
+            `## 2. Store ${token}`,
+            '',
+            'The service must store the token in the vault, and nowhere else at all.',
+            '',
+          ].join('\n'),
+          'docs/appendix-f.md': `# Appendix F: Vault\n\nStatus: approved with ${token}\n\n${part(1)}\n${part(2)}\n${part(3)}`,
+        },
+      },
+    ])
+    try {
+      const leaked = await readExtractSource(
+        await Repository.open(leaking.path, 'HEAD'),
+        'docs/appendix-e.md',
+        { name: 'shop' }
+      )
+      const { requests } = buildExtractRequests(leaked, {
+        nextNumber: 1,
+        maxSections: 1,
+      })
+      expect(requests).toHaveLength(2)
+      expect(requests[0]!.document.title).toBe(
+        'Appendix E: Tokens [masked:github-token]'
+      )
+      expect(requests[0]!.document.status).toBe(
+        'approved with [masked:github-token]'
+      )
+      expect(requests[0]!.sections.map(section => section.title)).toEqual([
+        null,
+        '1. Rotate [masked:github-token]',
+      ])
+      expect(requests[0]!.otherSections).toEqual([
+        { anchor: '2', title: '2. Store [masked:github-token]' },
+      ])
+      expect(requests[0]!.inventory).toEqual([
+        {
+          path: 'docs/appendix-f.md',
+          shortName: 'Appendix F',
+          status: 'approved with [masked:github-token]',
+        },
+      ])
+      expect(JSON.stringify(leaked)).not.toContain(token)
+      expect(JSON.stringify(requests)).not.toContain(token)
+    } finally {
+      leaking.remove()
+    }
   })
 
   it('refuses a document outside the inventory, and one kept from the service', async () => {

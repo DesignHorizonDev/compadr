@@ -40,14 +40,19 @@ export interface DocumentSection {
 
 /** Documents whose headings the engine reads. */
 const MARKDOWN = /\.(?:md|mdx|markdown)$/i
-const HEADING = /^#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/
+const HEADING = /^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/
 /** The number of a numbered heading: `3.`, `§4`, `4.2`. */
 const HEADING_NUMBER = /^(?:§[ \t]*)?(\d+(?:\.\d+)*)\.?(?=[ \t]|$)/
 const FENCE = /^ {0,3}(`{3,}|~{3,})/
 
 interface Heading {
   line: number
+  level: number
   title: string
+  /**
+   * The number of a numbered heading, qualified by the number of the section
+   * that holds it when the document numbers its subheadings from 1 again.
+   */
   number: string | null
 }
 
@@ -60,6 +65,8 @@ function headingsOf(lines: readonly string[]): Heading[] {
     if (end > 0) start = end + 1
   }
   let fence: string | null = null
+  // The headings that hold the current line, from the outermost one.
+  const open: Heading[] = []
   for (let i = start; i < lines.length; i++) {
     const line = lines[i]!
     const marker = FENCE.exec(line)?.[1]
@@ -72,13 +79,28 @@ function headingsOf(lines: readonly string[]): Heading[] {
       continue
     }
     if (fence !== null) continue
-    const title = HEADING.exec(line)?.[1]
-    if (title === undefined) continue
-    headings.push({
-      line: i,
-      title,
-      number: HEADING_NUMBER.exec(title)?.[1] ?? null,
-    })
+    const match = HEADING.exec(line)
+    if (match === null) continue
+    const level = match[1]!.length
+    const title = match[2]!
+    while (open.length > 0 && open.at(-1)!.level >= level) open.pop()
+    const parent = open.at(-1)
+    let number = HEADING_NUMBER.exec(title)?.[1] ?? null
+    // `### 1. Option A` under `## 3. Decision` is section 3.1, as the code
+    // cites it. `### 3.1 Option A` already says so. The title of the
+    // document, at level one, numbers the document and not its sections.
+    if (
+      number !== null &&
+      parent !== undefined &&
+      parent.level > 1 &&
+      parent.number !== null &&
+      !number.startsWith(`${parent.number}.`)
+    ) {
+      number = `${parent.number}.${number}`
+    }
+    const heading = { line: i, level, title, number }
+    headings.push(heading)
+    open.push(heading)
   }
   return headings
 }
@@ -86,11 +108,13 @@ function headingsOf(lines: readonly string[]): Heading[] {
 /**
  * The sections of a document. Each numbered heading of a Markdown document
  * opens a section whose anchor is its number, the form in which the code
- * cites it ("Appendix H §9"). A heading without a number stays in the
- * section above it. The text before the first numbered heading is the
- * section `_head`. A document without a numbered heading, or in another
- * syntax, is one section, `_document`. A second heading with the same number
- * takes a suffix: `3`, then `3-1`.
+ * cites it ("Appendix H §9"). A subheading numbered from 1 again under a
+ * numbered heading takes the number of that heading first: `### 1.` under
+ * `## 3.` is section `3.1`. A heading without a number stays in the section
+ * above it. The text before the first numbered heading is the section
+ * `_head`. A document without a numbered heading, or in another syntax, is
+ * one section, `_document`. No two sections share an anchor: a second
+ * heading with the same number takes a suffix, `3` then `3-1`.
  */
 export function documentSections(
   path: string,
@@ -193,7 +217,11 @@ export function sectionCitations(
 export interface ExtractSource {
   repository: ExtractRequest['repository']
   document: ExtractRequest['document']
-  /** Every section of the document, in its order, secrets masked. */
+  /**
+   * Every section of the document, in its order. The secrets are masked in
+   * the texts and in the titles, as in the title and the status of
+   * `document` and in the statuses of `inventory`.
+   */
   sections: DocumentSection[]
   /**
    * The code files that cite each section, without the files that
@@ -252,21 +280,24 @@ export async function readExtractSource(
   if (document.excludedFromAssist) {
     throw new ExtractRefusedError('excluded-from-assist', path)
   }
-  const sections = documentSections(path, await repo.read(path)).map(
-    section => ({ ...section, text: maskSecrets(section.text) })
+  // The secrets are masked before the document is read: the headings, which
+  // give the titles of the sections, are masked with the text. The title and
+  // the status are read again from the masked text, since a status read
+  // first loses the signs that tell a secret.
+  const maskedTraits = (file: string) =>
+    documentTraits(file, maskSecrets(inventory.texts.get(file)!))
+  const sections = documentSections(
+    path,
+    maskSecrets(inventory.texts.get(path)!)
   )
+  const { title, status } = maskedTraits(path)
   return {
     repository: {
       name: options.name,
       commit: repo.commit,
       adrDir: inventory.decisionsDir,
     },
-    document: {
-      path,
-      title: document.title,
-      class: document.class,
-      status: document.status,
-    },
+    document: { path, title, class: document.class, status },
     sections,
     citations: sectionCitations(
       path,
@@ -288,7 +319,7 @@ export async function readExtractSource(
       .map(d => ({
         path: d.path,
         shortName: d.shortNames[0] ?? null,
-        status: d.status,
+        status: maskedTraits(d.path).status,
       })),
   }
 }
