@@ -94,6 +94,11 @@ const tags = (report: Pick<DriftReport, 'decisions'>) => {
 const FRENCH =
   /[àâçéèêëîïôûùü]|\b(?:le|la|les|des|du|de|et|une?|pour|par|sur|dans|aux?|avec|sans)\b/i
 
+/** Whether a title reads as French. */
+export function readsAsFrench(title: string): boolean {
+  return FRENCH.test(title)
+}
+
 /**
  * Language of the records: French when most titles read as French. Compadr
  * writes the generated files in that language.

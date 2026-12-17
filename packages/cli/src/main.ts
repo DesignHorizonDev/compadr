@@ -52,6 +52,7 @@ import {
   buildCheckRequest,
   buildConsolidateRequest,
   buildDraftRequest,
+  buildExtractRequests,
   buildPlainRequest,
   checkChange,
   checkNotices,
@@ -65,8 +66,12 @@ import {
   generatedFilePaths,
   generatedFileProblems,
   newProblems,
+  ExtractRefusedError,
   GitCommandFailedError,
+  nextRecord,
   parseUnifiedDiff,
+  readExtractSource,
+  Repository,
   runGit,
   type LocateWasm,
 } from '@compadr/engine'
@@ -75,11 +80,13 @@ import { serveStdio } from '@compadr/mcp'
 import {
   AssistServiceError,
   httpAssistClientFactory,
+  httpAssistEstimatesFactory,
   runAssist,
   semanticCheck,
   semanticFindings,
   withoutExcluded,
   type AssistClientFactory,
+  type AssistEstimateClientFactory,
   type SemanticCheck,
 } from '@compadr/assist'
 import packageJson from '../package.json' with { type: 'json' }
@@ -117,6 +124,14 @@ import {
   parseFeaturePlan,
 } from './features-command.ts'
 import { DraftError, DraftStore, type Draft } from './draft.ts'
+import {
+  askYes,
+  beyondCredits,
+  estimateLines,
+  extractedParts,
+  extractEstimate,
+  sendExtractRequests,
+} from './extract-command.ts'
 import {
   aboutLines,
   canOpenBrowser,
@@ -204,13 +219,18 @@ export interface MainOptions {
   today?: () => string
   /** Builds the client of `compadr assist` and `check --semantic`. Tests give a fake client. */
   assistClient?: AssistClientFactory
+  /** Builds the client of the estimates of `compadr assist extract`. Tests give a fake client. */
+  estimateClient?: AssistEstimateClientFactory
   /** Builds the client of `compadr credits`. Tests give a fake client. */
   usageClient?: UsageClientFactory
   /** Opens an address in the browser for `compadr portal`. Tests replace it. */
   openUrl?: UrlOpener
   /** Whether the standard output and error are a terminal. Tests replace it. */
   interactive?: () => boolean
-  /** Standard input of the menu of `compadr` without a command. Tests replace it. */
+  /**
+   * Standard input of the menu of `compadr` without a command, and of the
+   * confirmation of `compadr assist extract`. Tests replace it.
+   */
   stdin?: Readable & { isTTY?: boolean }
   /** Platform that decides how to open a browser. Tests replace it. */
   platform?: NodeJS.Platform
@@ -761,6 +781,7 @@ Options:
   -h, --help         Show this help`
 
 const ASSIST_USAGE = `Usage: compadr assist <kind> <repository> [options]
+       compadr assist extract <repository> <document> --draft <name> [options]
 
 Kinds:
   check        Whether a change breaks a decision in force
@@ -768,6 +789,7 @@ Kinds:
   plain        A decision in plain language
   draft        A draft record for a change
   accept       Whether to accept a proposed decision that the code cites
+  extract      The decisions that a document of the inventory holds
 
 Builds the request from the drift report, without any model. With --request,
 writes it and sends nothing. Otherwise, sends it to the assist service, checks
@@ -778,6 +800,16 @@ With --draft, draft writes the suggested record into a local draft instead,
 with the status proposed: review it with compadr draft show, then publish it
 with compadr draft publish. When the change only applies a decision in force,
 the command says so and writes nothing.
+
+extract reads a document that compadr inventory lists, by its path in the
+repository, and sends it in one or several requests. It first shows the
+number of requests, their estimated cost, their cost at most when the service
+gives it, and the credits left, then waits for a confirmation. It sends
+nothing when the cost at most exceeds the credits left. The requests leave one after
+the other. After each answer, the records of the decisions that the guard
+accepts go into the draft of --draft, with the status proposed. When a
+request fails, the draft keeps the records of the earlier requests, and the
+command gives the --from that sends the remaining requests.
 
 Options:
   --ref <ref>          Git reference to analyse (default: HEAD)
@@ -793,7 +825,11 @@ Options:
                        --ref when it does not exist (see compadr draft)
   --cache-dir <dir>    Folder of the drafts (default: $XDG_CACHE_HOME/compadr
                        or ~/.cache/compadr)
-  --request            Write the request as JSON and send nothing
+  --request            Write the request as JSON and send nothing; extract
+                       writes the list of its requests
+  --yes                extract: send the requests without a confirmation
+  --from <n>           extract: start at the request of rank n, after a
+                       request that failed
   --url <url>          Address of the assist service, with the token of
                        $COMPADR_ASSIST_TOKEN (default: the order below)
   --portal <slug>      Portal to use instead of the default one (default:
@@ -814,7 +850,8 @@ that nothing was sent and exits with 0.
 
 Examples:
   compadr assist draft . --base main --draft review
-  compadr assist check . --base main --out /tmp/findings.json`
+  compadr assist check . --base main --out /tmp/findings.json
+  compadr assist extract . docs/design/sync.md --draft sync`
 
 const PORTAL_USAGE = `Usage: compadr portal [options]
 
@@ -1533,6 +1570,8 @@ interface CorrectionTarget {
   codeCommit: string | null
   /** Commits the correction, and returns the exit code. */
   publish: (correction: Correction) => Promise<number>
+  /** In a draft, commits the correction without printing its diff. */
+  add?: (correction: Correction) => Promise<void>
 }
 
 async function correctionTarget(
@@ -1612,6 +1651,9 @@ async function correctionTarget(
     repository: store.clone,
     report: report(store.clone, draft.branch),
     codeCommit: draft.base,
+    add: async correction => {
+      await store.add(draft, correction)
+    },
     publish: async correction => {
       output.out((await store.add(draft, correction)).trimEnd())
       const count = (await store.commits(draft)).length
@@ -2642,6 +2684,8 @@ async function assist(
       draft: { type: 'string' },
       'cache-dir': { type: 'string' },
       request: { type: 'boolean' },
+      yes: { type: 'boolean' },
+      from: { type: 'string' },
       url: { type: 'string' },
       portal: { type: 'string' },
       repository: { type: 'string' },
@@ -2663,13 +2707,24 @@ async function assist(
   }
   const connectionOptions = checkedConnectionOptions(values)
   const [kind, target, ...extra] = positionals
-  // The contract also holds the kind `extract`, which reads a document and
-  // not a decision or a change: this command does not build its requests.
-  const kinds: readonly string[] = ASSIST_KINDS.filter(k => k !== 'extract')
+  const kinds: readonly string[] = ASSIST_KINDS
   if (kind === undefined || !kinds.includes(kind)) {
     throw new UsageError(
       `assist needs a kind: ${kinds.join(', ')}${kind === undefined ? '' : ` (not ${kind})`}`
     )
+  }
+  // An extraction reads a document, and sends it in several requests.
+  if (kind === 'extract') {
+    return assistExtract(
+      values,
+      positionals,
+      connectionOptions,
+      output,
+      options
+    )
+  }
+  if (values.yes !== undefined || values.from !== undefined) {
+    throw new UsageError('--yes and --from go with assist extract')
   }
   if (target === undefined || extra.length > 0) {
     throw new UsageError('assist needs exactly one repository')
@@ -2835,45 +2890,16 @@ async function assist(
               )
             : await buildPlainRequest(report, decision!, readRecord)
 
-  const write = (value: unknown): number => {
-    const json = `${JSON.stringify(value, null, 2)}\n`
-    if (values.out === undefined) {
-      if (values.draft === undefined) output.out(json.trimEnd())
-      return 0
-    }
-    try {
-      writeFileSync(values.out, json)
-    } catch (error) {
-      output.err(
-        `compadr assist: cannot write ${values.out}: ${(error as Error).message}`
-      )
-      return 1
-    }
-    output.err(`✔ ${values.out}`)
-    return 0
-  }
+  const write = (value: unknown): number =>
+    writeAssistJson(value, values.out, values.draft !== undefined, output)
   if (values.request) return write(request)
 
-  const env = options.env ?? process.env
-  let access: AssistAccess
-  const directUrl = values.url ?? env.COMPADR_ASSIST_URL
-  if (directUrl !== undefined && directUrl.trim() !== '') {
-    // --url and COMPADR_ASSIST_URL come first, with the token of
-    // COMPADR_ASSIST_TOKEN, as before the connection.
-    const token = env.COMPADR_ASSIST_TOKEN
-    if (token === undefined || token.trim() === '') {
-      throw new UsageError(
-        'the token of the assist service is missing: set COMPADR_ASSIST_TOKEN'
-      )
-    }
-    access = {
-      ok: true,
-      source: 'assist-variables',
-      target: { url: directUrl, token },
-    }
-  } else {
-    access = await assistAccessOf(repository, connectionOptions, options)
-  }
+  const access = await assistAccessFor(
+    values.url,
+    repository,
+    connectionOptions,
+    options
+  )
   if (!access.ok) {
     output.err(`compadr assist: ${access.reason}, nothing was sent`)
     return access.configured ? 1 : 0
@@ -2954,6 +2980,327 @@ async function assist(
   }
   for (const note of built.record.notes) output.err(`◇ ${note}`)
   return draftTarget.publish(built.correction)
+}
+
+/**
+ * Writes what `compadr assist` answers as JSON: to the file of --out, or to
+ * the standard output unless `quiet`. Returns the exit code.
+ */
+function writeAssistJson(
+  value: unknown,
+  out: string | undefined,
+  quiet: boolean,
+  output: Output
+): number {
+  const json = `${JSON.stringify(value, null, 2)}\n`
+  if (out === undefined) {
+    if (!quiet) output.out(json.trimEnd())
+    return 0
+  }
+  try {
+    writeFileSync(out, json)
+  } catch (error) {
+    output.err(
+      `compadr assist: cannot write ${out}: ${(error as Error).message}`
+    )
+    return 1
+  }
+  output.err(`✔ ${out}`)
+  return 0
+}
+
+/** The service of `compadr assist`: --url first, then the order of the connection. */
+async function assistAccessFor(
+  url: string | undefined,
+  repository: string,
+  connection: ConnectionOptions,
+  options: MainOptions
+): Promise<AssistAccess> {
+  const env = options.env ?? process.env
+  const directUrl = url ?? env.COMPADR_ASSIST_URL
+  if (directUrl === undefined || directUrl.trim() === '') {
+    return assistAccessOf(repository, connection, options)
+  }
+  // --url and COMPADR_ASSIST_URL come first, with the token of
+  // COMPADR_ASSIST_TOKEN, as before the connection.
+  const token = env.COMPADR_ASSIST_TOKEN
+  if (token === undefined || token.trim() === '') {
+    throw new UsageError(
+      'the token of the assist service is missing: set COMPADR_ASSIST_TOKEN'
+    )
+  }
+  return {
+    ok: true,
+    source: 'assist-variables',
+    target: { url: directUrl, token },
+  }
+}
+
+/** The options of `compadr assist` that an extraction reads. */
+interface ExtractValues {
+  ref?: string
+  'adr-dir'?: string
+  diff?: string
+  base?: string
+  decision?: string
+  draft?: string
+  'cache-dir'?: string
+  request?: boolean
+  yes?: boolean
+  from?: string
+  url?: string
+  out?: string
+}
+
+/**
+ * `compadr assist extract <repository> <document>`: asks the assist service
+ * for the decisions that a document of the inventory holds, and writes them
+ * into a local draft as proposed records. Nothing leaves before a person has
+ * read the cost and confirmed, or passed --yes.
+ */
+async function assistExtract(
+  values: ExtractValues,
+  positionals: readonly string[],
+  connectionOptions: ConnectionOptions,
+  output: Output,
+  options: MainOptions
+): Promise<number> {
+  const [, target, documentArgument, ...extra] = positionals
+  if (
+    target === undefined ||
+    documentArgument === undefined ||
+    extra.length > 0
+  ) {
+    throw new UsageError(
+      'assist extract needs a repository and one document of its inventory'
+    )
+  }
+  for (const option of ['diff', 'base', 'decision'] as const) {
+    if (values[option] !== undefined) {
+      throw new UsageError(`assist extract reads a document, not --${option}`)
+    }
+  }
+  if (values.request) {
+    if (values.draft !== undefined) {
+      throw new UsageError('--request sends nothing, so it writes no draft')
+    }
+    if (values.yes !== undefined) {
+      throw new UsageError('--request sends nothing, so it needs no --yes')
+    }
+  } else if (values.draft === undefined) {
+    throw new UsageError(
+      'assist extract writes its records into a local draft: add --draft <name>'
+    )
+  }
+  if (values.draft === undefined && values['cache-dir'] !== undefined) {
+    throw new UsageError('--cache-dir goes with --draft')
+  }
+  if (values.from !== undefined && !/^[1-9]\d{0,3}$/.test(values.from)) {
+    throw new UsageError('--from needs the rank of a request, from 1')
+  }
+  const from = Number(values.from ?? '1')
+  const repository = resolve(target)
+  if (values.out !== undefined) await checkOutFile(repository, values.out)
+  const ref = values.ref ?? 'HEAD'
+  if (!(await refExists(repository, `${ref}^{commit}`))) {
+    throw new UsageError(`--ref ${ref} is not a commit of ${repository}`)
+  }
+  let store: DraftStore | null = null
+  let existing: Draft | null = null
+  if (values.draft !== undefined) {
+    store = await draftStore(repository, values['cache-dir'], options)
+    existing = await store.get(values.draft)
+    if (existing !== null && values.ref !== undefined) {
+      throw new UsageError(
+        `draft ${values.draft} already starts at ${existing.base.slice(0, 8)}: --ref only applies to a new draft`
+      )
+    }
+  }
+  // The records come from the draft when it exists, so that the new records
+  // take the numbers after those that an earlier run wrote there. The
+  // document is read at the commit that the draft starts from.
+  const recordsRepository = existing === null ? repository : store!.clone
+  const name = await repositoryName(repository)
+  const report = await createDriftReport(recordsRepository, {
+    ref: existing === null ? ref : existing.branch,
+    adrDir: values['adr-dir'],
+    name,
+    generatorVersion: packageJson.version,
+    locateWasm: options.locateWasm,
+  })
+  const document = normalizeRepositoryPath(documentArgument)
+  let source
+  try {
+    source = await readExtractSource(
+      await Repository.open(
+        repository,
+        existing?.base ?? report.repository.commit
+      ),
+      document,
+      { name, adrDir: values['adr-dir'] }
+    )
+  } catch (error) {
+    if (!(error instanceof ExtractRefusedError)) throw error
+    output.err(`compadr assist: ${error.message} Nothing was sent.`)
+    if (error.reason === 'not-in-inventory') {
+      output.err(
+        `Run compadr inventory ${shellArgument(target)} to list the documents.`
+      )
+    }
+    return 1
+  }
+  const today = (
+    options.today ?? (() => new Date().toISOString().slice(0, 10))
+  )()
+  const plan = buildExtractRequests(source, {
+    nextNumber: nextRecord(report, 'decision', today).number,
+    knownFeatures: (report.features ?? [])
+      .filter(feature => feature.source === 'declared')
+      .map(feature => feature.id),
+  })
+  for (const anchor of plan.oversizedSections) {
+    output.err(
+      `◇ section ${anchor} of ${document} is longer than a request holds: it is not sent`
+    )
+  }
+  if (plan.requests.length === 0) {
+    output.err(
+      `compadr assist: no section of ${document} fits in a request, nothing was sent`
+    )
+    return 1
+  }
+  if (from > plan.requests.length) {
+    throw new UsageError(
+      `--from ${from}: ${document} goes in ${plan.requests.length} request(s)`
+    )
+  }
+  const pending = plan.requests.slice(from - 1)
+  if (values.request) {
+    return writeAssistJson(pending, values.out, false, output)
+  }
+  const draftName = values.draft!
+  if (existing !== null) {
+    // A request whose records the draft holds already is not sent again.
+    const commits = await store!.commits(existing)
+    const done = extractedParts(
+      await Promise.all(commits.map(({ commit }) => store!.body(commit))),
+      document
+    )
+    const reached = done.at(-1)
+    if (reached !== undefined && reached >= from) {
+      output.err(
+        `compadr assist: draft ${draftName} already holds the records of request ${reached} of ${document}, nothing was sent`
+      )
+      output.err(
+        reached < plan.requests.length
+          ? `Add --from ${reached + 1} to send the requests that follow, or name another draft.`
+          : 'Every request of the document is in the draft: name another draft to send them again.'
+      )
+      return 1
+    }
+  }
+
+  const access = await assistAccessFor(
+    values.url,
+    repository,
+    connectionOptions,
+    options
+  )
+  if (!access.ok) {
+    output.err(`compadr assist: ${access.reason}, nothing was sent`)
+    return access.configured ? 1 : 0
+  }
+  const service = access.target
+  const hosted = service.hosted === undefined ? [] : [service.hosted]
+  const estimator = (options.estimateClient ?? httpAssistEstimatesFactory)(
+    service.url,
+    service.token,
+    ...hosted
+  )
+  const estimates = []
+  try {
+    for (const request of pending) {
+      estimates.push(await estimator.estimate(request))
+    }
+  } catch (error) {
+    if (!(error instanceof AssistServiceError)) throw error
+    output.err(`compadr assist: ${error.message}, nothing was sent`)
+    return 1
+  }
+  const estimate = extractEstimate(estimates)
+  for (const line of estimateLines(document, pending, estimate)) {
+    output.out(line)
+  }
+  const beyond = beyondCredits(estimate)
+  if (beyond !== null) {
+    output.err(`compadr assist: ${beyond}, nothing was sent`)
+    return 1
+  }
+  if (!values.yes) {
+    const stdin = options.stdin ?? process.stdin
+    if (stdin.isTTY !== true || !isInteractive(options)) {
+      output.err(
+        'compadr assist: without a terminal, confirm the cost with --yes. Nothing was sent'
+      )
+      return 1
+    }
+    const agreed = await askYes(
+      stdin,
+      output.out,
+      `Send ${pending.length === 1 ? 'this request' : `these ${pending.length} requests`} to the assist service?`
+    )
+    if (!agreed) {
+      output.err('compadr assist: not confirmed, nothing was sent')
+      return 0
+    }
+  }
+
+  // The new records follow the latest record of the draft.
+  const latest = [...report.decisions].sort((a, b) => b.number - a.number)[0]
+  const template =
+    latest === undefined
+      ? null
+      : await runGit(recordsRepository, 'show', [
+          `${report.repository.commit}:${latest.file}`,
+        ]).catch(() => null)
+  // The draft is created by the first records, not before.
+  let draftTarget: CorrectionTarget | null = null
+  return sendExtractRequests(
+    {
+      repositoryArgument: target,
+      repository,
+      draft: draftName,
+      source,
+      report,
+      requests: plan.requests,
+      from,
+      oversizedSections: plan.oversizedSections,
+      latest: template,
+      today,
+      client: (options.assistClient ?? httpAssistClientFactory)(
+        service.url,
+        service.token,
+        ...hosted
+      ),
+      commit: async correction => {
+        draftTarget ??= await correctionTarget(
+          repository,
+          {
+            ref: values.ref,
+            'adr-dir': values['adr-dir'],
+            draft: draftName,
+            'cache-dir': values['cache-dir'],
+          },
+          output,
+          options,
+          true,
+          store!
+        )
+        await draftTarget.add!(correction)
+      },
+    },
+    output
+  )
 }
 
 /** --portal and --repository of a command that asks the assist service. */

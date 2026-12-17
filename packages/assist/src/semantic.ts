@@ -22,8 +22,10 @@ import {
   AssistCapReachedError,
   AssistRetryLaterError,
   httpAssistClient,
+  httpAssistEstimates,
   oneLine,
   type AssistClient,
+  type AssistEstimateClient,
   type HostedTarget,
 } from './client.ts'
 
@@ -42,6 +44,26 @@ export const httpAssistClientFactory: AssistClientFactory = (
   hosted
 ) =>
   httpAssistClient({
+    url,
+    token,
+    ...(hosted === undefined ? {} : { hosted }),
+  })
+
+/** Builds the client of the estimates from the address and token of the service. */
+export type AssistEstimateClientFactory = (
+  url: string,
+  token: string,
+  /** Set when the requests go to the hosted service with the token of a person. */
+  hosted?: HostedTarget
+) => AssistEstimateClient
+
+/** The client that asks the estimates over HTTP. */
+export const httpAssistEstimatesFactory: AssistEstimateClientFactory = (
+  url,
+  token,
+  hosted
+) =>
+  httpAssistEstimates({
     url,
     token,
     ...(hosted === undefined ? {} : { hosted }),

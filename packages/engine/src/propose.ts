@@ -29,6 +29,11 @@ export interface Proposal {
   amends?: number[]
   /** Decisions that this one replaces. */
   supersedes?: number[]
+  /**
+   * Name of the file of the record, without its number or its date. It
+   * comes from the title by default.
+   */
+  slug?: string
 }
 
 export interface ProposedRecord {
@@ -112,6 +117,29 @@ export function nextRecord(
   return { path, number: ranks.byFile.get(path)!, name }
 }
 
+export interface DraftDecisionOptions {
+  /** Language of a record that has no record to follow (default: English). */
+  language?: 'en' | 'fr'
+  /**
+   * False leaves out the two notes that close the list: where the number or
+   * the name of the record comes from, and who accepts a decision. A caller
+   * that drafts several records says both once.
+   */
+  closingNotes?: boolean
+}
+
+/** The name of the file of a record, from its title. */
+export function recordSlug(title: string): string {
+  return featureId(title) === 'feature' ? 'decision' : featureId(title)
+}
+
+/** Whether a record writes its status line or its sections in French. */
+export function writtenInFrench(record: string): boolean {
+  return /^##[ \t]+(?:Contexte|Décision|Conséquences)\b|Statut\**[ \t]*:/im.test(
+    record
+  )
+}
+
 function featureOf(report: DriftReport, number: number) {
   return report.features?.find(feature => feature.decisions.includes(number))
 }
@@ -125,19 +153,18 @@ export function draftDecision(
   report: DriftReport,
   proposal: Proposal,
   latest: string | null,
-  today: string
+  today: string,
+  options: DraftDecisionOptions = {}
 ): ProposedRecord {
+  const { language } = options
   const notes: string[] = []
-  const slug =
-    featureId(proposal.title) === 'feature'
-      ? 'decision'
-      : featureId(proposal.title)
+  const slug = proposal.slug ?? recordSlug(proposal.title)
   const { path, number, name } = nextRecord(report, slug, today)
   const template = (latest ?? '').replace(/\r\n?/g, '\n')
   const french =
-    /^##[ \t]+(?:Contexte|Décision|Conséquences)\b|Statut\**[ \t]*:/im.test(
-      template
-    )
+    template.trim() === '' && language !== undefined
+      ? language === 'fr'
+      : writtenInFrench(template)
   const words = SECTIONS[french ? 'fr' : 'en']
   const relations = RELATIONS[french ? 'fr' : 'en']
 
@@ -275,12 +302,14 @@ export function draftDecision(
     }
     content = applyRuleEdit(content, rule)
   }
-  notes.push(
-    name === undefined
-      ? `The number ${pad(number)} follows the last record of ${report.repository.ref}: a pull request still open may use it.`
-      : `The record ${name} takes the date of the day, after the last record of ${report.repository.ref}: a pull request still open may use the same name.`,
-    'An agent proposes a decision; a person accepts it, by merging the pull request.'
-  )
+  if (options.closingNotes !== false) {
+    notes.push(
+      name === undefined
+        ? `The number ${pad(number)} follows the last record of ${report.repository.ref}: a pull request still open may use it.`
+        : `The record ${name} takes the date of the day, after the last record of ${report.repository.ref}: a pull request still open may use the same name.`,
+      'An agent proposes a decision; a person accepts it, by merging the pull request.'
+    )
+  }
   return {
     path,
     number,
