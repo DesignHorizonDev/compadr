@@ -10,12 +10,16 @@ import {
   InventorySchema,
   STATUS_HEAD_LINES,
   type DocumentClass,
+  type AssistSettings,
   type DocumentMark,
   type Inventory,
   type InventoryDocument,
 } from '@compadr/format'
 import { isRecordPath, resolveDecisionsFolder } from './decisions-folder.ts'
-import { collectCitations } from './inventory-citations.ts'
+import {
+  collectCitations,
+  type CitationCollector,
+} from './inventory-citations.ts'
 import { Repository, toTimestamp } from './repository.ts'
 
 export interface InventoryOptions {
@@ -460,12 +464,62 @@ export async function createInventory(
   })
 }
 
+/** The documents of a repository, and what the engine read to list them. */
+export interface InventoryDocuments {
+  /** Documents of the repository, by class and then by path. */
+  documents: InventoryDocument[]
+  /** Folder of the decision records, left out of the inventory. */
+  decisionsDir: string
+  /** Number of release notes and changelog fragments, not listed. */
+  releaseNotes: number
+  /** The text of each document, by its path. */
+  texts: ReadonlyMap<string, string>
+  /** The citations of the documents in the code, line by line. */
+  citations: CitationCollector
+  /** The assist settings of compadr.yml. */
+  assist: AssistSettings
+}
+
 /** The inventory of a repository already open, as `createInventory` gives it. */
 export async function inventoryOf(
   repo: Repository,
   options: Omit<InventoryOptions, 'ref'> & { name: string }
 ): Promise<Inventory> {
-  const folder = await resolveDecisionsFolder(repo, options.adrDir)
+  const { documents, decisionsDir, releaseNotes, citations } =
+    await readInventoryDocuments(repo, options.adrDir)
+  return InventorySchema.parse({
+    schemaVersion: INVENTORY_SCHEMA_VERSION,
+    generator: { name: 'compadr', version: options.generatorVersion },
+    repository: {
+      name: options.name,
+      ref: repo.ref,
+      commit: repo.commit,
+      decisionsDir,
+    },
+    generatedAt: toTimestamp(
+      Math.floor((options.now ?? new Date()).getTime() / 1000)
+    ),
+    documents,
+    releaseNotes,
+    citingFiles: citations.filesCiting(
+      documents
+        .filter(d => d.class === 'probable-decision' || d.class === 'draft')
+        .map(d => d.path)
+    ),
+    brokenCitations: citations.broken,
+  })
+}
+
+/**
+ * Lists the documents of a repository already open and searches the code for
+ * their citations. `inventoryOf` keeps the counts of the citations; a caller
+ * that needs the citing files of each section reads them from `citations`.
+ */
+export async function readInventoryDocuments(
+  repo: Repository,
+  adrDir?: string
+): Promise<InventoryDocuments> {
+  const folder = await resolveDecisionsFolder(repo, adrDir)
   const inDecisionsFolder = (file: string) =>
     file.startsWith(`${folder.dir}/`) && isRecordPath(file)
 
@@ -564,25 +618,12 @@ export async function inventoryOf(
       (a.path < b.path ? -1 : 1)
   )
 
-  return InventorySchema.parse({
-    schemaVersion: INVENTORY_SCHEMA_VERSION,
-    generator: { name: 'compadr', version: options.generatorVersion },
-    repository: {
-      name: options.name,
-      ref: repo.ref,
-      commit: repo.commit,
-      decisionsDir: folder.dir,
-    },
-    generatedAt: toTimestamp(
-      Math.floor((options.now ?? new Date()).getTime() / 1000)
-    ),
+  return {
     documents,
+    decisionsDir: folder.dir,
     releaseNotes: releaseNotes.length,
-    citingFiles: citations.filesCiting(
-      documents
-        .filter(d => d.class === 'probable-decision' || d.class === 'draft')
-        .map(d => d.path)
-    ),
-    brokenCitations: citations.broken,
-  })
+    texts: new Map(listed.map((file, i) => [file, texts[i]!])),
+    citations,
+    assist: folder.config.assist,
+  }
 }

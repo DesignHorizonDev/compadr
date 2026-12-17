@@ -3,6 +3,7 @@
 // service returns (a suggestion that a person reviews). A suggestion is never
 // a decision: its status is always `suggested`.
 import { z } from 'zod'
+import { DOCUMENT_CLASSES } from './inventory.ts'
 import { DECISION_STATUSES } from './status.ts'
 
 /**
@@ -18,6 +19,7 @@ export const ASSIST_KINDS = [
   'plain',
   'draft',
   'accept',
+  'extract',
 ] as const
 
 /** How a finding of a check reads the decision. */
@@ -33,6 +35,30 @@ export const ACCEPT_RECOMMENDATIONS = [
   'keep-proposed',
   'withdraw',
 ] as const
+
+/**
+ * Sections with a text of their own in one extract request, at most. A longer
+ * document is sent in several requests.
+ */
+export const EXTRACT_MAX_SECTIONS = 12
+/**
+ * Characters under the heading of a section from which the section has a
+ * text of its own. A shorter section only holds a heading.
+ */
+export const EXTRACT_MIN_SECTION_CHARS = 60
+/** Decisions in the answer to one extract request, at most. */
+export const EXTRACT_MAX_DECISIONS = 30
+/** Anchor of the text of a document before its first numbered heading. */
+export const EXTRACT_HEAD_ANCHOR = '_head'
+/** Anchor of the single section of a document without a numbered heading. */
+export const EXTRACT_DOCUMENT_ANCHOR = '_document'
+/** How an extracted decision relates to another one. */
+export const EXTRACT_RELATION_TYPES = ['amends', 'supersedes'] as const
+/**
+ * Status of the record that an extracted decision becomes. A person accepts
+ * it afterwards: neither the service nor the status of the source does.
+ */
+export const EXTRACTED_DECISION_STATUS = 'proposed'
 
 const decisionNumber = z.int().min(0).max(9999)
 const path = z.string().min(1)
@@ -151,12 +177,90 @@ export const AcceptRequestSchema = z.object({
     ),
 })
 
+const sectionAnchor = z
+  .string()
+  .min(1)
+  .describe(
+    'Number of the heading of the section, such as "4.2", unique in the document; "_head" for the text before the first numbered heading; "_document" for a document without a numbered heading'
+  )
+
+/** A section of a document, as an extract request sends it. */
+export const ExtractSectionSchema = z.object({
+  anchor: sectionAnchor,
+  title: z
+    .string()
+    .nullable()
+    .describe('Text of the heading; null when the section has none'),
+  text: z
+    .string()
+    .describe('The section with its heading, as Markdown, secrets masked'),
+})
+
+/** The code files that cite one section of a document, or the document. */
+export const ExtractCitationsSchema = z.object({
+  section: sectionAnchor
+    .nullable()
+    .describe(
+      'Anchor of a section that the request sends; null for the citations that name no section of the document'
+    ),
+  files: z
+    .array(z.object({ file: path, count: z.int().min(1) }))
+    .describe('Citing files, by number of citations. No line of code is sent'),
+})
+
+/**
+ * One part of a document, for the decisions that it holds. A document goes
+ * in several requests when it has more than 12 sections with a text of their
+ * own: each request names the sections that it does not send.
+ */
+export const ExtractRequestSchema = z.object({
+  kind: z.literal('extract'),
+  ...requestBase,
+  document: z.object({
+    path,
+    title: z.string().nullable(),
+    class: z.enum(DOCUMENT_CLASSES).describe('Class given by the inventory'),
+    status: z
+      .string()
+      .nullable()
+      .describe('Status written in the head of the document, as written'),
+  }),
+  part: z
+    .object({ index: z.int().min(1), of: z.int().min(1) })
+    .describe('Rank of the request among the requests of the document'),
+  sections: z.array(ExtractSectionSchema).min(1),
+  otherSections: z
+    .array(ExtractSectionSchema.omit({ text: true }))
+    .describe('Sections of the document that the request does not send'),
+  citations: z.array(ExtractCitationsSchema),
+  inventory: z
+    .array(
+      z.object({
+        path,
+        shortName: z.string().nullable(),
+        status: z.string().nullable(),
+      })
+    )
+    .describe(
+      'The other documents of the repository that may hold decisions, which a relation can name'
+    ),
+  nextNumber: decisionNumber.describe(
+    'First free number of the folder of the decision records'
+  ),
+  knownFeatures: z
+    .array(z.string())
+    .describe(
+      'Feature identifiers that the repository uses, and those that the answers to the earlier requests of the document proposed'
+    ),
+})
+
 export const AssistRequestSchema = z.discriminatedUnion('kind', [
   CheckRequestSchema,
   ConsolidateRequestSchema,
   PlainRequestSchema,
   DraftRequestSchema,
   AcceptRequestSchema,
+  ExtractRequestSchema,
 ])
 
 /** Where a suggestion comes from, so that a reviewer can weigh and replay it. */
@@ -277,12 +381,79 @@ export const AcceptSuggestionSchema = z.object({
     .describe('What to change in the record before a person accepts it'),
 })
 
+/**
+ * A link from an extracted decision to another one. Exactly one of
+ * `section`, `document` and `other` names its target; the guard refuses the
+ * decision otherwise.
+ */
+export const ExtractRelationSchema = z.object({
+  type: z.enum(EXTRACT_RELATION_TYPES),
+  section: z
+    .string()
+    .nullable()
+    .describe('Anchor of a section of the same document, sent or not'),
+  document: z
+    .string()
+    .nullable()
+    .describe('Path of a document that the request lists in its inventory'),
+  other: z
+    .string()
+    .nullable()
+    .describe(
+      'Name of a document outside the inventory, as the source writes it'
+    ),
+})
+
+/** A decision that a section of the document holds. */
+export const ExtractedDecisionSchema = z.object({
+  title: z.string().min(1),
+  rule: z
+    .string()
+    .min(1)
+    .describe('What the decision requires, in one sentence'),
+  section: z
+    .string()
+    .describe(
+      'Anchor of the section that holds the decision, among those sent'
+    ),
+  quote: quote.describe(
+    'Passage of the section that states the rule, copied word for word'
+  ),
+  sourceStatus: z
+    .string()
+    .nullable()
+    .describe(
+      'Status that the section or the document writes, as written; null without one'
+    ),
+  feature: z
+    .string()
+    .describe('Identifier of the feature that the decision belongs to'),
+  relations: z.array(ExtractRelationSchema),
+  decision: z.string().describe('What is decided, taken from the section'),
+})
+
+export const ExtractSuggestionSchema = z.object({
+  kind: z.literal('extract'),
+  ...suggestionBase,
+  documentKind: z
+    .enum(DOCUMENT_CLASSES)
+    .describe('Class of the document, as the service reads it'),
+  decisions: z.array(ExtractedDecisionSchema).max(EXTRACT_MAX_DECISIONS),
+  skipped: z
+    .array(z.object({ section: z.string(), reason: z.string() }))
+    .describe('Sections that were sent and hold no decision'),
+  leftOut: z
+    .array(z.object({ section: z.string(), title: z.string() }))
+    .describe('Decisions beyond the most that one answer holds'),
+})
+
 export const AssistSuggestionSchema = z.discriminatedUnion('kind', [
   CheckSuggestionSchema,
   ConsolidateSuggestionSchema,
   PlainSuggestionSchema,
   DraftSuggestionSchema,
   AcceptSuggestionSchema,
+  ExtractSuggestionSchema,
 ])
 
 export type AssistKind = (typeof ASSIST_KINDS)[number]
@@ -294,6 +465,9 @@ export type ConsolidateRequest = z.infer<typeof ConsolidateRequestSchema>
 export type PlainRequest = z.infer<typeof PlainRequestSchema>
 export type DraftRequest = z.infer<typeof DraftRequestSchema>
 export type AcceptRequest = z.infer<typeof AcceptRequestSchema>
+export type ExtractRequest = z.infer<typeof ExtractRequestSchema>
+export type ExtractSection = z.infer<typeof ExtractSectionSchema>
+export type ExtractCitations = z.infer<typeof ExtractCitationsSchema>
 export type AssistCodeExcerpt = z.infer<typeof AssistCodeExcerptSchema>
 export type AssistSuggestion = z.infer<typeof AssistSuggestionSchema>
 export type CheckSuggestion = z.infer<typeof CheckSuggestionSchema>
@@ -302,6 +476,9 @@ export type ConsolidateSuggestion = z.infer<typeof ConsolidateSuggestionSchema>
 export type PlainSuggestion = z.infer<typeof PlainSuggestionSchema>
 export type DraftSuggestion = z.infer<typeof DraftSuggestionSchema>
 export type AcceptSuggestion = z.infer<typeof AcceptSuggestionSchema>
+export type ExtractSuggestion = z.infer<typeof ExtractSuggestionSchema>
+export type ExtractedDecision = z.infer<typeof ExtractedDecisionSchema>
+export type ExtractRelation = z.infer<typeof ExtractRelationSchema>
 export type AcceptRecommendation = (typeof ACCEPT_RECOMMENDATIONS)[number]
 
 /** JSON Schema of an assist request, as published in `schema/`. */

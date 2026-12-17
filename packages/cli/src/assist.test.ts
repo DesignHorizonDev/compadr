@@ -321,6 +321,12 @@ describe('compadr assist', () => {
         'COMPADR_ASSIST_TOKEN',
       ],
       [['guess', fixture.path], {}, 'assist needs a kind'],
+      // The contract holds the kind, and this command does not build it.
+      [
+        ['extract', fixture.path],
+        {},
+        'assist needs a kind: check, consolidate, plain, draft, accept (not extract)',
+      ],
       [['check', fixture.path], {}, 'needs the change: --diff or --base'],
       [['plain', fixture.path], {}, 'needs --decision'],
       [['plain', fixture.path, '--decision', '9'], {}, 'is not a decision'],

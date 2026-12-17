@@ -2663,12 +2663,12 @@ async function assist(
   }
   const connectionOptions = checkedConnectionOptions(values)
   const [kind, target, ...extra] = positionals
-  if (
-    kind === undefined ||
-    !(ASSIST_KINDS as readonly string[]).includes(kind)
-  ) {
+  // The contract also holds the kind `extract`, which reads a document and
+  // not a decision or a change: this command does not build its requests.
+  const kinds: readonly string[] = ASSIST_KINDS.filter(k => k !== 'extract')
+  if (kind === undefined || !kinds.includes(kind)) {
     throw new UsageError(
-      `assist needs a kind: ${ASSIST_KINDS.join(', ')}${kind === undefined ? '' : ` (not ${kind})`}`
+      `assist needs a kind: ${kinds.join(', ')}${kind === undefined ? '' : ` (not ${kind})`}`
     )
   }
   if (target === undefined || extra.length > 0) {

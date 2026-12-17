@@ -652,6 +652,8 @@ export type AssistProblemCode =
   | 'evidence-not-sent'
   | 'amendments-missing'
   | 'close-decision'
+  | 'section-not-sent'
+  | 'relation-target'
 
 export interface AssistProblem {
   /** `error` rejects the item; `notice` keeps it, for the reviewer to weigh. */
@@ -677,7 +679,9 @@ function diffFiles(diff: string): Set<string> {
  * Checks a suggestion against the request it answers and the report the
  * request was built from. Every number must name a decision of the report,
  * every quote must appear in the text that was sent, and every path of the
- * change must be one of its files. The guard never calls a model.
+ * change must be one of its files. An extracted decision must name a section
+ * that was sent, and each of its relations exactly one known target. The
+ * guard never calls a model.
  */
 export function verifySuggestion(
   request: AssistRequest,
@@ -898,6 +902,69 @@ export function verifySuggestion(
         'The suggestion recommends to amend the record, and says not what to change.'
       )
     }
+  }
+
+  if (request.kind === 'extract' && suggestion.kind === 'extract') {
+    const sent = new Map(request.sections.map(s => [s.anchor, s.text]))
+    const anchors = new Set([
+      ...sent.keys(),
+      ...request.otherSections.map(section => section.anchor),
+    ])
+    const documents = new Set(request.inventory.map(d => d.path))
+    // A blank target is no target: a model may write "" for null.
+    const named = (target: string | null): target is string =>
+      target !== null && target.trim() !== ''
+    suggestion.decisions.forEach((decision, index) => {
+      const item = `decisions[${index}]`
+      const text = sent.get(decision.section)
+      if (text === undefined) {
+        error(
+          'section-not-sent',
+          item,
+          `Section ${decision.section} is not a section that the request sent.`
+        )
+        return
+      }
+      if (!quoteAppearsIn(decision.quote, text)) {
+        error(
+          'quote-not-found',
+          item,
+          `The quote does not appear in section ${decision.section}.`
+        )
+      }
+      // A relation names exactly one target, which the request knows: a
+      // section of the document, sent or not, or a document of the
+      // inventory. A document outside the inventory is named as free text.
+      decision.relations.forEach((relation, r) => {
+        const targets = [
+          relation.section,
+          relation.document,
+          relation.other,
+        ].filter(named)
+        if (targets.length !== 1) {
+          error(
+            'relation-target',
+            item,
+            `relations[${r}] names ${targets.length} targets: a relation names exactly one.`
+          )
+        } else if (named(relation.section) && !anchors.has(relation.section)) {
+          error(
+            'relation-target',
+            item,
+            `relations[${r}] names section ${relation.section}, which the document does not hold.`
+          )
+        } else if (
+          named(relation.document) &&
+          !documents.has(normalizeRepositoryPath(relation.document))
+        ) {
+          error(
+            'relation-target',
+            item,
+            `relations[${r}] names ${relation.document}, which is not a document of the inventory that was sent.`
+          )
+        }
+      })
+    })
   }
 
   return { ok: true, problems }

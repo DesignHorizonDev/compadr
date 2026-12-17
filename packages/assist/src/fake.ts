@@ -101,6 +101,17 @@ function content(request: AssistRequest): Record<string, unknown> {
         amendments: [],
       }
     }
+    // The fake client proposes no decision: it gives every section a reason.
+    case 'extract':
+      return {
+        documentKind: request.document.class,
+        decisions: [],
+        skipped: request.sections.map(section => ({
+          section: section.anchor,
+          reason: 'The fake client extracts no decision.',
+        })),
+        leftOut: [],
+      }
   }
 }
 
