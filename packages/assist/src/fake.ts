@@ -200,6 +200,8 @@ export interface FakeAssistEstimatesOptions {
   maxCredits?: number
   /** Credits left for the month (default: null, no cap). */
   remaining?: number | null
+  /** Whether the credits left cover each request; absent by default. */
+  sufficient?: boolean
 }
 
 /** A client that gives the same estimate for every request, without a service. */
@@ -213,6 +215,9 @@ export function fakeAssistEstimates(
         credits: options.credits ?? 1,
         replay: false,
         remaining: options.remaining ?? null,
+        ...(options.sufficient === undefined
+          ? {}
+          : { sufficient: options.sufficient }),
         ...(options.maxCredits === undefined
           ? {}
           : { maxCredits: options.maxCredits }),

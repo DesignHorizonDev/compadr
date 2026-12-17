@@ -805,7 +805,7 @@ extract reads a document that compadr inventory lists, by its path in the
 repository, and sends it in one or several requests. It first shows the
 number of requests, their estimated cost, their cost at most when the service
 gives it, and the credits left, then waits for a confirmation. It sends
-nothing when the cost exceeds the credits left. The requests leave one after
+nothing when the cost at most exceeds the credits left. The requests leave one after
 the other. After each answer, the records of the decisions that the guard
 accepts go into the draft of --draft, with the status proposed. When a
 request fails, the draft keeps the records of the earlier requests, and the

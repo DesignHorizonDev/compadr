@@ -458,6 +458,27 @@ describe('compadr assist extract', () => {
     expect(out).toContain('Credits left: 30.')
   }, 30_000)
 
+  it('compares no credits without a cost at most, and follows the service', async () => {
+    // The estimated cost exceeds the credits left: the service decides.
+    const sent = await run(
+      extract('docs/design/sync.md', '--draft', 'sync', '--yes'),
+      { estimate: { credits: 9, remaining: 3 } }
+    )
+    expect(sent.code, sent.err).toBe(0)
+    expect(sent.sent).toHaveLength(1)
+
+    const held = await run(
+      extract('docs/design/sync.md', '--draft', 'other', '--yes'),
+      { estimate: { credits: 2, remaining: 1, sufficient: false } }
+    )
+    expect(held.code).toBe(1)
+    expect(held.sent).toEqual([])
+    expect(held.err).toContain(
+      'compadr assist: the assist service says that the credits left do not cover a request, nothing was sent'
+    )
+    expect(await draftOf('other')).toBeNull()
+  }, 30_000)
+
   it('sends nothing when the cost at most exceeds the credits left', async () => {
     const { code, out, err, sent } = await run(
       extract('docs/design/storage.md', '--draft', 'storage', '--yes'),
@@ -563,39 +584,68 @@ describe('the estimate of an extraction', () => {
         { ...one, maxCredits: 4 },
         { ...one, maxCredits: 5, remaining: 8 },
       ])
-    ).toEqual({ credits: 4, maxCredits: 9, remaining: 8 })
+    ).toEqual({ credits: 4, maxCredits: 9, remaining: 8, insufficient: false })
     expect(extractEstimate([{ ...one, maxCredits: 4 }, one])).toEqual({
       credits: 4,
       maxCredits: null,
       remaining: 10,
+      insufficient: false,
     })
     expect(extractEstimate([{ ...one, remaining: null }])).toEqual({
       credits: 2,
       maxCredits: null,
       remaining: null,
+      insufficient: false,
     })
     expect(extractEstimate([one, null])).toEqual({
       credits: null,
       maxCredits: null,
       remaining: undefined,
+      insufficient: false,
     })
+    // An answer already kept uses no credit.
+    expect(
+      extractEstimate([
+        { ...one, sufficient: false, replay: true },
+        { ...one, sufficient: true },
+      ]).insufficient
+    ).toBe(false)
+    expect(
+      extractEstimate([one, { ...one, sufficient: false }]).insufficient
+    ).toBe(true)
   })
 
   it('holds the requests back beyond the credits left', () => {
+    const none = { insufficient: false }
     expect(
-      beyondCredits({ credits: 4, maxCredits: 10, remaining: 10 })
+      beyondCredits({ ...none, credits: 4, maxCredits: 10, remaining: 10 })
     ).toBeNull()
     expect(
-      beyondCredits({ credits: 4, maxCredits: 11, remaining: 10 })
+      beyondCredits({ ...none, credits: 4, maxCredits: 11, remaining: 10 })
     ).toContain('the cost at most')
     expect(
-      beyondCredits({ credits: 11, maxCredits: null, remaining: 10 })
-    ).toContain('the estimated cost')
+      beyondCredits({ ...none, credits: 99, maxCredits: 99, remaining: null })
+    ).toBeNull()
+    // Without a cost at most, the command compares no credits: the service
+    // tells whether the credits left cover a call.
     expect(
-      beyondCredits({ credits: 99, maxCredits: 99, remaining: null })
+      beyondCredits({ ...none, credits: 11, maxCredits: null, remaining: 10 })
     ).toBeNull()
     expect(
-      beyondCredits({ credits: null, maxCredits: null, remaining: undefined })
+      beyondCredits({
+        credits: 2,
+        maxCredits: null,
+        remaining: 10,
+        insufficient: true,
+      })
+    ).toContain('do not cover a request')
+    expect(
+      beyondCredits({
+        ...none,
+        credits: null,
+        maxCredits: null,
+        remaining: undefined,
+      })
     ).toBeNull()
   })
 })

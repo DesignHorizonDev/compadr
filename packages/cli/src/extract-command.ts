@@ -83,6 +83,11 @@ export interface ExtractEstimate {
    * when the service gives no estimate.
    */
   remaining: number | null | undefined
+  /**
+   * Whether the service says, for one request at least, that the credits
+   * left do not cover a call that uses credits.
+   */
+  insufficient: boolean
 }
 
 /**
@@ -96,7 +101,12 @@ export function extractEstimate(
     (estimate): estimate is AssistEstimate => estimate !== null
   )
   if (known.length === 0 || known.length < estimates.length) {
-    return { credits: null, maxCredits: null, remaining: undefined }
+    return {
+      credits: null,
+      maxCredits: null,
+      remaining: undefined,
+      insufficient: false,
+    }
   }
   const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
   const limits = known
@@ -108,6 +118,10 @@ export function extractEstimate(
       ? sum(known.map(estimate => estimate.maxCredits!))
       : null,
     remaining: limits.length === 0 ? null : Math.min(...limits),
+    // An answer already kept uses no credit, whatever the credits left.
+    insufficient: known.some(
+      estimate => estimate.sufficient === false && !estimate.replay
+    ),
   }
 }
 
@@ -138,19 +152,21 @@ export function estimateLines(
 }
 
 /**
- * Why the requests do not leave, or null. The cost at most must fit in the
- * credits left. Without a cost at most, the estimated cost must.
+ * Why the requests do not leave, or null. When every estimate gives a cost
+ * at most, the sum of these costs must fit in the credits left. Otherwise
+ * the command compares no credits, as for the other kinds: it holds the
+ * requests back only when the service says that the credits left do not
+ * cover a call, and the service decides when a call arrives.
  */
 export function beyondCredits(estimate: ExtractEstimate): string | null {
   const { remaining } = estimate
-  if (remaining === null || remaining === undefined) return null
   if (estimate.maxCredits !== null) {
-    return estimate.maxCredits > remaining
+    return typeof remaining === 'number' && estimate.maxCredits > remaining
       ? `the cost at most (${credits(estimate.maxCredits)}) exceeds the credits left (${remaining})`
       : null
   }
-  return estimate.credits !== null && estimate.credits > remaining
-    ? `the estimated cost (${credits(estimate.credits)}) exceeds the credits left (${remaining})`
+  return estimate.insufficient
+    ? 'the assist service says that the credits left do not cover a request'
     : null
 }
 
