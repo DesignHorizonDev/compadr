@@ -14,6 +14,7 @@ import {
   buildExtractRequests,
   documentSections,
   filesCitingSection,
+  ExtractRefusedError,
   readExtractSource,
   sectionCitations,
   withProposedFeatures,
@@ -79,10 +80,15 @@ The team decided on one hour as a trade-off between load and freshness.
 `
 
 const FILES = {
-  'compadr.yml': 'assist:\n  exclude:\n    - src/private\n',
+  'compadr.yml': 'assist:\n  exclude:\n    - src/private\n    - docs/private\n',
   'docs/appendix-b.md': APPENDIX_B,
   'docs/appendix-c.md': APPENDIX_C,
   'docs/guide.md': '# Guide\n\nHow to run the client.\n',
+  // A probable decision that compadr.yml keeps from the service.
+  'docs/private/appendix-d.md': APPENDIX_C.replace(
+    'Appendix C: Cache',
+    'Appendix D: Keys'
+  ),
   'src/queue.ts':
     '// Appendix B §2.1: the order of the queue.\n// Appendix B §2\nexport {}\n',
   'src/retry.ts':
@@ -90,7 +96,9 @@ const FILES = {
   'src/sync.ts': '// Appendix B\n// Applies R6a.\nexport {}\n',
   'src/conflict.ts':
     '// docs/appendix-b.md §3\n// Appendix B §3.4\n// Appendix B §99\nexport {}\n',
-  'src/private/keys.ts': '// Appendix B §3\nexport {}\n',
+  // An excluded file cites a section twice, a rule and the document.
+  'src/private/keys.ts':
+    '// Appendix B §3\n// Appendix B §3\n// R6a\n// Appendix B\nexport {}\n',
   'src/cache.ts': '// Appendix C\nexport {}\n',
 }
 
@@ -250,13 +258,7 @@ describe('extract requests', () => {
       },
       { section: '2.2', files: [{ file: 'src/retry.ts', count: 2 }] },
       // "§3.4" names an item of a list of section 3.
-      {
-        section: '3',
-        files: [
-          { file: 'src/conflict.ts', count: 2 },
-          { file: 'src/private/keys.ts', count: 1 },
-        ],
-      },
+      { section: '3', files: [{ file: 'src/conflict.ts', count: 2 }] },
       // A citation without a section, and one of a section that does not exist.
       {
         section: null,
@@ -272,7 +274,26 @@ describe('extract requests', () => {
     const repo = await Repository.open(fixture.path, 'HEAD')
     await expect(
       readExtractSource(repo, 'docs/missing.md', { name: 'shop' })
-    ).rejects.toThrow('is not a document of the inventory')
+    ).rejects.toMatchObject({
+      name: 'ExtractRefusedError',
+      reason: 'not-in-inventory',
+      path: 'docs/missing.md',
+      message: 'docs/missing.md is not a document of the inventory.',
+    })
+    // A document that assist.exclude names, in the repository of the tests.
+    const refused = await readExtractSource(
+      repo,
+      'docs/private/appendix-d.md',
+      {
+        name: 'shop',
+      }
+    ).catch((error: unknown) => error)
+    expect(refused).toBeInstanceOf(ExtractRefusedError)
+    expect(refused).toMatchObject({
+      reason: 'excluded-from-assist',
+      message:
+        'docs/private/appendix-d.md is excluded from the assist service by assist.exclude in compadr.yml.',
+    })
     const closed = createFixtureRepo([
       {
         date: '2026-03-02T09:00:00Z',
@@ -286,9 +307,43 @@ describe('extract requests', () => {
           'docs/appendix-b.md',
           { name: 'shop' }
         )
-      ).rejects.toThrow('excluded from the assist service')
+      ).rejects.toMatchObject({ reason: 'excluded-from-assist' })
     } finally {
       closed.remove()
+    }
+  })
+
+  it('leaves a document kept from the service out of the inventory of a request', async () => {
+    const { requests } = buildExtractRequests(source, { nextNumber: 1 })
+    for (const request of requests) {
+      expect(request.inventory.map(d => d.path)).toEqual(['docs/appendix-c.md'])
+    }
+    expect(JSON.stringify(requests)).not.toContain('docs/private')
+    // The same repository without assist.exclude lists the document.
+    const open = createFixtureRepo([
+      { date: '2026-03-02T09:00:00Z', files: { ...FILES, 'compadr.yml': '' } },
+    ])
+    try {
+      const all = await readExtractSource(
+        await Repository.open(open.path, 'HEAD'),
+        'docs/appendix-b.md',
+        { name: 'shop' }
+      )
+      expect(all.inventory.map(d => d.path)).toEqual([
+        'docs/appendix-c.md',
+        'docs/private/appendix-d.md',
+      ])
+      // The file that was excluded counts again, for each of its citations.
+      expect(filesCitingSection(all, '3')).toEqual([
+        { file: 'src/conflict.ts', count: 2 },
+        { file: 'src/private/keys.ts', count: 2 },
+      ])
+      expect(filesCitingSection(all, '2.1')).toContainEqual({
+        file: 'src/private/keys.ts',
+        count: 1,
+      })
+    } finally {
+      open.remove()
     }
   })
 
@@ -334,6 +389,8 @@ describe('extract requests', () => {
       '3',
       null,
     ])
+    // src/private/keys.ts cites section 3 twice: neither its path nor its
+    // citations are sent.
     expect(requests[0]!.citations[3]!.files).toEqual([
       { file: 'src/conflict.ts', count: 2 },
     ])
@@ -428,12 +485,13 @@ describe('extract requests', () => {
     })
 
     it('gives the files of the section alone otherwise', () => {
-      // The files that compadr.yml keeps from the service stay on the
-      // machine: the list of a record names them.
+      // A file that compadr.yml keeps from the service is not attached to
+      // a decision either, whatever it cites: a section, a rule or the
+      // document.
       expect(filesCitingSection(source, '3')).toEqual([
         { file: 'src/conflict.ts', count: 2 },
-        { file: 'src/private/keys.ts', count: 1 },
       ])
+      expect(JSON.stringify(source)).not.toContain('src/private')
       expect(filesCitingSection(source, '1')).toEqual([])
       expect(filesCitingSection(source, '99')).toEqual([])
       // A parent with a text of its own keeps its files.

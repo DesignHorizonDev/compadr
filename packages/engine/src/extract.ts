@@ -10,7 +10,6 @@ import {
   EXTRACT_HEAD_ANCHOR,
   EXTRACT_MAX_SECTIONS,
   EXTRACT_MIN_SECTION_CHARS,
-  type AssistSettings,
   type ExtractCitations,
   type ExtractRequest,
   type ExtractSuggestion,
@@ -197,21 +196,48 @@ export interface ExtractSource {
   /** Every section of the document, in its order, secrets masked. */
   sections: DocumentSection[]
   /**
-   * The code files that cite each section. The files that compadr.yml keeps
-   * from the service are among them: they stay out of the requests only.
+   * The code files that cite each section, without the files that
+   * compadr.yml keeps from the service: neither their paths nor their
+   * citations are counted.
    */
   citations: ExtractCitations[]
   /** The other documents that may hold decisions, as the requests list them. */
   inventory: ExtractRequest['inventory']
-  /** The assist settings of compadr.yml. */
-  assist: Pick<AssistSettings, 'exclude'>
+}
+
+/**
+ * Why the engine builds no extract request for a document:
+ * - `not-in-inventory`: the inventory of the commit does not list the path;
+ * - `excluded-from-assist`: `assist.exclude` of compadr.yml names the
+ *   document, so its text never leaves the repository.
+ */
+export type ExtractRefusal = 'not-in-inventory' | 'excluded-from-assist'
+
+/** The engine refuses to read a document for an extract request. */
+export class ExtractRefusedError extends Error {
+  readonly reason: ExtractRefusal
+  readonly path: string
+
+  constructor(reason: ExtractRefusal, path: string) {
+    super(
+      reason === 'not-in-inventory'
+        ? `${path} is not a document of the inventory.`
+        : `${path} is excluded from the assist service by assist.exclude in compadr.yml.`
+    )
+    this.name = 'ExtractRefusedError'
+    this.reason = reason
+    this.path = path
+  }
 }
 
 /**
  * Reads a document of the inventory of a repository: its sections and the
  * code files that cite them. `name` is the name of the repository in the
- * requests. The function refuses a document that the inventory does not
- * list, and one that compadr.yml keeps from the service.
+ * requests. The function throws an `ExtractRefusedError` for a document that
+ * the inventory does not list, and for one that `assist.exclude` of
+ * compadr.yml keeps from the service. The files and the documents that
+ * `assist.exclude` names are left out of everything it returns, as the other
+ * requests leave them out: a path that never leaves is not named either.
  */
 export async function readExtractSource(
   repo: Repository,
@@ -221,12 +247,10 @@ export async function readExtractSource(
   const inventory = await readInventoryDocuments(repo, options.adrDir)
   const document = inventory.documents.find(d => d.path === path)
   if (document === undefined) {
-    throw new Error(`${path} is not a document of the inventory.`)
+    throw new ExtractRefusedError('not-in-inventory', path)
   }
   if (document.excludedFromAssist) {
-    throw new Error(
-      `${path} is excluded from the assist service by assist.exclude in compadr.yml.`
-    )
+    throw new ExtractRefusedError('excluded-from-assist', path)
   }
   const sections = documentSections(path, await repo.read(path)).map(
     section => ({ ...section, text: maskSecrets(section.text) })
@@ -247,7 +271,11 @@ export async function readExtractSource(
     citations: sectionCitations(
       path,
       sections,
-      inventory.citations.citationLinesOf(path)
+      inventory.citations
+        .citationLinesOf(path)
+        .filter(
+          citation => !excludedFromAssist(inventory.assist, citation.file)
+        )
     ),
     inventory: inventory.documents
       .filter(
@@ -262,7 +290,6 @@ export async function readExtractSource(
         shortName: d.shortNames[0] ?? null,
         status: d.status,
       })),
-    assist: { exclude: inventory.assist.exclude },
   }
 }
 
@@ -369,15 +396,9 @@ export function buildExtractRequests(
       otherSections: source.sections
         .filter(section => !anchors.has(section.anchor))
         .map(({ anchor, title }) => ({ anchor, title })),
-      citations: source.citations
-        .filter(entry => entry.section === null || anchors.has(entry.section))
-        .map(entry => ({
-          section: entry.section,
-          files: entry.files.filter(
-            ({ file }) => !excludedFromAssist(source.assist, file)
-          ),
-        }))
-        .filter(entry => entry.files.length > 0),
+      citations: source.citations.filter(
+        entry => entry.section === null || anchors.has(entry.section)
+      ),
       inventory: source.inventory,
       nextNumber: options.nextNumber,
       knownFeatures,
