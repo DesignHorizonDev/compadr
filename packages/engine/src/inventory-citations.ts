@@ -108,10 +108,20 @@ function normalize(path: string): string | null {
   return parts.join('/')
 }
 
+/** One citation of a document in a line of the code. */
+export interface DocumentCitation {
+  file: string
+  /** The name, the rule or the path that cites the document, as written. */
+  term: string
+  /** The number of the section that follows the term, such as "8.3". */
+  section: string | null
+}
+
 interface Tally {
   count: number
   files: Set<string>
   sections: Map<string, number>
+  citations: DocumentCitation[]
 }
 
 /**
@@ -176,6 +186,7 @@ export class CitationCollector {
         count: 0,
         files: new Set(),
         sections: new Map(),
+        citations: [],
       })
       for (const shortName of document.shortNames) own(shortName, document.path)
       for (const rule of document.rules) own(rule, document.path)
@@ -238,6 +249,7 @@ export class CitationCollector {
     document: string,
     file: string,
     line: number,
+    term: string,
     cited: string,
     section: string | null
   ): void {
@@ -245,6 +257,7 @@ export class CitationCollector {
     if (tally === undefined) return
     tally.count += 1
     tally.files.add(file)
+    tally.citations.push({ file, term, section })
     if (section === null) return
     tally.sections.set(section, (tally.sections.get(section) ?? 0) + 1)
     const numbers = this.headings.get(document)
@@ -281,7 +294,7 @@ export class CitationCollector {
         })
       } else {
         const original = this.originals.get(resolved) ?? resolved
-        this.count(original, file, line, text, section)
+        this.count(original, file, line, cited, text, section)
       }
     }
     if (this.termPattern === null) return
@@ -296,7 +309,7 @@ export class CitationCollector {
         sectionMatch === null
           ? match[0]
           : content.slice(start, end + sectionMatch[0].length).trim()
-      this.count(document, file, line, cited, section)
+      this.count(document, file, line, match[0], cited, section)
     }
   }
 
@@ -307,6 +320,14 @@ export class CitationCollector {
       for (const file of this.tallies.get(path)?.files ?? []) files.add(file)
     }
     return files.size
+  }
+
+  /**
+   * Each citation of a document with its file, in the order of the files and
+   * of their lines. Empty for a copy or an uncited document.
+   */
+  citationLinesOf(path: string): readonly DocumentCitation[] {
+    return this.tallies.get(path)?.citations ?? []
   }
 
   /** The citations of a document, empty for a copy or an uncited document. */

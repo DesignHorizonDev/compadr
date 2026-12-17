@@ -1,8 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
+  ASSIST_KINDS,
   ASSIST_SCHEMA_VERSION,
+  AssistRequestSchema,
   AssistSuggestionSchema,
+  EXTRACT_MAX_DECISIONS,
   assistRequestJsonSchema,
   assistSuggestionJsonSchema,
   normalizeQuote,
@@ -59,6 +62,62 @@ describe('quoteAppearsIn', () => {
   })
 })
 
+describe('AssistRequestSchema', () => {
+  const extract = {
+    kind: 'extract',
+    schemaVersion: ASSIST_SCHEMA_VERSION,
+    repository: { name: 'shop', commit: 'a'.repeat(40), adrDir: 'docs/adr' },
+    document: {
+      path: 'docs/appendix-b.md',
+      title: 'Appendix B: Offline sync',
+      class: 'probable-decision',
+      status: 'Approved on 2026-03-02',
+    },
+    part: { index: 1, of: 2 },
+    sections: [
+      { anchor: '_head', title: null, text: '# Appendix B: Offline sync\n' },
+      { anchor: '2.1', title: '2.1 Order', text: '### 2.1 Order\n\nText.\n' },
+    ],
+    otherSections: [{ anchor: '9', title: '9. Logs' }],
+    citations: [
+      { section: '2.1', files: [{ file: 'src/queue.ts', count: 2 }] },
+      { section: null, files: [{ file: 'src/sync.ts', count: 1 }] },
+    ],
+    inventory: [
+      { path: 'docs/appendix-c.md', shortName: 'Appendix C', status: null },
+    ],
+    nextNumber: 1,
+    knownFeatures: ['offline-sync'],
+  }
+
+  it('reads an extract request, the sixth kind of the same version', () => {
+    expect(ASSIST_KINDS).toEqual([
+      'check',
+      'consolidate',
+      'plain',
+      'draft',
+      'accept',
+      'extract',
+    ])
+    expect(ASSIST_SCHEMA_VERSION).toBe(1)
+    expect(AssistRequestSchema.parse(extract)).toEqual(extract)
+  })
+
+  it('refuses an extract request without a section, a part or its known features', () => {
+    for (const changed of [
+      { sections: [] },
+      { part: { index: 0, of: 2 } },
+      { part: undefined },
+      { knownFeatures: undefined },
+      { document: { ...extract.document, class: 'record' } },
+    ]) {
+      expect(() =>
+        AssistRequestSchema.parse({ ...extract, ...changed })
+      ).toThrow()
+    }
+  })
+})
+
 describe('AssistSuggestionSchema', () => {
   const plain = {
     kind: 'plain',
@@ -93,6 +152,49 @@ describe('AssistSuggestionSchema', () => {
         ],
       })
     ).toThrow()
+  })
+
+  it('reads an extract suggestion of 30 decisions at most', () => {
+    const decision = {
+      title: 'Queue the writes',
+      rule: 'The client queues every write while it is offline.',
+      section: '2.1',
+      quote: 'The client must queue every write.',
+      sourceStatus: null,
+      feature: 'offline-sync',
+      relations: [
+        { type: 'amends', section: '3', document: null, other: null },
+      ],
+      decision: 'The client queues the writes.',
+    }
+    const extract = {
+      ...plain,
+      summary: undefined,
+      kind: 'extract',
+      documentKind: 'probable-decision',
+      decisions: Array.from({ length: EXTRACT_MAX_DECISIONS }, () => decision),
+      skipped: [{ section: '1', reason: 'The section states the purpose.' }],
+      leftOut: [{ section: '4', title: 'Keep the log' }],
+    }
+    expect(AssistSuggestionSchema.parse(extract).kind).toBe('extract')
+    expect(() =>
+      AssistSuggestionSchema.parse({
+        ...extract,
+        decisions: [...extract.decisions, decision],
+      })
+    ).toThrow()
+    // A relation is an amendment or a replacement, and a quote is never empty.
+    for (const changed of [
+      { relations: [{ ...decision.relations[0], type: 'relates-to' }] },
+      { quote: '' },
+    ]) {
+      expect(() =>
+        AssistSuggestionSchema.parse({
+          ...extract,
+          decisions: [{ ...decision, ...changed }],
+        })
+      ).toThrow()
+    }
   })
 
   it('matches the JSON Schemas published in schema/', () => {

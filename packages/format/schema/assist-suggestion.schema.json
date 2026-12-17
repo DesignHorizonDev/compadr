@@ -548,6 +548,208 @@
         "amendments"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "extract"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "status": {
+          "type": "string",
+          "const": "suggested"
+        },
+        "provenance": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string"
+            },
+            "promptVersion": {
+              "type": "string"
+            },
+            "inputHash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the request, as Compadr serialized it"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          "required": [
+            "model",
+            "promptVersion",
+            "inputHash",
+            "createdAt"
+          ],
+          "additionalProperties": false
+        },
+        "documentKind": {
+          "type": "string",
+          "enum": [
+            "probable-decision",
+            "draft",
+            "guide",
+            "working-rules"
+          ],
+          "description": "Class of the document, as the service reads it"
+        },
+        "decisions": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rule": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What the decision requires, in one sentence"
+              },
+              "section": {
+                "type": "string",
+                "description": "Anchor of the section that holds the decision, among those sent"
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Passage of the section that states the rule, copied word for word"
+              },
+              "sourceStatus": {
+                "description": "Status that the section or the document writes, as written; null without one",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "feature": {
+                "type": "string",
+                "description": "Identifier of the feature that the decision belongs to"
+              },
+              "relations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "amends",
+                        "supersedes"
+                      ]
+                    },
+                    "section": {
+                      "description": "Anchor of a section of the same document, sent or not",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "document": {
+                      "description": "Path of a document that the request lists in its inventory",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "other": {
+                      "description": "Name of a document outside the inventory, as the source writes it",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "section",
+                    "document",
+                    "other"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "decision": {
+                "type": "string",
+                "description": "What is decided, taken from the section"
+              }
+            },
+            "required": [
+              "title",
+              "rule",
+              "section",
+              "quote",
+              "sourceStatus",
+              "feature",
+              "relations",
+              "decision"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "section": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "section",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Sections that were sent and hold no decision"
+        },
+        "leftOut": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "section": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "section",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Decisions beyond the most that one answer holds"
+        }
+      },
+      "required": [
+        "kind",
+        "schemaVersion",
+        "status",
+        "provenance",
+        "documentKind",
+        "decisions",
+        "skipped",
+        "leftOut"
+      ],
+      "additionalProperties": false
     }
   ]
 }

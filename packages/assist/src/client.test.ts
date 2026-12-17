@@ -1,4 +1,11 @@
-import { ASSIST_SCHEMA_VERSION, type PlainRequest } from '@compadr/format'
+import { verifySuggestion } from '@compadr/engine'
+import {
+  ASSIST_SCHEMA_VERSION,
+  type DriftReport,
+  type ExtractRequest,
+  type ExtractSuggestion,
+  type PlainRequest,
+} from '@compadr/format'
 import { describe, expect, it } from 'vitest'
 import { keepAccepted } from './assist.ts'
 import {
@@ -386,6 +393,65 @@ describe('keepAccepted', () => {
         ],
       })
     ).toEqual({ suggestion: null, rejected: 0 })
+  })
+
+  it('removes the extracted decisions that the guard refuses', async () => {
+    const extract: ExtractRequest = {
+      kind: 'extract',
+      schemaVersion: ASSIST_SCHEMA_VERSION,
+      repository: request.repository,
+      document: {
+        path: 'docs/appendix-b.md',
+        title: 'Appendix B: Offline sync',
+        class: 'probable-decision',
+        status: null,
+      },
+      part: { index: 1, of: 1 },
+      sections: [
+        {
+          anchor: '1',
+          title: '1. Queue',
+          text: '## 1. Queue\n\nThe client must queue every write while it is offline.\n',
+        },
+      ],
+      otherSections: [],
+      citations: [],
+      inventory: [],
+      nextNumber: 1,
+      knownFeatures: [],
+    }
+    // The guard of an extract request reads no decision of the report.
+    const report = { decisions: [] } as unknown as DriftReport
+    const empty = (await fakeAssistClient().suggest(
+      extract
+    )) as ExtractSuggestion
+    expect(empty.decisions).toEqual([])
+    expect(empty.skipped.map(entry => entry.section)).toEqual(['1'])
+    expect(verifySuggestion(extract, empty, report)).toEqual({
+      ok: true,
+      problems: [],
+    })
+    const decision = {
+      title: 'Queue the writes',
+      rule: 'The client queues every write while it is offline.',
+      section: '1',
+      quote: 'The client must queue every write while it is offline.',
+      sourceStatus: null,
+      feature: 'offline-sync',
+      relations: [],
+      decision: 'The client queues the writes.',
+    }
+    const suggestion: ExtractSuggestion = {
+      ...empty,
+      decisions: [decision, { ...decision, section: '2' }],
+      skipped: [],
+    }
+    const kept = keepAccepted(
+      suggestion,
+      verifySuggestion(extract, suggestion, report)
+    )
+    expect(kept.rejected).toBe(1)
+    expect((kept.suggestion as ExtractSuggestion).decisions).toEqual([decision])
   })
 })
 

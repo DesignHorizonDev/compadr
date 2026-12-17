@@ -471,6 +471,264 @@
         "omittedFiles"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "extract"
+        },
+        "schemaVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "repository": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "adrDir": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "commit",
+            "adrDir"
+          ],
+          "additionalProperties": false
+        },
+        "document": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "class": {
+              "type": "string",
+              "enum": [
+                "probable-decision",
+                "draft",
+                "guide",
+                "working-rules"
+              ],
+              "description": "Class given by the inventory"
+            },
+            "status": {
+              "description": "Status written in the head of the document, as written",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "path",
+            "title",
+            "class",
+            "status"
+          ],
+          "additionalProperties": false
+        },
+        "part": {
+          "type": "object",
+          "properties": {
+            "index": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "of": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "index",
+            "of"
+          ],
+          "additionalProperties": false,
+          "description": "Rank of the request among the requests of the document"
+        },
+        "sections": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "anchor": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Number of the heading of the section, such as \"4.2\"; \"_head\" for the text before the first numbered heading; \"_document\" for a document without a numbered heading"
+              },
+              "title": {
+                "description": "Text of the heading; null when the section has none",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "description": "The section with its heading, as Markdown, secrets masked"
+              }
+            },
+            "required": [
+              "anchor",
+              "title",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "otherSections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "anchor": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Number of the heading of the section, such as \"4.2\"; \"_head\" for the text before the first numbered heading; \"_document\" for a document without a numbered heading"
+              },
+              "title": {
+                "description": "Text of the heading; null when the section has none",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "anchor",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Sections of the document that the request does not send"
+        },
+        "citations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "section": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Number of the heading of the section, such as \"4.2\"; \"_head\" for the text before the first numbered heading; \"_document\" for a document without a numbered heading"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Anchor of a section that the request sends; null for the citations that name no section of the document"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "file": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "file",
+                    "count"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Citing files, by number of citations. No line of code is sent"
+              }
+            },
+            "required": [
+              "section",
+              "files"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "inventory": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "shortName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "shortName",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The other documents of the repository that may hold decisions, which a relation can name"
+        },
+        "nextNumber": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999,
+          "description": "First free number of the folder of the decision records"
+        },
+        "knownFeatures": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Feature identifiers that the repository uses, and those that the answers to the earlier requests of the document proposed"
+        }
+      },
+      "required": [
+        "kind",
+        "schemaVersion",
+        "repository",
+        "document",
+        "part",
+        "sections",
+        "otherSections",
+        "citations",
+        "inventory",
+        "nextNumber",
+        "knownFeatures"
+      ],
+      "additionalProperties": false
     }
   ]
 }
