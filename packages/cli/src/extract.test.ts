@@ -346,6 +346,46 @@ describe('compadr assist extract', () => {
     expectRepositoryUnchanged()
   }, 120_000)
 
+  it('gives a resumed request the features that an unbroken run gives it', async () => {
+    // A service that names a feature of its own for each section.
+    const answer: FakeAnswer = request => {
+      if (request.kind !== 'extract') return undefined
+      const sections = request.sections.filter(s => s.anchor !== '_head')
+      return {
+        documentKind: 'draft',
+        decisions: sections.map(section => ({
+          title: `Bucket ${section.anchor}`,
+          rule: `The service keeps bucket ${section.anchor} in its own region.`,
+          section: section.anchor,
+          quote: `The service must keep bucket ${section.anchor} in its own region`,
+          sourceStatus: null,
+          feature: `bucket-${Number(section.anchor) % 3}`,
+          relations: [],
+          decision: `The service keeps bucket ${section.anchor} in its own region.`,
+        })),
+        skipped: [],
+        leftOut: [],
+      }
+    }
+    const unbroken = await run(
+      extract('docs/design/storage.md', '--draft', 'whole', '--yes'),
+      { answer }
+    )
+    expect(unbroken.code, unbroken.err).toBe(0)
+    const args = extract('docs/design/storage.md', '--draft', 'parts', '--yes')
+    expect((await run(args, { answer, failAt: 2 })).code).toBe(1)
+    const resumed = await run([...args, '--from', '2'], { answer })
+    expect(resumed.code, resumed.err).toBe(0)
+    // The records of the draft declare the features of the first answer.
+    const known = (request: ExtractRequest) => [...request.knownFeatures].sort()
+    expect(known(unbroken.sent[1]!)).toEqual([
+      'bucket-0',
+      'bucket-1',
+      'bucket-2',
+    ])
+    expect(known(resumed.sent[0]!)).toEqual(known(unbroken.sent[1]!))
+  }, 120_000)
+
   it('refuses a document that stays in the repository, and one outside the inventory', async () => {
     const excluded = await run(
       extract('docs/private/keys.md', '--draft', 'keys', '--yes')

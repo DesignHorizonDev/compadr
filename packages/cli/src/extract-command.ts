@@ -290,6 +290,9 @@ export async function sendExtractRequests(
   const refused: Refused[] = []
   const skipped: ExtractSuggestion['skipped'] = []
   const leftOut: ExtractSuggestion['leftOut'] = []
+  // The answers of this run. A resumed run starts without them: its requests
+  // already list the features that the records of the draft declare, since
+  // the caller reads the known features from the draft.
   const earlier: ExtractSuggestion[] = []
   const notes = new Set<string>()
   let failure: { index: number; reason: string } | null = null

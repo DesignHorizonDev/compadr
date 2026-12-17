@@ -96,6 +96,28 @@ function headingFragment(title: string): string {
     .replace(/ /g, '-')
 }
 
+/**
+ * A text of the service as plain paragraphs of a section. The text never
+ * opens a section, a front matter or a block that would hold the lines
+ * after it: a line that starts with a heading sign, a line that only draws
+ * a rule or underlines a heading (`---`, `===`, `***`, `___`), and a line
+ * that opens a code block take a backslash, and so does the opening of an
+ * HTML comment. A reader then sees the signs as text.
+ */
+export function plainMarkdown(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(line =>
+      line
+        .replace(/^([ \t]*)(#|`{3}|~{3})/, '$1\\$2')
+        .replace(/^([ \t]*)([-=*_])(?=(?:[ \t]*\2){2,}[ \t]*$)/, '$1\\$2')
+    )
+    .join('\n')
+    .replace(/<!--/g, '<\\!--')
+    .trim()
+}
+
 /** A path that a code span can hold: no backtick, no line break. */
 const citable = (file: string) => !/[`\r\n]/.test(file)
 
@@ -217,7 +239,7 @@ export function draftExtractedDecisions(
       citable(entry.file)
     )
     const body = [
-      decision.decision.trim(),
+      plainMarkdown(decision.decision),
       '',
       `${words.source} [${linkText(label)}](${toDocument(source.document.path)}${fragment})`,
       '',
@@ -257,7 +279,7 @@ export function draftExtractedDecisions(
         },
         latest,
         today,
-        language
+        { language, closingNotes: false }
       )
     }
     paths.add(record.path)
@@ -270,10 +292,6 @@ export function draftExtractedDecisions(
     } as Decision)
     records.push({
       ...record,
-      // The last two notes of a drafted record tell where its number comes
-      // from and who accepts it. They would repeat for every record of an
-      // extraction: the caller says both once.
-      notes: record.notes.slice(0, -2),
       title,
       section: section.anchor,
       files: files.map(entry => entry.file),

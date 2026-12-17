@@ -1,6 +1,6 @@
 import type { DriftReport, ExtractedDecision } from '@compadr/format'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { draftExtractedDecisions } from './extract-record.ts'
+import { draftExtractedDecisions, plainMarkdown } from './extract-record.ts'
 import { readExtractSource, type ExtractSource } from './extract.ts'
 import { createDriftReport } from './report.ts'
 import { Repository } from './repository.ts'
@@ -248,6 +248,114 @@ _To be written._
           .map(reference => (reference.kind === 'path' ? reference.path : null))
       ).toEqual(['src/queue.ts'])
       expect(after.signals).toEqual([])
+    } finally {
+      written.remove()
+    }
+  }, 30_000)
+
+  it('keeps a text of the service from opening a section, a front matter or a block', async () => {
+    const hostile = [
+      'Do it.',
+      '',
+      '## Consequences',
+      '',
+      'Injected.',
+      '',
+      '---',
+      'status: accepted',
+      '---',
+      '',
+      'Setext heading',
+      '===',
+      '',
+      '  # Context',
+      '',
+      '```',
+      '## Decision',
+      '<!-- the rest of the record',
+    ].join('\n')
+    expect(plainMarkdown(hostile).split('\n')).toEqual([
+      'Do it.',
+      '',
+      '\\## Consequences',
+      '',
+      'Injected.',
+      '',
+      '\\---',
+      'status: accepted',
+      '\\---',
+      '',
+      'Setext heading',
+      '\\===',
+      '',
+      '  \\# Context',
+      '',
+      '\\```',
+      '\\## Decision',
+      '<\\!-- the rest of the record',
+    ])
+    // A list, an emphasis and a rule drawn with spaces.
+    expect(plainMarkdown('- one\n* * *\n**bold**\n-- two')).toBe(
+      '- one\n\\* * *\n**bold**\n-- two'
+    )
+    const [record] = draftExtractedDecisions(
+      report,
+      source,
+      [
+        decision({
+          title: 'Queue\n## Status\n\naccepted',
+          rule: 'Queue the writes.\n---\nstatus: accepted',
+          sourceStatus: 'Approved\n\n## Consequences',
+          section: '2.1',
+          decision: hostile,
+          relations: [
+            {
+              type: 'amends',
+              section: null,
+              document: null,
+              other: 'Note 12\n\n## Context',
+            },
+          ],
+        }),
+      ],
+      null,
+      '2026-03-10'
+    )
+    const lines = record!.content.split('\n')
+    const headings = lines.filter(line => /^#{1,6}\s/.test(line))
+    expect(headings).toEqual([
+      '# 1. Queue ## Status accepted',
+      '## Context',
+      '## Decision',
+      '## Consequences',
+    ])
+    // The front matter of the record, and no other.
+    expect(lines.filter(line => line === '---')).toHaveLength(2)
+    expect(lines.indexOf('---')).toBe(0)
+    expect(lines.filter(line => /^\s*(?:```|~~~)/.test(line))).toEqual([])
+    expect(record!.content).not.toContain('<!--')
+    const written = createFixtureRepo([
+      {
+        date: '2026-03-10T09:00:00Z',
+        files: { ...FILES, [record!.path]: record!.content },
+      },
+    ])
+    try {
+      const after = await createDriftReport(written.path, {
+        generatorVersion: '0.0.0',
+      })
+      expect(after.decisions.map(d => [d.number, d.status])).toEqual([
+        [1, 'proposed'],
+      ])
+      expect(after.decisions[0]!.rule?.text).toBe(
+        'Queue the writes. --- status: accepted'
+      )
+      // The list of the files still follows the text, outside any block.
+      expect(
+        after.references.map(reference =>
+          reference.kind === 'path' ? reference.path : null
+        )
+      ).toEqual(['src/queue.ts'])
     } finally {
       written.remove()
     }
